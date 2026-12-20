@@ -90,7 +90,7 @@ export const openQueueDialog = async (page, target, kind) => {
     }
     leftOut.append(element('p', 'mb-1', labels.leftOut));
     const list = element('ul', 'mb-0');
-    option.leftOut.forEach((reason) => list.append(element('li', '', reason.count + ' ' + reason.label)));
+    option.leftOut.forEach((reason) => list.append(element('li', '', reason.label + ': ' + reason.count)));
     leftOut.append(list);
   };
   select.addEventListener('change', showLeftOut);
