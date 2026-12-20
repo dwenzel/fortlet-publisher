@@ -18,6 +18,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Tests\Support\RecordingPageMapper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Shared\SharedOffer;
@@ -55,6 +56,8 @@ final class PageActionControllerTest extends FunctionalTestCase
 
     private FakeTargetClient $client;
 
+    private ?PageMapper $mapper = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -83,7 +86,7 @@ final class PageActionControllerTest extends FunctionalTestCase
             $this->get(SiteFinder::class),
             $this->get(TargetRegistry::class),
             $this->get(PublishPermission::class),
-            $this->get(PageMapper::class),
+            $this->mapper ?? $this->get(PageMapper::class),
             new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
             $this->get(FortletIdGenerator::class),
             $this->get(LanguageServiceFactory::class),
@@ -128,6 +131,16 @@ final class PageActionControllerTest extends FunctionalTestCase
         self::assertSame($this->get(PageMapper::class)->map(3)->document, $this->client->requests[0][3]);
         self::assertTrue($this->recorded(3, 'preview'));
         self::assertFalse($this->recorded(3, 'production'));
+    }
+
+    #[Test]
+    public function publishMapsThePageForTheChosenTarget(): void
+    {
+        $this->mapper = new RecordingPageMapper($this->get(PageMapper::class));
+
+        $this->request(self::ADMIN, ['page' => '3', 'target' => 'production', 'action' => 'publish']);
+
+        self::assertSame([[3, 'production']], $this->mapper->mapped);
     }
 
     #[Test]

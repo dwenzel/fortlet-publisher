@@ -97,7 +97,7 @@ final readonly class QueueSender
     {
         $source = new RecordReference('pages', $entry->page);
         try {
-            $document = $this->mapper->map($entry->page);
+            $document = $this->mapper->map($entry->page, $target);
         } catch (NotPublishable $e) {
             if ($e->reason === 'startsLater' && $this->mapper->isPublishable($entry->page)) {
                 $this->wait($target, $source, $e->time);

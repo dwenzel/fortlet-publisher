@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
 use Dwenzel\FortletPublisher\Menu\MenuLists;
@@ -57,7 +58,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         return null;
     }
 
-    public function map(int $pageUid): PageDocument
+    public function map(int $pageUid, ?Target $target = null): PageDocument
     {
         $structure = $this->structure->map($pageUid);
         $site = $this->siteFinder->getSiteByIdentifier($structure->siteIdentifier);
@@ -70,11 +71,11 @@ final readonly class ConfiguredPageMapper implements PageMapper
 
         $document = $structure->document;
         $document['type'] = (string)$typeMapping->type;
-        $data = $this->dataMapper->map('pages', $page, $typeMapping->data, $site);
+        $data = $this->dataMapper->map('pages', $page, $typeMapping->data, $site, $target);
         if ($data !== []) {
             $document['data'] = $data;
         }
-        $navigation = $this->navigation($mapping, $page, $pageUid, $site);
+        $navigation = $this->navigation($mapping, $page, $pageUid, $site, $target);
         if ($navigation !== []) {
             $document['navigation'] = $navigation;
         }
@@ -86,6 +87,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
                 $mapping,
                 $site,
                 (string)$this->targetRegistry->forSite($site)->idNamespace,
+                $target,
             );
             $document['slots'] = $tree->slots;
             $leftOut = $tree->leftOut;
@@ -102,13 +104,13 @@ final readonly class ConfiguredPageMapper implements PageMapper
      * @return array<string, string|int|bool|array<string, list<array<string, mixed>>>>
      * @throws NotPublishable
      */
-    private function navigation(MappingConfiguration $mapping, array $page, int $pageUid, Site $site): array
+    private function navigation(MappingConfiguration $mapping, array $page, int $pageUid, Site $site, ?Target $target): array
     {
         if ($mapping->navigation === null) {
             return [];
         }
         $navigation = [];
-        foreach ($this->dataMapper->map('pages', $page, $mapping->navigation, $site) as $name => $value) {
+        foreach ($this->dataMapper->map('pages', $page, $mapping->navigation, $site, $target) as $name => $value) {
             if ($name === 'position' ? is_int($value) : ($name === 'title' ? is_string($value) : is_bool($value))) {
                 /** @var string|int|bool $value */
                 $navigation[$name] = $value;

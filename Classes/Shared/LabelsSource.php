@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Shared;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
@@ -46,7 +47,7 @@ final readonly class LabelsSource implements SharedSource
         return $problems;
     }
 
-    public function document(Site $site, SiteLanguage $language, array $options): SharedDocument
+    public function document(Site $site, SiteLanguage $language, array $options, ?Target $target = null): SharedDocument
     {
         $labels = [];
         foreach (is_array($options['files'] ?? null) ? $options['files'] : [] as $file) {

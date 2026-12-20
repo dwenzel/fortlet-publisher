@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
@@ -51,7 +52,7 @@ final readonly class StructurePageMapper implements PageMapper
         return null;
     }
 
-    public function map(int $pageUid): PageDocument
+    public function map(int $pageUid, ?Target $target = null): PageDocument
     {
         $page = $this->page($pageUid);
         if ((int)$page['sys_language_uid'] !== 0 || (int)$page['t3ver_wsid'] !== 0 || (int)$page['t3ver_oid'] !== 0) {

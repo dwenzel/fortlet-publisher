@@ -1,0 +1,6 @@
+"pages"
+,"uid","pid","title","slug","doktype","is_siteroot","perms_everybody"
+,270,0,"Targets","/",1,1,1
+"tt_content"
+,"uid","pid","colPos","sorting","CType","header"
+,2701,270,0,256,"text","Text"

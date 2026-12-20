@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Functional\Fixtures\Extensions\fortlet_test\Classes;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Shared\SharedDocument;
 use Dwenzel\FortletPublisher\Shared\SharedSource;
 use TYPO3\CMS\Core\Site\Entity\Site;
@@ -14,6 +15,9 @@ use TYPO3\CMS\Core\Site\Entity\SiteLanguage;
  */
 final class FooterSource implements SharedSource
 {
+    /** Identifier of the target of the last document, to show that the target reaches sources. */
+    public static ?string $lastTarget = null;
+
     public function name(): string
     {
         return 'footer';
@@ -24,8 +28,10 @@ final class FooterSource implements SharedSource
         return [];
     }
 
-    public function document(Site $site, SiteLanguage $language, array $options): SharedDocument
+    public function document(Site $site, SiteLanguage $language, array $options, ?Target $target = null): SharedDocument
     {
+        self::$lastTarget = $target?->identifier;
+
         return new SharedDocument(['note' => $site->getIdentifier() . ' ' . $language->getLocale()->getLanguageCode()]);
     }
 }

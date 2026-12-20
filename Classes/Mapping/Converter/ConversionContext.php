@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping\Converter;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
@@ -21,6 +22,7 @@ final readonly class ConversionContext
         public array $record,
         public Site $site,
         private DataMapping $dataMapping,
+        public ?Target $target = null,
     ) {}
 
     /**
@@ -40,6 +42,6 @@ final readonly class ConversionContext
      */
     public function mapData(string $table, array $record, array $properties): array
     {
-        return $this->dataMapping->map($table, $record, $properties, $this->site);
+        return $this->dataMapping->map($table, $record, $properties, $this->site, $this->target);
     }
 }
