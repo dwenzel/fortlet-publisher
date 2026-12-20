@@ -144,6 +144,12 @@ final readonly class QueueSender
      */
     private function sendBatch(Target $target, array $batch, RunReport $report): bool
     {
+        // A job cancelled during the run stops with the next batch.
+        $queued = $this->queue->stillQueued(array_map(static fn(array $planned): int => $planned[0]->uid, $batch));
+        $batch = array_values(array_filter($batch, static fn(array $planned): bool => in_array($planned[0]->uid, $queued, true)));
+        if ($batch === []) {
+            return true;
+        }
         $result = $this->publisher->batch($target, array_map(static fn(array $planned): SourcedEntry => $planned[1], $batch));
         if ($result->requestFailure !== null) {
             $report->requestFailed = true;
@@ -158,16 +164,19 @@ final readonly class QueueSender
                 $report->queueSent++;
                 continue;
             }
-            $this->settle($entry, EntryState::Failed, $report, $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result');
+            $this->settle($entry, EntryState::Failed, $report, $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result', true);
         }
-        $this->queue->mark($sent, EntryState::Sent, $this->now());
+        $this->queue->mark($sent, EntryState::Sent, $this->now(), '', true);
 
         return true;
     }
 
-    private function settle(JobEntry $entry, EntryState $state, RunReport $report, string $reason = ''): void
+    /**
+     * @param bool $sent whether a request was sent for the entry; its result counts even if the job was cancelled meanwhile
+     */
+    private function settle(JobEntry $entry, EntryState $state, RunReport $report, string $reason = '', bool $sent = false): void
     {
-        $this->queue->mark([$entry->uid], $state, $this->now(), $reason);
+        $this->queue->mark([$entry->uid], $state, $this->now(), $reason, $sent);
         $report->queueSent++;
         if ($state === EntryState::Failed) {
             $report->queueFailed++;

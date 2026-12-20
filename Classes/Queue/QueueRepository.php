@@ -91,11 +91,12 @@ final readonly class QueueRepository
     }
 
     /**
-     * Sets the state of entries, with a reason for failures.
+     * Sets the state of entries that are still queued, with a reason for failures. With $sent,
+     * the result of a request that was sent, it also replaces a cancellation made meanwhile.
      *
      * @param list<int> $entryUids
      */
-    public function mark(array $entryUids, EntryState $state, \DateTimeImmutable $at, string $reason = ''): void
+    public function mark(array $entryUids, EntryState $state, \DateTimeImmutable $at, string $reason = '', bool $sent = false): void
     {
         $connection = $this->connectionPool->getConnectionForTable(self::ENTRIES);
         foreach (array_chunk($entryUids, self::CHUNK) as $chunk) {
@@ -105,9 +106,45 @@ final readonly class QueueRepository
                 ->set('state', $state->value)
                 ->set('reason', $reason)
                 ->set('changed_at', $at->getTimestamp(), true, ParameterType::INTEGER)
-                ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)))
+                ->where(
+                    $queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                    $queryBuilder->expr()->in('state', $queryBuilder->createNamedParameter(
+                        $sent ? [EntryState::Queued->value, EntryState::Cancelled->value] : [EntryState::Queued->value],
+                        ArrayParameterType::STRING,
+                    )),
+                )
                 ->executeStatement();
         }
+    }
+
+    /**
+     * Those of the given entries that are still queued, for example not cancelled since they were read.
+     *
+     * @param list<int> $entryUids
+     * @return list<int>
+     */
+    public function stillQueued(array $entryUids): array
+    {
+        $result = [];
+        foreach (array_chunk($entryUids, self::CHUNK) as $chunk) {
+            $queryBuilder = $this->connectionPool->getConnectionForTable(self::ENTRIES)->createQueryBuilder();
+            $rows = $queryBuilder
+                ->select('uid')
+                ->from(self::ENTRIES)
+                ->where(
+                    $queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                    $queryBuilder->expr()->eq('state', $queryBuilder->createNamedParameter(EntryState::Queued->value)),
+                )
+                ->executeQuery()
+                ->fetchFirstColumn();
+            foreach ($rows as $uid) {
+                if (is_numeric($uid)) {
+                    $result[] = (int)$uid;
+                }
+            }
+        }
+
+        return $result;
     }
 
     /**

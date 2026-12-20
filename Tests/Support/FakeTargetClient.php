@@ -87,8 +87,15 @@ final class FakeTargetClient implements TargetClient
             $outcomes[] = $this->answer($operation, $target, $entry->id, $entry->data);
         }
 
+        if ($this->afterBatch !== null) {
+            ($this->afterBatch)();
+        }
+
         return new BatchResult($outcomes, $failure);
     }
+
+    /** Called after each batch request, for example to change the state the sender meets next. */
+    public ?\Closure $afterBatch = null;
 
     /** Number of batch requests. */
     public int $batches = 0;

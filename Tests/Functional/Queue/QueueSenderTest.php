@@ -135,6 +135,26 @@ final class QueueSenderTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function jobCancelledDuringTheRunStopsWithTheNextBatch(): void
+    {
+        $rows = [];
+        foreach (range(1000, 1119) as $uid) {
+            $rows[] = [$uid, 500, 'Page ' . $uid, '/services/page-' . $uid, 1];
+        }
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->bulkInsert('pages', $rows, ['uid', 'pid', 'title', 'slug', 'doktype']);
+        $job = $this->enqueue(QueueAction::Publish, [500 => 0] + array_fill_keys(range(1000, 1118), 1));
+        $queue = $this->get(QueueRepository::class);
+        $this->client->afterBatch = static fn() => $queue->cancel($job, new \DateTimeImmutable('@' . self::NOW));
+
+        $report = $this->send();
+
+        self::assertSame(1, $this->client->batches);
+        self::assertSame(50, $report->queueSent);
+        self::assertSame([50, 70], [$this->job($job)->count(EntryState::Sent), $this->job($job)->count(EntryState::Cancelled)]);
+        self::assertFalse($this->get(PublicationRepository::class)->find(new RecordReference('pages', 1118), 'preview')?->isPublished() ?? false);
+    }
+
+    #[Test]
     public function unchangedPageIsNotSentAgain(): void
     {
         $this->published(501, (new CanonicalJson())->checksum($this->get(PageMapper::class)->map(501)->document));
