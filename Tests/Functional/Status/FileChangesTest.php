@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Functional\Status;
 
+use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
@@ -13,7 +14,9 @@ use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Status\PageStateResolver;
 use Dwenzel\FortletPublisher\Status\TargetState;
+use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
 use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\DependencyInjection\Container;
 use TYPO3\CMS\Core\DataHandling\DataHandler;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Resource\ResourceFactory;
@@ -249,5 +252,37 @@ final class FileChangesTest extends FunctionalTestCase
         );
 
         self::assertSame(TargetState::Published, $this->state());
+    }
+
+    #[Test]
+    public function changingFilesOnlyMarksThePages(): void
+    {
+        $client = new FakeTargetClient();
+        $container = $this->getContainer();
+        self::assertInstanceOf(Container::class, $container);
+        $container->set(TargetClient::class, $client);
+        $this->publish();
+        $publication = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 280), 'preview');
+        $replacement = $this->instancePath . '/typo3temp/report-new.pdf';
+        file_put_contents($replacement, "%PDF-1.4\n% a new version\n");
+
+        $this->dataHandler([
+            'sys_file_metadata' => [1 => ['alternative' => 'The whole team']],
+            'sys_file_reference' => [17 => ['alternative' => 'Ada at work']],
+        ]);
+        $file = $this->get(ResourceFactory::class)->getFileObject(5);
+        $file->getStorage()->replaceFile($file, $replacement);
+
+        self::assertSame(TargetState::Edited, $this->state());
+        self::assertSame([], $client->requests, 'nothing is sent');
+        foreach (['tx_fortletpublisher_job', 'tx_fortletpublisher_job_entry'] as $table) {
+            self::assertSame(0, $this->getConnectionPool()->getConnectionForTable($table)->count('uid', $table, []), $table . ' is empty');
+        }
+        self::assertEquals($publication, $this->get(PublicationRepository::class)->find(new RecordReference('pages', 280), 'preview'));
+        self::assertSame(0, $this->tstamp('pages', 280));
+        foreach ([2801, 2802, 2806, 2808, 2810, 2811] as $content) {
+            self::assertSame(0, $this->tstamp('tt_content', $content), 'content element ' . $content);
+        }
+        self::assertSame(0, $this->tstamp('tx_fortlettest_contact', 1));
     }
 }
