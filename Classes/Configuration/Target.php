@@ -8,7 +8,8 @@ namespace Dwenzel\FortletPublisher\Configuration;
  * A Fortlet server that a site publishes to.
  *
  * The API key is only handed out through apiKey(); it is left out of
- * debug output so that it does not end up in logs.
+ * debug output so that it does not end up in logs. File addresses in the data sent
+ * to the target are completed with $fileBaseUrl, if set.
  */
 final readonly class Target
 {
@@ -18,6 +19,7 @@ final readonly class Target
         public string $label,
         public string $baseUrl,
         private string $apiKey,
+        public ?string $fileBaseUrl = null,
     ) {}
 
     public function apiKey(): string
@@ -34,7 +36,7 @@ final readonly class Target
     }
 
     /**
-     * @return array<string, string>
+     * @return array<string, ?string>
      */
     public function __debugInfo(): array
     {
@@ -44,6 +46,7 @@ final readonly class Target
             'label' => $this->label,
             'baseUrl' => $this->baseUrl,
             'apiKey' => '***',
+            'fileBaseUrl' => $this->fileBaseUrl,
         ];
     }
 }

@@ -1,0 +1,24 @@
+rootPageId: 270
+base: 'https://targets.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 0b6f3c52-8d1e-4f7a-a9c3-5e2d7b8f1a46
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/targets.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview
+    fileBaseUrl: 'https://cms.example.org/'
+  - identifier: live
+    label: Live
+    baseUrl: 'https://live.example.org'
+    apiKey: key-live
+    fileBaseUrl: 'https://files.example.org'
+  - identifier: plain
+    label: Plain
+    baseUrl: 'https://plain.example.org'
+    apiKey: key-plain

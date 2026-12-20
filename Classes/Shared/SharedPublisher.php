@@ -36,7 +36,7 @@ final readonly class SharedPublisher
                 $locale = $document->perLanguage ? LocaleFormat::of($language) : null;
                 $warnings = [];
                 try {
-                    $computed = $source->document($site, $language, $document->options);
+                    $computed = $source->document($site, $language, $document->options, $target);
                     $warnings = $computed->warnings;
                     $outcome = $this->client->publishShared($target, $document->name, $locale, $computed->data);
                 } catch (SharedDocumentProblem $problem) {

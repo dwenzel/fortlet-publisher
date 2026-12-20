@@ -8,6 +8,11 @@ use Dwenzel\FortletPublisher\Mapping\Converter\BooleanConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\DateConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\ImageConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\ImageHeightConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\ImageUrlConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\ImageWidthConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\ImagesConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IntegerConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\LinesConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\MapConverter;
@@ -36,6 +41,11 @@ final class BuiltInConverters
             new MapConverter(),
             new PresentConverter(),
             new SiteSettingConverter(),
+            ...array_map(
+                // the image converters need no services to check a mapping
+                static fn(string $class): object => (new \ReflectionClass($class))->newInstanceWithoutConstructor(),
+                [ImageConverter::class, ImagesConverter::class, ImageUrlConverter::class, ImageWidthConverter::class, ImageHeightConverter::class],
+            ),
         ]);
     }
 }

@@ -29,6 +29,14 @@ A reference SHALL NOT be published if it is hidden, deleted, outside its start a
 - **WHEN** the element is mapped with `as: image`
 - **THEN** the object describes the second image
 
+### Requirement: File types
+The option `fileTypes` of `image` and `images` SHALL limit the published references to files of the listed types: `image`, `video`, `audio`, `text` or `application`. Without it, files of every type SHALL be published.
+
+#### Scenario: Only images of a media field
+- **GIVEN** a text and media element references a video and then an image in its field `assets`
+- **WHEN** the element is mapped with `{ field: assets, as: image, fileTypes: [image], data: { ... } }`
+- **THEN** the object describes the image
+
 ### Requirement: Sizes
 The option `sizes` SHALL name the sizes of an image, each with any of `width`, `height`, `maxWidth` and `maxHeight` in pixels, cut from the crop variant named by `cropVariant` (default `default`) of the reference. A size without dimensions SHALL be the cropped image at its own size. The image SHALL be produced by the CMS before the page is published, never later on request.
 
@@ -80,7 +88,7 @@ The image converters SHALL work wherever data is mapped from a record: in pages,
 - **THEN** the page's header holds the logo's image data
 
 ### Requirement: Checking image properties
-The mapping file check SHALL report, with their location: an image property without `data`; a size with an unknown dimension key or a dimension that is not a positive whole number; an `imageUrl`, `imageWidth` or `imageHeight` naming a size the image does not define, or used outside the `data` of an image.
+The mapping file check SHALL report, with their location: an image property without `data`; a `fileTypes` value that is not a list of known file types; a size with an unknown dimension key or a dimension that is not a positive whole number; an `imageUrl`, `imageWidth` or `imageHeight` naming a size the image does not define, or used outside the `data` of an image.
 
 #### Scenario: Unknown size
 - **GIVEN** an image defines the sizes `s` and `m`

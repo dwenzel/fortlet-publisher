@@ -1,0 +1,55 @@
+# Images of content elements; the type names are made up.
+pages:
+  default:
+    type: page
+    data:
+      header:
+        as: rootPage
+        data:
+          logo:
+            field: media
+            as: image
+            sizes: { s: { maxWidth: 300 } }
+            data: { src: { as: imageUrl, size: s }, width: { as: imageWidth, size: s } }
+    slots:
+      main: { column: 0 }
+content:
+  types:
+    textpic:
+      type: text
+      data:
+        picture:
+          field: image
+          as: image
+          data:
+            file: name
+            alt: alternative
+            img: { as: object, data: { alt: alternative } }
+    image:
+      type: gallery
+      data:
+        pictures: { field: image, as: images, data: { file: name } }
+    textmedia:
+      type: media
+      data:
+        picture:
+          field: assets
+          as: image
+          sizes: { s: { maxWidth: 320 }, m: { maxWidth: 640 }, full: {} }
+          data:
+            sources: { as: object, data: { small: { as: imageUrl, size: s }, medium: { as: imageUrl, size: m } } }
+            img:
+              as: object
+              data:
+                src: { as: imageUrl, size: m }
+                width: { as: imageWidth, size: m }
+                height: { as: imageHeight, size: m }
+            full: { as: object, data: { src: { as: imageUrl, size: full }, width: { as: imageWidth, size: full }, height: { as: imageHeight, size: full } } }
+        mobile:
+          field: assets
+          as: image
+          cropVariant: mobile
+          sizes: { m: { maxWidth: 640 } }
+          data: { src: { as: imageUrl, size: m }, width: { as: imageWidth, size: m }, height: { as: imageHeight, size: m } }
+        onlyImages: { field: assets, as: image, fileTypes: [image], data: { file: name } }
+        documents: { field: assets, as: images, fileTypes: [application, text], data: { file: name } }

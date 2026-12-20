@@ -1,0 +1,20 @@
+# Shows that the target reaches converters in page data, nested data and content elements.
+pages:
+  default:
+    type: page
+    data:
+      target: { as: targetName }
+      nested: { as: object, data: { target: { as: targetName } } }
+    slots:
+      main: { column: 0 }
+content:
+  types:
+    text:
+      type: text
+      data:
+        target: { as: targetName }
+    fortlet_rich:
+      type: rich
+      data:
+        body: { field: bodytext, as: richtext }
+        more: { field: header_link, as: link }

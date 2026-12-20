@@ -20,6 +20,7 @@ use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Tests\Support\RecordingPageMapper;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\DateTimeAspect;
@@ -65,7 +66,7 @@ final class QueueSenderTest extends FunctionalTestCase
     {
         $sender = new QueueSender(
             $this->get(QueueRepository::class),
-            $this->get(PageMapper::class),
+            $this->mapper ?? $this->get(PageMapper::class),
             new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
             $this->get(PublicationRepository::class),
             $this->get(TargetRegistry::class),
@@ -111,6 +112,19 @@ final class QueueSenderTest extends FunctionalTestCase
         self::assertNotNull($job);
 
         return $job;
+    }
+
+    private ?PageMapper $mapper = null;
+
+    #[Test]
+    public function pagesAreMappedForTheTargetTheyAreSentTo(): void
+    {
+        $this->mapper = new RecordingPageMapper($this->get(PageMapper::class));
+        $this->enqueue(QueueAction::Publish, [500 => 0]);
+
+        $this->send();
+
+        self::assertSame([[500, 'preview']], $this->mapper->mapped);
     }
 
     #[Test]

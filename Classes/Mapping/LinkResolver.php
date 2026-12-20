@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\LinkHandling\LinkService;
 use TYPO3\CMS\Core\Resource\FileInterface;
@@ -15,7 +16,7 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  *
  * - page of the same site: its path on the Fortlet site, for example /about/team
  * - page of another site: its URL on that site
- * - file: its public URL
+ * - file: its absolute address on the target's file host (see FileAddresses)
  * - external, mail and phone links: unchanged
  * - anything else, and links to pages or files that do not exist: null
  *
@@ -30,9 +31,10 @@ final readonly class LinkResolver
         private LinkService $linkService,
         private SiteFinder $siteFinder,
         private PageChainReader $chainReader,
+        private FileAddresses $files,
     ) {}
 
-    public function resolve(string $link, Site $site): ?string
+    public function resolve(string $link, Site $site, ?Target $target = null): ?string
     {
         $link = trim($link);
         if ($link === '') {
@@ -47,7 +49,7 @@ final readonly class LinkResolver
         return match ($resolved['type'] ?? null) {
             LinkService::TYPE_URL, LinkService::TYPE_EMAIL, LinkService::TYPE_TELEPHONE => $link,
             LinkService::TYPE_PAGE => $this->page($resolved, $site),
-            LinkService::TYPE_FILE => $this->file($resolved['file'] ?? null, $site),
+            LinkService::TYPE_FILE => $this->file($resolved['file'] ?? null, $site, $target),
             default => null,
         };
     }
@@ -82,24 +84,8 @@ final readonly class LinkResolver
         return $path === null ? null : $path . $fragment;
     }
 
-    private function file(mixed $file, Site $site): ?string
+    private function file(mixed $file, Site $site, ?Target $target): ?string
     {
-        if (!$file instanceof FileInterface) {
-            return null;
-        }
-        $url = $file->getPublicUrl();
-        if ($url === null) {
-            return null;
-        }
-        if (str_contains($url, '://') || str_starts_with($url, '//')) {
-            return $url;
-        }
-        // a path, with or without leading slash, from the root of the site
-        $url = '/' . ltrim($url, '/');
-        $base = $site->getBase();
-
-        return $base->getHost() === ''
-            ? $url
-            : rtrim((string)$base->withPath('')->withQuery('')->withFragment(''), '/') . $url;
+        return $file instanceof FileInterface ? $this->files->url($file, $site, $target) : null;
     }
 }

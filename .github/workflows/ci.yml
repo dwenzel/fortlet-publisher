@@ -101,6 +101,8 @@ jobs:
             php: '8.5'
     steps:
       - uses: actions/checkout@v4
+      - name: Install GraphicsMagick, the image processor of the testing framework
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq graphicsmagick
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}

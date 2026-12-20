@@ -161,12 +161,75 @@ final class MappingParserTest extends TestCase
     }
 
     #[Test]
+    public function readsImagesWithSizesAndProperties(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            content:
+              types:
+                textmedia:
+                  type: media
+                  data:
+                    picture:
+                      field: assets
+                      as: image
+                      cropVariant: mobile
+                      sizes: { s: { maxWidth: 320 }, m: { width: 640, height: 360 }, full: {}, 1280: { maxWidth: 1280 } }
+                      data:
+                        sources: { as: object, data: { small: { as: imageUrl, size: s }, wide: { as: imageUrl, size: 1280 } } }
+                        img: { as: object, data: { src: { as: imageUrl, size: m }, width: { as: imageWidth, size: m }, height: { as: imageHeight, size: full } } }
+                        alt: alternative
+                    gallery: { field: image, as: images, fileTypes: [image], data: { src: { as: imageUrl, size: s } }, sizes: { s: { maxHeight: 200 } } }
+            YAML);
+
+        $picture = $mapping->forContentType('textmedia')?->data['picture'] ?? null;
+        self::assertNotNull($picture);
+        self::assertSame(['assets', 'image', 'mobile'], [$picture->field, $picture->converter, $picture->option('cropVariant')]);
+    }
+
+    #[Test]
+    public function reportsProblemsOfImagesWithTheirLocation(): void
+    {
+        self::assertSame([
+            'content.types.textmedia.data.nothing: the option "data" lists the properties of the image',
+            'content.types.textmedia.data.picture.data.img.data.src: the image has no size "xl"; sizes: s, m',
+            'content.types.textmedia.data.picture.data.img.data.width: the option "size" names a size of the image',
+            'content.types.textmedia.data.picture: the option "cropVariant" names a crop variant of the file reference',
+            'content.types.textmedia.data.picture: the size "s" has no dimension "maxwidth"; dimensions: width, height, maxWidth, maxHeight',
+            'content.types.textmedia.data.picture: the dimension "width" of the size "m" is a positive whole number of pixels',
+            'content.types.textmedia.data.plain.data.src: the image defines no sizes; the size "s" is unknown',
+            'content.types.textmedia.data.typed: the option "fileTypes" lists file types: text, image, audio, video, application',
+            'content.types.textmedia.data.list: the option "sizes" maps names to sizes, for example { m: { maxWidth: 640 } }',
+            'content.types.textmedia.data.direct: the converter "imageUrl" is only used in the data of an image',
+            'content.types.textmedia.data.box.data.height: the converter "imageHeight" is only used in the data of an image',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                textmedia:
+                  type: media
+                  data:
+                    nothing: { field: assets, as: image }
+                    picture:
+                      field: assets
+                      as: image
+                      cropVariant: ''
+                      sizes: { s: { maxwidth: 320 }, m: { width: -1 } }
+                      data:
+                        img: { as: object, data: { src: { as: imageUrl, size: xl }, width: { as: imageWidth } } }
+                    plain: { field: assets, as: image, data: { src: { as: imageUrl, size: s } } }
+                    typed: { field: assets, as: image, fileTypes: [image, movie], data: { alt: alternative } }
+                    list: { field: assets, as: image, sizes: [320, 640], data: { alt: alternative } }
+                    direct: { as: imageUrl, size: s }
+                    box: { as: object, data: { height: { as: imageHeight, size: s } } }
+            YAML));
+    }
+
+    #[Test]
     public function reportsEveryProblemWithItsLocation(): void
     {
         self::assertSame([
             'colours: unknown key; allowed: pages, content, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
-            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, integer, lines, map, number, object, present, siteSetting, text',
+            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, siteSetting, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
             'content.types.text.data.day: the converter "date" has no option "style"; options: format',
             'content.types.box.slots.inner: a slot of a content element is fed from a parent field or a relation',

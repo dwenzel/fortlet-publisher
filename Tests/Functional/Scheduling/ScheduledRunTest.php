@@ -22,6 +22,7 @@ use Dwenzel\FortletPublisher\Scheduling\DueSelector;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Tests\Support\RecordingPageMapper;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Context\Context;
@@ -89,7 +90,7 @@ final class ScheduledRunTest extends FunctionalTestCase
         $publisher = new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class));
         $run = new ScheduledRun(
             $this->get(DueSelector::class),
-            $this->get(PageMapper::class),
+            $this->mapper ?? $this->get(PageMapper::class),
             $publisher,
             $this->get(PublicationRepository::class),
             $this->get(PageChainReader::class),
@@ -100,7 +101,7 @@ final class ScheduledRunTest extends FunctionalTestCase
             $this->get(Context::class),
             new QueueSender(
                 $this->get(QueueRepository::class),
-                $this->get(PageMapper::class),
+                $this->mapper ?? $this->get(PageMapper::class),
                 $publisher,
                 $this->get(PublicationRepository::class),
                 $this->get(TargetRegistry::class),
@@ -191,6 +192,21 @@ final class ScheduledRunTest extends FunctionalTestCase
         self::assertSame([303, 304], $uids($work->byPageTimes));
         self::assertSame([3], $uids($work->byContentTimes));
         self::assertTrue($this->get(DueSelector::class)->select($this->site(), 'preview', self::LATER, self::LATER + 60)->byPageTimes === []);
+    }
+
+    private ?PageMapper $mapper = null;
+
+    #[Test]
+    public function waitingPageIsMappedForTheTarget(): void
+    {
+        $this->waiting(300, self::STARTS_AT);
+        $this->scheduledRun();
+        $this->at(self::LATER);
+        $this->mapper = new RecordingPageMapper($this->get(PageMapper::class));
+
+        $this->scheduledRun();
+
+        self::assertSame([[300, 'preview']], $this->mapper->mapped);
     }
 
     #[Test]

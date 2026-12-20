@@ -21,7 +21,9 @@ are not published yet.
   published data.
 - Deterministic UUIDs (version 5) derived from table and uid, so that
   republishing addresses the same page or item.
-- Several targets, each with its own URL and API key.
+- Several targets, each with its own URL, API key and file host.
+- Images in the sizes the templates need, scaled by TYPO3, with absolute
+  addresses.
 
 ## Requirements
 
@@ -50,6 +52,7 @@ fortletTargets:
     label: Preview
     baseUrl: 'https://preview.example.org'
     apiKey: '%env(FORTLET_PREVIEW_KEY)%'
+    fileBaseUrl: 'https://cms.example.org'
   - identifier: production
     label: Production
     baseUrl: 'https://fortlet.example.org'
@@ -65,6 +68,12 @@ fortletTargets:
   server and the CLI, so that the key is neither in files under version control
   nor in the database. TYPO3 stores the resolved site configuration in its core
   cache; flush the caches after changing a variable.
+- `fileBaseUrl` (optional): absolute `http` or `https` address of the host that
+  serves the CMS's files (images, documents) to visitors of this target. File
+  addresses in the data sent to the target are completed with it. Without it,
+  the scheme and host of the site's base URL are used. Addresses a storage
+  gives as absolute (for example a storage on a content delivery host) are
+  sent unchanged.
 
 A target with an invalid entry, or with an API key that is empty after the
 placeholder is resolved, cannot be used. The reason names the site and the
@@ -338,6 +347,9 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `object` | an object of properties of the same record; reads no field | `data`: its properties, which may again be objects |
 | `map` | the entry of a table for the field's value, compared as text | `values`: the table; `default`: for other values (without it, they are left out) |
 | `present` | true if the field has a value (not empty, blank or `0`) | |
+| `image` | an object for the first published file reference of the field | `data`: its properties; `sizes`; `cropVariant`; `fileTypes` (see [Images](#images)) |
+| `images` | a list with an object for each published file reference | as `image` |
+| `imageUrl`, `imageWidth`, `imageHeight` | address, width and height of a size of the image; only in the `data` of an image; read no field | `size`: a name from the image's `sizes` |
 
 Templates often expect data in a shape the record does not have. For example:
 
@@ -356,8 +368,9 @@ data:
 ```
 
 Links are resolved for the Fortlet site: pages of the same site become their
-path there (for example `/about/team`), pages of other sites and files their
-public URLs; external, mail and phone links stay as they are. Links that cannot
+path there (for example `/about/team`), pages of other sites their URLs, files
+their absolute address on the file host of the target (see `fileBaseUrl`);
+external, mail and phone links stay as they are. Links that cannot
 be resolved are removed and their text is kept. Properties without a value
 (empty text, empty list) are left out.
 
@@ -366,7 +379,69 @@ An installation adds a converter by implementing
 service; its `name()` is the value of `as`. A converter that computes its value
 without a field of its own also implements
 `Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField`; properties using it
-then name no field.
+then name no field. The `ConversionContext` passed to `convert()` holds the
+record, the site and the target the data is mapped for; its `mapData()` maps
+properties of another record with all converters, images included, for
+example the header data of a section's root page.
+
+### Images
+
+`image` and `images` publish the files of a file reference field. Their
+`data` is mapped against each file reference: fields such as `alternative`,
+`title` and `description` are read from the reference, and where it leaves
+them empty, from the file's metadata. `sizes` names the sizes the templates
+need, each with any of `width`, `height`, `maxWidth` and `maxHeight` in
+pixels; `imageUrl`, `imageWidth` and `imageHeight` give the address and the
+dimensions of a size, and `object` shapes them:
+
+```yaml
+data:
+  picture:                          # { sources: { small, medium }, img: { src, width, height, alt } }
+    field: assets
+    as: image
+    cropVariant: default            # the default
+    sizes:
+      s: { maxWidth: 320 }
+      m: { maxWidth: 640 }
+      l: { maxWidth: 1280 }
+    data:
+      sources:
+        as: object
+        data:
+          small: { as: imageUrl, size: s }
+          medium: { as: imageUrl, size: m }
+      img:
+        as: object
+        data:
+          src: { as: imageUrl, size: l }
+          width: { as: imageWidth, size: l }
+          height: { as: imageHeight, size: l }
+          alt: alternative
+```
+
+- `fileTypes` limits the published references to files of the listed types
+  (`image`, `video`, `audio`, `text`, `application`), for example
+  `fileTypes: [image]` for a media field that also holds videos.
+- Hidden and deleted references, references outside their time window and
+  missing files are left out; a field without a published reference leaves
+  the property out.
+- Each size is cut from the crop variant of the reference and scaled when the
+  page is published, also when it is published from the backend, where TYPO3
+  would otherwise scale it on the first request. Its address is absolute, on
+  the file host of the target. The published data does not depend on the file
+  permissions of the editor who publishes.
+- An SVG file is published as the original for every size, with the
+  dimensions of its metadata. A file that is not an image, such as a PDF, gives
+  its address for every size and no dimensions.
+- Scaled files are kept in the storage's processing folder. When they are
+  removed (for example with "Remove temporary assets"), publish the pages again.
+- Changing a file's metadata, such as its alternative text, does not mark the
+  pages using it as edited.
+
+`fortlet:mapping:check` reports an image without `data`, unknown file types, unknown dimensions,
+dimensions that are not positive whole numbers, sizes an image does not
+define, and `imageUrl`, `imageWidth` or `imageHeight` outside the `data` of
+an image.
 
 ### Navigation
 
@@ -491,7 +566,8 @@ published; the command, the backend message and `fortlet:mapping:check` show
 the conflict as a warning.
 An installation adds a source by implementing
 `Dwenzel\FortletPublisher\Shared\SharedSource` in an autoconfigured service;
-its `name()` is the value of `as`.
+its `name()` is the value of `as`. Its `document()` gets the target the
+document is sent to (none when a mapping is checked), for file addresses.
 
 Shared documents are not published with pages. They are published from the
 console, after a deployment that changed translation files:
@@ -534,6 +610,9 @@ services:
     alias: MyVendor\MySitepackage\Fortlet\MyPageMapper
     public: true
 ```
+
+`map()` gets the target the page is sent to (none when a mapping is checked),
+since file addresses depend on it.
 
 ## Development
 

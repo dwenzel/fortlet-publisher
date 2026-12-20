@@ -1,0 +1,13 @@
+"pages"
+,"uid","pid","title","slug","doktype","is_siteroot","perms_everybody"
+,270,0,"Targets","/",1,1,1
+"tt_content"
+,"uid","pid","colPos","sorting","CType","header","header_link","bodytext"
+,2701,270,0,256,"text","Text","",""
+,2702,270,0,512,"fortlet_rich","Files","t3://file?uid=1","<p>See <a href=""t3://file?uid=1"">the report</a>.</p>"
+"sys_file_storage"
+,"uid","pid","name","driver","configuration","is_browsable","is_public","is_writable","is_online","is_default"
+,1,0,"fileadmin","Local","<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes"" ?><T3FlexForms><data><sheet index=""sDEF""><language index=""lDEF""><field index=""basePath""><value index=""vDEF"">fileadmin/</value></field><field index=""pathType""><value index=""vDEF"">relative</value></field><field index=""caseSensitive""><value index=""vDEF"">1</value></field></language></sheet></data></T3FlexForms>",1,1,1,1,1
+"sys_file"
+,"uid","pid","storage","identifier","identifier_hash","folder_hash","name","extension","mime_type","type"
+,1,0,1,"/report.pdf","h","f","report.pdf","pdf","application/pdf",5

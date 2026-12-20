@@ -121,12 +121,30 @@ final class TargetConfigurationParser
             return new TargetConfigurationError($siteIdentifier, $identifier, 'the API key is empty');
         }
 
+        $fileBaseUrl = $entry['fileBaseUrl'] ?? null;
+        if ($fileBaseUrl !== null && (!is_string($fileBaseUrl) || !$this->isAbsoluteHttpUrl($fileBaseUrl))) {
+            return new TargetConfigurationError(
+                $siteIdentifier,
+                $identifier,
+                is_string($fileBaseUrl)
+                    ? sprintf('the base address for files "%s" is not an absolute http or https URL', $fileBaseUrl)
+                    : 'the base address for files is not an absolute http or https URL',
+            );
+        }
+
         $label = $entry['label'] ?? null;
         if (!is_string($label) || trim($label) === '') {
             $label = $identifier;
         }
 
-        return new Target($siteIdentifier, $identifier, $label, rtrim($baseUrl, '/'), $apiKey);
+        return new Target(
+            $siteIdentifier,
+            $identifier,
+            $label,
+            rtrim($baseUrl, '/'),
+            $apiKey,
+            $fileBaseUrl === null ? null : rtrim($fileBaseUrl, '/'),
+        );
     }
 
     private function isAbsoluteHttpUrl(string $url): bool

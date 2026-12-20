@@ -1,0 +1,112 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping\Image;
+
+use Dwenzel\FortletPublisher\Mapping\Tca;
+use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Context\FileProcessingAspect;
+use TYPO3\CMS\Core\Imaging\ImageManipulation\CropVariantCollection;
+use TYPO3\CMS\Core\Resource\File;
+use TYPO3\CMS\Core\Resource\FileType;
+use TYPO3\CMS\Core\Resource\ProcessedFile;
+
+/**
+ * Produces the sizes of an image, each once per image whose data is mapped.
+ *
+ * A size is cut from the image's crop variant and scaled as TYPO3's own image
+ * rendering does. It is produced right away, also in backend requests, where TYPO3
+ * would otherwise defer it until the address is first requested.
+ *
+ * - SVG: the original file for every size, with the dimensions of its metadata
+ * - a file that is not an image (a PDF, for example): the file itself, without dimensions
+ */
+final class ImageSizes
+{
+    private const ASPECT = 'fileProcessing';
+
+    /** @var \WeakMap<CurrentImage, array<string, ?ImageSize>> */
+    private \WeakMap $produced;
+
+    public function __construct(
+        private readonly Context $context,
+    ) {
+        $this->produced = new \WeakMap();
+    }
+
+    /**
+     * @return ?ImageSize null if the image defines no such size or it cannot be produced
+     */
+    public function size(CurrentImage $image, string $name): ?ImageSize
+    {
+        if (!isset($image->sizes[$name])) {
+            return null;
+        }
+        $produced = $this->produced[$image] ?? [];
+        if (!array_key_exists($name, $produced)) {
+            $produced[$name] = $this->produce($image, $image->sizes[$name]);
+            $this->produced[$image] = $produced;
+        }
+
+        return $produced[$name];
+    }
+
+    /**
+     * @param array<string, int> $dimensions
+     */
+    private function produce(CurrentImage $image, array $dimensions): ?ImageSize
+    {
+        $file = $image->reference->getOriginalFile();
+        if ($file->getType() !== FileType::IMAGE->value) {
+            return new ImageSize($file, null, null);
+        }
+        if (strtolower($file->getExtension()) === 'svg') {
+            return new ImageSize($file, self::pixels($file->getProperty('width')), self::pixels($file->getProperty('height')));
+        }
+
+        try {
+            $processed = $this->process($file, $dimensions, $this->crop($image, $file));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        return new ImageSize($processed, self::pixels($processed->getProperty('width')), self::pixels($processed->getProperty('height')));
+    }
+
+    /**
+     * @param array<string, int> $dimensions
+     */
+    private function process(File $file, array $dimensions, mixed $crop): ProcessedFile
+    {
+        $previous = $this->context->hasAspect(self::ASPECT) ? $this->context->getAspect(self::ASPECT) : null;
+        $this->context->setAspect(self::ASPECT, new FileProcessingAspect(false));
+        try {
+            return Unrestricted::run(
+                $file->getStorage(),
+                static fn(): ProcessedFile => $file->process(ProcessedFile::CONTEXT_IMAGECROPSCALEMASK, [...$dimensions, 'crop' => $crop]),
+            );
+        } finally {
+            if ($previous !== null) {
+                $this->context->setAspect(self::ASPECT, $previous);
+            } else {
+                $this->context->unsetAspect(self::ASPECT);
+            }
+        }
+    }
+
+    private function crop(CurrentImage $image, File $file): mixed
+    {
+        $crop = $image->reference->getProperty('crop');
+        $area = CropVariantCollection::create(is_string($crop) ? $crop : '')->getCropArea($image->cropVariant);
+
+        return $area->isEmpty() ? null : $area->makeAbsoluteBasedOnFile($file);
+    }
+
+    private static function pixels(mixed $value): ?int
+    {
+        $pixels = Tca::int($value);
+
+        return $pixels > 0 ? $pixels : null;
+    }
+}

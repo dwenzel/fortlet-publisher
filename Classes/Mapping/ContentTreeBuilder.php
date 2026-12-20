@@ -6,6 +6,7 @@ namespace Dwenzel\FortletPublisher\Mapping;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\SlotMapping;
@@ -47,6 +48,7 @@ final class ContentTreeBuilder
 
     private MappingConfiguration $mapping;
     private Site $site;
+    private ?Target $target = null;
     private string $namespace;
 
     public function __construct(
@@ -60,8 +62,9 @@ final class ContentTreeBuilder
     /**
      * @param array<string, mixed> $page the page record
      */
-    public function build(array $page, TypeMapping $pageMapping, MappingConfiguration $mapping, Site $site, string $namespace): ContentTree
+    public function build(array $page, TypeMapping $pageMapping, MappingConfiguration $mapping, Site $site, string $namespace, ?Target $target = null): ContentTree
     {
+        $this->target = $target;
         $this->elements = [];
         $this->leftOut = [];
         $this->including = [];
@@ -153,7 +156,7 @@ final class ContentTreeBuilder
         if (is_scalar($name) && trim((string)$name) !== '') {
             $item['name'] = trim((string)$name);
         }
-        $values = $this->dataMapper->map($table, $record, $data, $this->site);
+        $values = $this->dataMapper->map($table, $record, $data, $this->site, $this->target);
         if ($values !== []) {
             $item['data'] = $values;
         }

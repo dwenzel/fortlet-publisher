@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConversionContext;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
@@ -20,9 +21,14 @@ final readonly class DataMapper implements DataMapping
         private ConverterRegistry $converters,
     ) {}
 
-    public function map(string $table, array $record, array $properties, Site $site): array
+    public function map(string $table, array $record, array $properties, Site $site, ?Target $target = null): array
     {
-        $context = new ConversionContext($table, $record, $site, $this);
+        return $this->mapIn(new ConversionContext($table, $record, $site, $this, $target), $properties);
+    }
+
+    public function mapIn(ConversionContext $context, array $properties): array
+    {
+        $record = $context->record;
         $data = [];
         foreach ($properties as $name => $property) {
             $value = $property->fixed

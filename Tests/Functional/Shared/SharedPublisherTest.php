@@ -12,6 +12,7 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Shared\SharedPublisher;
 use Dwenzel\FortletPublisher\Shared\SharedResult;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
+use Dwenzel\FortletPublisher\Tests\Functional\Fixtures\Extensions\fortlet_test\Classes\FooterSource;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Site\Entity\Site;
@@ -73,6 +74,21 @@ final class SharedPublisherTest extends FunctionalTestCase
             }
         }
         self::fail('No shared document ' . $id . ' was sent');
+    }
+
+    #[Test]
+    public function sourcesComputeTheDocumentForTheTarget(): void
+    {
+        $site = $this->get(SiteFinder::class)->getSiteByIdentifier('shared-footer');
+        $mapping = $this->get(MappingRegistry::class)->forSite($site);
+        self::assertNotNull($mapping);
+        $target = $this->get(TargetRegistry::class)->forSite($site)->get('live');
+        self::assertNotNull($target);
+        FooterSource::$lastTarget = null;
+
+        (new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client))->publish($site, $mapping, $target);
+
+        self::assertSame('live', FooterSource::$lastTarget);
     }
 
     #[Test]

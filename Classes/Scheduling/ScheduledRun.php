@@ -101,7 +101,7 @@ final readonly class ScheduledRun
         foreach ($work->waiting as $publication) {
             $uid = $publication->source->uid;
             try {
-                $document = $this->mapper->map($uid);
+                $document = $this->mapper->map($uid, $target);
             } catch (NotPublishable $e) {
                 if ($e->reason === 'startsLater') {
                     // the start time was moved: wait for the new one
@@ -120,7 +120,7 @@ final readonly class ScheduledRun
         foreach ([...$work->byPageTimes, ...$work->byContentTimes] as $publication) {
             $uid = $publication->source->uid;
             try {
-                $document = $this->mapper->map($uid);
+                $document = $this->mapper->map($uid, $target);
             } catch (NotPublishable $e) {
                 if (in_array($e->reason, self::TIME_REASONS, true)) {
                     $plan->remove($this->depth($site, $uid), [new SourcedEntry($publication->source, BatchEntry::removePage($publication->fortletId)), RunReport::REMOVED]);

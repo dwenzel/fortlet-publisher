@@ -137,7 +137,7 @@ final readonly class PageActionController
     private function publish(LanguageService $language, int $pageUid, string $title, Target $target): ResponseInterface
     {
         try {
-            $document = $this->pageMapper->map($pageUid);
+            $document = $this->pageMapper->map($pageUid, $target);
         } catch (NotPublishable $e) {
             if ($e->reason === 'startsLater' && $this->pageMapper->isPublishable($pageUid)) {
                 return $this->wait($language, $pageUid, $title, $target, $e->time);

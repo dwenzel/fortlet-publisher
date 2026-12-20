@@ -46,7 +46,7 @@ final class RichTextConverter extends OptionsConverter
             if (!$anchor->hasAttribute('href')) {
                 continue;
             }
-            $href = $this->links->resolve($anchor->getAttribute('href'), $context->site);
+            $href = $this->links->resolve($anchor->getAttribute('href'), $context->site, $context->target);
             if ($href !== null) {
                 $anchor->setAttribute('href', $href);
                 continue;

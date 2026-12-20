@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
+
 /**
  * Turns a TYPO3 page into the page document sent to a Fortlet target.
  *
@@ -13,9 +15,12 @@ namespace Dwenzel\FortletPublisher\Mapping;
 interface PageMapper
 {
     /**
+     * The document for the target it is sent to; file addresses depend on the target. Without
+     * a target (for example when checking a mapping), file addresses use the site's base URL.
+     *
      * @throws NotPublishable if the page cannot be published
      */
-    public function map(int $pageUid): PageDocument;
+    public function map(int $pageUid, ?Target $target = null): PageDocument;
 
     /**
      * Whether the page can be offered for publishing: map() would produce a document, or would

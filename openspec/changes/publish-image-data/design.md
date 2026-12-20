@@ -55,6 +55,8 @@ The converters read the visible references of the field with `FileRepository`/`R
 - hidden and deleted references, and references outside their time window;
 - missing or deleted files.
 
+With the option `fileTypes`, only files of the listed types (TYPO3's file types: `image`, `video`, `audio`, `text`, `application`) are published. A media field such as `assets` of text and media elements holds images, online videos and documents together; templates that render a picture leave the others to their own mapping.
+
 For each reference, they map `data` with `ConversionContext::mapData()`:
 - The record is the merged properties of the `FileReference` (the reference's values over the file's metadata). So `alternative`, `title` and `description` fall back to the metadata, as in TYPO3's own rendering.
 - The table is `sys_file_reference`.
@@ -72,7 +74,9 @@ Processing follows TYPO3's `ImageService`:
 
 Special files:
 - An SVG gets its original file for every size: TYPO3 does not scale it, and the processed file uses the original. Width and height come from the file's metadata.
-- A file that is not an image (no image extension in `$GLOBALS['TYPO3_CONF_VARS']['GFX']['imagefile_ext']`) gets its own address for every size, and no width or height.
+- A file that is not an image (its file type is not image) gets its own address for every size, and no width or height. The file type is used, not `$GLOBALS['TYPO3_CONF_VARS']['GFX']['imagefile_ext']`: that list includes `pdf` and `ai`, which TYPO3 would render as a preview image.
+
+In backend requests, TYPO3 applies the file permissions of the backend user to storages. The published data must not depend on who publishes. So the check that a file exists and the processing run with the storage's permission checks turned off, as in the frontend, and the setting is restored afterwards.
 
 ### Checking: sizes as a scope of validation
 The `image` converter checks its options:
