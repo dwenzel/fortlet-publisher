@@ -1,24 +1,29 @@
 ## ADDED Requirements
 
 ### Requirement: Shared documents in the mapping file
-The mapping file MAY list shared documents under `shared`, each with a name and a source given by `as`, plus the options of that source. A name SHALL consist of letters, digits, `-` and `_`. An unknown source or invalid options SHALL make the mapping file invalid, with the location of the problem.
+The mapping file MAY list shared documents under `shared`, each with a name, a source given by `as`, the options of that source, and `perLanguage` (true by default). A name SHALL consist of letters, digits, `-` and `_`. An unknown source or invalid options SHALL make the mapping file invalid, with the location of the problem.
 
 #### Scenario: Labels from a translation file
-- **GIVEN** the mapping file lists `shared: { lang: { as: labels, file: 'EXT:site/Resources/Private/Language/locallang.xlf' } }`
+- **GIVEN** the mapping file lists `shared: { lang: { as: labels, files: ['EXT:components/Resources/Private/Language/locallang.xlf', 'EXT:site/Resources/Private/Language/locallang.xlf'] } }`
 - **WHEN** the mapping file is read
-- **THEN** the site has the shared document "lang" from that file
+- **THEN** the site has the shared document "lang", per language, from those two files
 
 #### Scenario: Unknown source
 - **WHEN** the mapping file lists `shared: { lang: { as: dictionary } }`
 - **THEN** the mapping file is reported as invalid at `shared.lang.as`, naming the available sources
 
-### Requirement: Labels from a translation file
-The source `labels` SHALL read the given translation file for a site language, using the translations of that language and the source texts where a translation is missing. It SHALL nest the labels by the dotted parts of their ids. An id that is both a label and the start of longer ids SHALL be reported as a conflict, and the document SHALL NOT be published.
+### Requirement: Labels from translation files
+The source `labels` SHALL read the given translation files for a site language, using the translations of that language and the source texts where a translation is missing. It SHALL merge the files in the given order, a later file overriding labels with the same id. It SHALL nest the labels by the dotted parts of their ids. An id that is both a label and the start of longer ids SHALL be reported as a conflict, and the document SHALL NOT be published.
 
 #### Scenario: Nested labels
 - **GIVEN** a translation file with the units `label.menu.open` ("Open menu", German "Menü öffnen") and `label.menu.close` ("Close menu", no German translation)
 - **WHEN** the labels are computed for the German site language
 - **THEN** the document is `{ "label": { "menu": { "open": "Menü öffnen", "close": "Close menu" } } }`
+
+#### Scenario: Several files
+- **GIVEN** the files "components" and "site" in this order, both with the unit `label.search`, and only "components" with `label.close`
+- **WHEN** the labels are computed
+- **THEN** `label.search` holds the text from "site" and `label.close` the text from "components"
 
 #### Scenario: Conflicting ids
 - **GIVEN** a translation file with the units `label.menu` and `label.menu.open`
@@ -33,13 +38,18 @@ An installation SHALL be able to register a source by name that computes a share
 - **WHEN** the site's shared documents are published
 - **THEN** the document "footer" holds what that source computed
 
-### Requirement: Publishing per language
-The site's shared documents SHALL be published to a target for each language of the site, with the locale of that language in the format used for pages. Each document and locale SHALL be published on its own, and the result SHALL be reported for each, with the target's message when it refuses one.
+### Requirement: Publishing per language or globally
+A shared document per language SHALL be published to a target for each language of the site, with the locale of that language in the format used for pages. A global document SHALL be published once without locale, computed for the site's default language. Each document and locale SHALL be published on its own, and the result SHALL be reported for each, with the target's message when it refuses one.
 
 #### Scenario: Two languages
 - **GIVEN** a site with the languages German (`de-DE`) and English (`en-US`) and the shared document "lang"
 - **WHEN** the shared documents are published to a target
 - **THEN** "lang" is published once with the locale `de-DE` and once with `en-US`, each from that language's labels
+
+#### Scenario: Global document
+- **GIVEN** the shared document "settings" with `perLanguage: false` on a site with two languages
+- **WHEN** the shared documents are published to a target
+- **THEN** "settings" is published once, without locale
 
 #### Scenario: Name the template set does not declare
 - **WHEN** the target refuses "lang" because its template set does not declare it

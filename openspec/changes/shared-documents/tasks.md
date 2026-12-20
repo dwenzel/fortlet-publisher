@@ -2,14 +2,14 @@
 
 ## 1. Configuration and sources
 
-- [ ] 1.1 Parse `shared` in `MappingParser` (names, `as`, options validated by the source) and keep it in `MappingConfiguration`; verify with unit tests for a valid section, an invalid name, an unknown source and invalid options
+- [ ] 1.1 Parse `shared` in `MappingParser` (names, `as`, `perLanguage`, options validated by the source) and keep it in `MappingConfiguration`; verify with unit tests for a valid section, an invalid name, an unknown source, an invalid `perLanguage` and invalid options
 - [ ] 1.2 Add the `SharedSource` interface and registry (autoconfigured, like converters); verify with a unit test of the registry
-- [ ] 1.3 Add the `labels` source: read a translation file for a site language with fallback to the source text, nest by dotted ids, report conflicting ids; verify with functional tests for nesting, a missing translation and a conflict
+- [ ] 1.3 Add the `labels` source: read the translation files for a site language with fallback to the source text, merge them in order, nest by dotted ids, report conflicting ids; verify with functional tests for nesting, a missing translation, two files overriding in order and a conflict
 
 ## 2. Publishing
 
 - [ ] 2.1 Add `publishShared()` to `TargetClient`, `HttpTargetClient` and `FakeTargetClient`; verify with unit tests of the request (path, locale, body) and the outcomes
-- [ ] 2.2 Add `SharedPublisher` that publishes each document for each site language and collects the results; verify with functional tests for two languages, a refused name and a site without shared documents
+- [ ] 2.2 Add `SharedPublisher` that publishes each document for each site language and collects the results; verify with functional tests for two languages, a global document, a refused name and a site without shared documents
 - [ ] 2.3 Add the command `fortlet:shared:publish <site> [<target>]` with exit codes; verify with functional tests
 - [ ] 2.4 Offer the action on the site's root page in the publish buttons and the context menu per permitted target, and handle it on the server with the permission check and a message; verify with functional tests of the controller and the offered entries
 

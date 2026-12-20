@@ -6,10 +6,10 @@ Templates of a Fortlet site read data that is the same on every page, such as in
 
 ## What Changes
 
-- The mapping file gets an optional `shared` section: each entry names a shared document and the source that computes it.
-- Built-in source `labels`: a TYPO3 translation file (XLIFF), read for the site language and turned into a nested object by the dotted ids of its units (`label.menu.open` becomes `{ label: { menu: { open: … } } }`).
+- The mapping file gets an optional `shared` section: each entry names a shared document, the source that computes it, and whether it is per language (the default) or global.
+- Built-in source `labels`: one or more TYPO3 translation files (XLIFF), read for the site language, merged in the given order (later files override earlier ones), and turned into a nested object by the dotted ids of their units (`label.menu.open` becomes `{ label: { menu: { open: … } } }`).
 - An installation can register its own sources by name, as it can register converters.
-- The documents are published for each language of the site, with the language's locale, in the format used for pages (for example `de-DE`).
+- A document per language is published for each language of the site, with the language's locale, in the format used for pages (for example `de-DE`). A global document (`perLanguage: false`) is published once without locale and applies to every language; its source computes it for the site's default language.
 - A console command `fortlet:shared:publish <site> [<target>]` publishes all of a site's shared documents, to one target or to all of them.
 - A backend action does the same per target for editors: an entry in the publish buttons and in the context menu of the site's root page, offered only to users allowed to publish to that target.
 - The result is reported per document and locale, with the server's message when it refuses one, for example a name the template set does not declare.

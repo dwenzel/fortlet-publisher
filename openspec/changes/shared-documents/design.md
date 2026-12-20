@@ -14,7 +14,7 @@ In TYPO3, interface labels typically live in XLIFF files of a site package and a
 **Non-Goals:**
 - Removing shared documents from a target. A document no longer listed stays on the target until removed there; a later change can add removal.
 - Status in the page tree or skipping unchanged documents. The server has no fingerprint for them yet.
-- Documents without locale. All documents are published per site language; the server's fallback to a document without locale is not used.
+- Merging documents on the server. A page gets the whole document of its locale, else the whole global one; labels from several files are merged by the source before publishing.
 
 ## Decisions
 
@@ -26,8 +26,19 @@ The mapping file already describes what a site sends to its targets, and the tem
 shared:
   lang:
     as: labels
-    file: 'EXT:site/Resources/Private/Language/locallang.xlf'
+    files:                      # merged in this order, later files override
+      - 'EXT:components/Resources/Private/Language/locallang.xlf'
+      - 'EXT:site/Resources/Private/Language/locallang.xlf'
+  settings:
+    as: footer                  # a source of the installation
+    perLanguage: false          # global: one document without locale
 ```
+
+Labels often come from more than one package: component libraries bring their own, and the site package adds or overrides some. TYPO3 sites that render with Handlebars typically merge such files in a configured order, so the source takes a list in the same order.
+
+### Per language by default, global on request
+
+Most shared data is text and therefore per language. Data that is the same in every language (settings, identifiers) is published once without locale; the server applies it to every language that has no document of its own. `perLanguage: false` computes it for the site's default language, so a source needs no second code path.
 
 ### Sources like converters
 
