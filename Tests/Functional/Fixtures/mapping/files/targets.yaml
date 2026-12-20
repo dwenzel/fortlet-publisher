@@ -13,3 +13,8 @@ content:
       type: text
       data:
         target: { as: targetName }
+    fortlet_rich:
+      type: rich
+      data:
+        body: { field: bodytext, as: richtext }
+        more: { field: header_link, as: link }

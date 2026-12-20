@@ -12,7 +12,13 @@ fortletTargets:
     label: Preview
     baseUrl: 'https://preview.example.org'
     apiKey: key-preview
+    fileBaseUrl: 'https://cms.example.org/'
   - identifier: live
     label: Live
     baseUrl: 'https://live.example.org'
     apiKey: key-live
+    fileBaseUrl: 'https://files.example.org'
+  - identifier: plain
+    label: Plain
+    baseUrl: 'https://plain.example.org'
+    apiKey: key-plain

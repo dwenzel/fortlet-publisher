@@ -123,7 +123,13 @@ final class TargetConfigurationParser
 
         $fileBaseUrl = $entry['fileBaseUrl'] ?? null;
         if ($fileBaseUrl !== null && (!is_string($fileBaseUrl) || !$this->isAbsoluteHttpUrl($fileBaseUrl))) {
-            return new TargetConfigurationError($siteIdentifier, $identifier, 'the base address for files is not an absolute http or https URL');
+            return new TargetConfigurationError(
+                $siteIdentifier,
+                $identifier,
+                is_string($fileBaseUrl)
+                    ? sprintf('the base address for files "%s" is not an absolute http or https URL', $fileBaseUrl)
+                    : 'the base address for files is not an absolute http or https URL',
+            );
         }
 
         $label = $entry['label'] ?? null;

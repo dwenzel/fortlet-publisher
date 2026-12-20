@@ -29,6 +29,6 @@ final class LinkConverter extends OptionsConverter
         if (!is_string($value) || trim($value) === '') {
             return null;
         }
-        return $this->links->resolve($this->codec->decode($value)['url'], $context->site);
+        return $this->links->resolve($this->codec->decode($value)['url'], $context->site, $context->target);
     }
 }

@@ -61,6 +61,45 @@ final class MappingTargetTest extends FunctionalTestCase
         self::assertSame(['live', 'live', 'live'], $this->targets($this->target('live')));
     }
 
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function rich(?Target $target): array
+    {
+        $slots = $this->get(PageMapper::class)->map(270, $target)->document['slots'] ?? [];
+        self::assertIsArray($slots);
+        $items = $slots['main'] ?? [];
+        self::assertIsArray($items);
+        self::assertIsArray($items[1] ?? null);
+        $data = $items[1]['data'] ?? null;
+        self::assertIsArray($data);
+
+        return $data;
+    }
+
+    #[Test]
+    public function fileLinksUseTheBaseAddressForFilesOfTheTarget(): void
+    {
+        self::assertSame(
+            ['body' => '<p>See <a href="https://cms.example.org/fileadmin/report.pdf">the report</a>.</p>', 'more' => 'https://cms.example.org/fileadmin/report.pdf'],
+            $this->rich($this->target('preview')),
+        );
+        self::assertSame(
+            ['body' => '<p>See <a href="https://files.example.org/fileadmin/report.pdf">the report</a>.</p>', 'more' => 'https://files.example.org/fileadmin/report.pdf'],
+            $this->rich($this->target('live')),
+        );
+    }
+
+    #[Test]
+    public function fileLinksUseTheSiteHostWithoutABaseAddressForFiles(): void
+    {
+        self::assertSame(
+            ['body' => '<p>See <a href="https://targets.example.org/fileadmin/report.pdf">the report</a>.</p>', 'more' => 'https://targets.example.org/fileadmin/report.pdf'],
+            $this->rich($this->target('plain')),
+        );
+        self::assertSame('https://targets.example.org/fileadmin/report.pdf', $this->rich(null)['more'] ?? null, 'without a target');
+    }
+
     #[Test]
     public function withoutTargetNoConverterSeesOne(): void
     {

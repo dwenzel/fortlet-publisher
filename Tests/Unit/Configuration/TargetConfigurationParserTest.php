@@ -117,6 +117,9 @@ final class TargetConfigurationParserTest extends UnitTestCase
         self::assertCount(1, $result->errors);
         self::assertSame('preview', $result->errors[0]->targetIdentifier);
         self::assertStringContainsString('base address for files', $result->errors[0]->message);
+        if (is_string($fileBaseUrl)) {
+            self::assertStringContainsString('"' . $fileBaseUrl . '"', $result->errors[0]->message);
+        }
     }
 
     #[Test]
