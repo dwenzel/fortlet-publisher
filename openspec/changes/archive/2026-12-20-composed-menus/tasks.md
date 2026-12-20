@@ -14,5 +14,5 @@
 ## 3. Checks, documentation and integration
 
 - [x] 3.1 Check the `menus` configuration in `fortlet:mapping:check` and compute the lists of the root page there; describe lists, sources, `siteSetting` and republishing the carrying page in the README; verify with a functional test of the command
-- [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server with composed menus: configure a footer list from a folder and an accessibility list, publish the root page and check the rendered menus
-- [ ] 3.3 Run `openspec validate composed-menus --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
+- [x] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server with composed menus: configure a footer list from a folder and an accessibility list, publish the root page and check the rendered menus
+- [x] 3.3 Run `openspec validate composed-menus --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
