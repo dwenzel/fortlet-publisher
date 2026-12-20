@@ -321,6 +321,36 @@
 			<trans-unit id="queue.cancel" resname="queue.cancel">
 				<source>Cancel</source>
 			</trans-unit>
+			<trans-unit id="queue.dialog.title.publish" resname="queue.dialog.title.publish">
+				<source>Publish "%1$s" with subpages to %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.title.remove" resname="queue.dialog.title.remove">
+				<source>Remove "%1$s" with subpages from %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.depth" resname="queue.dialog.depth">
+				<source>Depth below the page</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.pages" resname="queue.dialog.pages">
+				<source>%d page(s)</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.leftOut" resname="queue.dialog.leftOut">
+				<source>Left out:</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.queue" resname="queue.dialog.queue">
+				<source>Queue</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.cancel" resname="queue.dialog.cancel">
+				<source>Cancel</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.publishTree" resname="contextMenu.publishTree">
+				<source>Publish with subpages to %s</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.removeTree" resname="contextMenu.removeTree">
+				<source>Remove with subpages from %s</source>
+			</trans-unit>
+			<trans-unit id="button.withSubpages" resname="button.withSubpages">
+				<source>%s with subpages…</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>

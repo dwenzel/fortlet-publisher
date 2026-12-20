@@ -9,6 +9,10 @@ use Dwenzel\FortletPublisher\ContextMenu\PageContextMenuProvider;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Publication\PublicationKind;
+use Dwenzel\FortletPublisher\Publication\PublicationRepository;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Queue\SubtreeSelector;
 use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
@@ -45,6 +49,7 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
             $this->get(PublishPermission::class),
             $this->get(PageMapper::class),
             new SharedOffer($this->get(SiteFinder::class), $this->get(MappingRegistry::class)),
+            $this->get(SubtreeSelector::class),
         );
         $provider->setContext($table, (string)$uid, 'tree');
 
@@ -91,7 +96,10 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
         $children = $this->children($this->provider(self::ADMIN, 'pages', 1));
 
         self::assertSame(
-            ['fortletPublish_preview', 'fortletRemove_preview', 'fortletPublish_production', 'fortletRemove_production'],
+            [
+                'fortletPublish_preview', 'fortletPublishTree_preview', 'fortletRemove_preview',
+                'fortletPublish_production', 'fortletPublishTree_production', 'fortletRemove_production',
+            ],
             array_keys($children),
         );
     }
@@ -141,5 +149,41 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
         self::assertArrayHasKey('fortletShared_preview', $children);
         self::assertSame('publishShared', $children['fortletShared_preview']['callbackAction'] ?? null);
         self::assertArrayNotHasKey('fortletShared_preview', $this->children($this->provider(1, 'pages', 1)), 'its site lists no shared documents');
+    }
+
+    #[Test]
+    public function pageWithSubpagesOffersEntriesWithSubpages(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/subtree.csv');
+
+        $children = $this->children($this->provider(self::EDITOR, 'pages', 500));
+
+        self::assertSame(['fortletPublish_preview', 'fortletPublishTree_preview', 'fortletRemove_preview'], array_keys($children));
+        self::assertSame('Publish with subpages to Preview', $children['fortletPublishTree_preview']['label']);
+        self::assertSame('publishTree', $children['fortletPublishTree_preview']['callbackAction']);
+        self::assertSame('publish', self::attribute($children['fortletPublishTree_preview'], 'data-action'));
+        self::assertSame('preview', self::attribute($children['fortletPublishTree_preview'], 'data-target'));
+    }
+
+    #[Test]
+    public function removalWithSubpagesWhenAPageBelowIsOnTheTarget(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/subtree.csv');
+        $preview = $this->get(TargetRegistry::class)->forSiteIdentifier('main')->get('preview');
+        self::assertNotNull($preview);
+        $this->get(PublicationRepository::class)->recordSuccess(new RecordReference('pages', 504), $preview, 'id-504', PublicationKind::Page, 'c', new \DateTimeImmutable('@1797000000'));
+
+        $children = $this->children($this->provider(self::EDITOR, 'pages', 500));
+
+        self::assertSame('Remove with subpages from Preview', $children['fortletRemoveTree_preview']['label'] ?? null);
+        self::assertSame('remove', self::attribute($children['fortletRemoveTree_preview'], 'data-action'));
+    }
+
+    #[Test]
+    public function pageWithoutSubpagesOffersNoEntriesWithSubpages(): void
+    {
+        $children = $this->children($this->provider(self::EDITOR, 'pages', 3));
+
+        self::assertArrayNotHasKey('fortletPublishTree_preview', $children);
     }
 }

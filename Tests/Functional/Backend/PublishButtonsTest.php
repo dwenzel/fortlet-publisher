@@ -16,6 +16,7 @@ use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Backend\Module\ModuleProvider;
 use TYPO3\CMS\Backend\Routing\Route;
 use TYPO3\CMS\Backend\Template\Components\ButtonBar;
+use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownDivider;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownItem;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDownButton;
 use TYPO3\CMS\Backend\Template\Components\Buttons\LinkButton;
@@ -116,11 +117,17 @@ final class PublishButtonsTest extends FunctionalTestCase
             self::assertInstanceOf(DropDownButton::class, $button);
             $entries = [];
             foreach ($button->getItems() as $item) {
+                if ($item instanceof DropDownDivider) {
+                    $entries[] = ['label' => '---', 'action' => '', 'target' => '', 'page' => ''];
+                    continue;
+                }
                 self::assertInstanceOf(DropDownItem::class, $item);
                 $attributes = $item->getAttributes();
                 $entries[] = [
                     'label' => (string)$item->getLabel(),
-                    'action' => (string)($attributes['data-fortlet-action'] ?? ''),
+                    'action' => isset($attributes['data-fortlet-queue'])
+                        ? 'queue:' . $attributes['data-fortlet-queue']
+                        : (string)($attributes['data-fortlet-action'] ?? ''),
                     'target' => (string)($attributes['data-fortlet-target'] ?? ''),
                     'page' => (string)($attributes['data-fortlet-page'] ?? ''),
                 ];
@@ -248,6 +255,37 @@ final class PublishButtonsTest extends FunctionalTestCase
 
         self::assertStringStartsWith('Preview (not published, will be published on ', $labels['Publish'][0] ?? '');
         self::assertSame(['Preview'], $labels['Unpublish'] ?? null);
+    }
+
+    #[Test]
+    public function pageWithSubpagesOffersQueueingWithSubpages(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/subtree.csv');
+        $this->published(504, 'preview');
+
+        $buttons = $this->buttonsFor(self::ADMIN, 500);
+
+        self::assertSame([
+            'Publish' => [
+                'Preview (not published)', 'Production (not published)', '---',
+                'Preview with subpages…', 'Production with subpages…',
+            ],
+            'Unpublish' => ['Preview with subpages…'],
+        ], self::labels($buttons));
+        self::assertSame(
+            ['label' => 'Preview with subpages…', 'action' => 'queue:publish', 'target' => 'preview', 'page' => '500'],
+            $buttons['Publish'][3],
+        );
+        self::assertSame('queue:remove', $buttons['Unpublish'][0]['action']);
+    }
+
+    #[Test]
+    public function publishedPageWithSubpagesOnTheTarget(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/subtree.csv');
+        $this->published(500, 'preview');
+
+        self::assertSame(['Preview', '---', 'Preview with subpages…'], self::labels($this->buttonsFor(self::ADMIN, 500))['Unpublish'] ?? null);
     }
 
     #[Test]

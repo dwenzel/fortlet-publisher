@@ -66,6 +66,9 @@ final class QueueControllerTest extends FunctionalTestCase
         self::assertSame(['1 level(s)', '2 level(s)', '3 level(s)', '4 level(s)', 'all levels'], array_column($depths, 'label'));
         $all = $depths[4];
         self::assertIsArray($all);
+        self::assertSame('9 page(s)', $all['summary']);
+        self::assertIsArray($json['labels']);
+        self::assertSame('Publish "Services" with subpages to Preview', $json['labels']['title']);
         self::assertSame(
             [
                 ['label' => 'folders, shortcuts, links and other page types that are not published', 'count' => 2],

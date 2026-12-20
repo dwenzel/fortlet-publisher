@@ -77,7 +77,8 @@ final readonly class QueueController
         if (!is_int($pageUid) || !is_string($targetIdentifier) || $action === null) {
             return $this->refuse($language, 'badRequest', 400);
         }
-        if (!is_array(BackendUtility::readPageAccess($pageUid, $user->getPagePermsClause(Permission::PAGE_SHOW)))) {
+        $page = BackendUtility::readPageAccess($pageUid, $user->getPagePermsClause(Permission::PAGE_SHOW));
+        if (!is_array($page)) {
             return $this->refuse($language, 'pageAccess', 403);
         }
         $target = $this->target($pageUid, $targetIdentifier);
@@ -89,7 +90,9 @@ final readonly class QueueController
         }
 
         if (($body['action'] ?? null) === 'count') {
-            return $this->count($language, $this->selector->select($pageUid, $action, $target->identifier, $user));
+            $title = is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $pageUid;
+
+            return $this->count($language, $this->selector->select($pageUid, $action, $target->identifier, $user), $action, $title, $target);
         }
         $depth = filter_var($body['depth'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 4]]);
         if (!is_int($depth)) {
@@ -108,7 +111,7 @@ final readonly class QueueController
         );
     }
 
-    private function count(LanguageService $language, Subtree $subtree): ResponseInterface
+    private function count(LanguageService $language, Subtree $subtree, QueueAction $action, string $title, Target $target): ResponseInterface
     {
         $depths = [];
         foreach (Subtree::DEPTHS as $depth) {
@@ -121,6 +124,7 @@ final readonly class QueueController
                 'depth' => $depth,
                 'label' => $depth === 0 ? $this->label($language, 'queue.depth.all') : $this->label($language, 'queue.depth.levels', [$depth]),
                 'pages' => count($subtree->pages($depth)),
+                'summary' => $this->label($language, 'queue.dialog.pages', [count($subtree->pages($depth))]),
                 'leftOut' => array_map(
                     fn(string $reason, int $number): array => ['label' => $this->label($language, 'queue.leftOut.' . $reason), 'count' => $number],
                     array_keys($leftOut),
@@ -129,7 +133,17 @@ final readonly class QueueController
             ];
         }
 
-        return new JsonResponse(['success' => true, 'depths' => $depths]);
+        return new JsonResponse([
+            'success' => true,
+            'labels' => [
+                'title' => $this->label($language, 'queue.dialog.title.' . $action->value, [$title, $target->label]),
+                'depth' => $this->label($language, 'queue.dialog.depth'),
+                'leftOut' => $this->label($language, 'queue.dialog.leftOut'),
+                'queue' => $this->label($language, 'queue.dialog.queue'),
+                'cancel' => $this->label($language, 'queue.dialog.cancel'),
+            ],
+            'depths' => $depths,
+        ]);
     }
 
     /**
