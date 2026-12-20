@@ -225,6 +225,102 @@
 			<trans-unit id="leftOut.noSlot" resname="leftOut.noSlot">
 				<source>%s in a column without slot</source>
 			</trans-unit>
+			<trans-unit id="queue.leftOut.hidden" resname="queue.leftOut.hidden">
+				<source>hidden</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.hiddenAncestor" resname="queue.leftOut.hiddenAncestor">
+				<source>below a hidden page</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.pageType" resname="queue.leftOut.pageType">
+				<source>folders, shortcuts, links and other page types that are not published</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.ancestorType" resname="queue.leftOut.ancestorType">
+				<source>below a shortcut, link or other page type that is not published</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.ended" resname="queue.leftOut.ended">
+				<source>after their end time</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.ancestorEnded" resname="queue.leftOut.ancestorEnded">
+				<source>below a page after its end time</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.ancestorStartsLater" resname="queue.leftOut.ancestorStartsLater">
+				<source>below a page before its start time</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.notLive" resname="queue.leftOut.notLive">
+				<source>not live (draft or translation)</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.noAccess" resname="queue.leftOut.noAccess">
+				<source>not accessible to you</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.other" resname="queue.leftOut.other">
+				<source>other reasons</source>
+			</trans-unit>
+			<trans-unit id="queue.enqueued.title" resname="queue.enqueued.title">
+				<source>Queued</source>
+			</trans-unit>
+			<trans-unit id="queue.enqueued.publish" resname="queue.enqueued.publish">
+				<source>%1$d page(s) queued for publication on %2$s. They are sent by the next scheduled run; the Fortlet item in the toolbar shows the progress.</source>
+			</trans-unit>
+			<trans-unit id="queue.enqueued.remove" resname="queue.enqueued.remove">
+				<source>%1$d page(s) queued for removal from %2$s. They are removed by the next scheduled run; the Fortlet item in the toolbar shows the progress.</source>
+			</trans-unit>
+			<trans-unit id="queue.cancelled.title" resname="queue.cancelled.title">
+				<source>Cancelled</source>
+			</trans-unit>
+			<trans-unit id="queue.cancelled" resname="queue.cancelled">
+				<source>The job was cancelled; %d page(s) were not sent.</source>
+			</trans-unit>
+			<trans-unit id="refused.nothingToQueue" resname="refused.nothingToQueue">
+				<source>There is no page to queue at this depth.</source>
+			</trans-unit>
+			<trans-unit id="refused.unknownJob" resname="refused.unknownJob">
+				<source>The job does not exist (any more).</source>
+			</trans-unit>
+			<trans-unit id="refused.notYourJob" resname="refused.notYourJob">
+				<source>Only the editor who queued the job, or an admin, can cancel it.</source>
+			</trans-unit>
+			<trans-unit id="queue.job.publish" resname="queue.job.publish">
+				<source>Publish "%1$s" to %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.job.remove" resname="queue.job.remove">
+				<source>Remove "%1$s" from %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.depth.all" resname="queue.depth.all">
+				<source>all levels</source>
+			</trans-unit>
+			<trans-unit id="queue.depth.levels" resname="queue.depth.levels">
+				<source>%d level(s)</source>
+			</trans-unit>
+			<trans-unit id="queue.progress" resname="queue.progress">
+				<source>%1$d of %2$d sent</source>
+			</trans-unit>
+			<trans-unit id="queue.failedCount" resname="queue.failedCount">
+				<source>%d failed</source>
+			</trans-unit>
+			<trans-unit id="queue.cancelledCount" resname="queue.cancelledCount">
+				<source>%d cancelled</source>
+			</trans-unit>
+			<trans-unit id="queue.state.waiting" resname="queue.state.waiting">
+				<source>waits for the next scheduled run</source>
+			</trans-unit>
+			<trans-unit id="queue.state.finished" resname="queue.state.finished">
+				<source>finished</source>
+			</trans-unit>
+			<trans-unit id="queue.state.cancelled" resname="queue.state.cancelled">
+				<source>cancelled</source>
+			</trans-unit>
+			<trans-unit id="queue.moreFailures" resname="queue.moreFailures">
+				<source>and %d more</source>
+			</trans-unit>
+			<trans-unit id="queue.none" resname="queue.none">
+				<source>No publishing jobs</source>
+			</trans-unit>
+			<trans-unit id="queue.toolbar.title" resname="queue.toolbar.title">
+				<source>Fortlet publishing jobs</source>
+			</trans-unit>
+			<trans-unit id="queue.cancel" resname="queue.cancel">
+				<source>Cancel</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>
