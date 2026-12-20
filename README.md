@@ -8,7 +8,8 @@ a template set. This extension maps TYPO3 content to the page and item types of
 that template set and sends the data, without HTML, to the Fortlet backend API.
 
 Status: early development. Pages can be published one at a time from the page
-tree; only their structure is sent so far, not their content.
+tree, the edit form, the page module and the list module; only their structure
+is sent so far, not their content.
 
 ## Planned features
 
@@ -92,7 +93,9 @@ to every site with a target of that identifier; which pages a user can reach
 still follows from the user's page mounts. Only usable targets are offered in
 the list.
 
-## Publishing from the page tree
+## Publishing a page
+
+### From the page tree
 
 The context menu of a page offers a submenu "Fortlet" with "Publish to
 <target>" and "Remove from <target>" for every usable target of the page's site
@@ -110,12 +113,32 @@ hidden. Page types added by the installation are publishable without
 configuration. Pages below a folder are rejected by the target, because the
 folder is not published.
 
+### From the header bar
+
+The header bar of the edit form of a page, the page module and the list module
+has two buttons. In the edit form they act on the edited page, in the modules
+on the page selected in the page tree.
+
+- "Publish" lists every usable target the user may publish to, each with the
+  page's state there: not published, published, edited since publication, or
+  last attempt failed. It is missing for pages that cannot be published.
+- "Unpublish" lists the targets the page is published on. It is shown also for
+  a page that can no longer be published, for example after it was hidden.
+
+The buttons appear only for a single stored page in the default language, not
+for translations, content elements or forms with several records. In the edit
+form, a page with unsaved changes is not published; the user is asked to save
+first. After an action the view reloads and shows the new state.
+
+### Status
+
 The page tree shows for each page with a publication record, per target the
 user may publish to: published, edited since its publication (the page was
-saved after it was published), or the last attempt failed. The status is read
-from the local records only; loading the tree sends no requests to targets.
+saved after it was published), or the last attempt failed. Tree and
+buttons use the same rules. The status is read from the local records only;
+loading the tree or the buttons sends no requests to targets.
 
-### Page data
+## Page data
 
 Until the content mapping is available, the extension sends only the
 structure of a page: id, parent, name, slug (the last segment of the URL
