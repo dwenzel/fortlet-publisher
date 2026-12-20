@@ -10,7 +10,7 @@
 ## 2. Status
 
 - [x] 2.1 Extend `PageStateResolver`: per publication, the newest change of its reference fields (including deleted references), of its files' default-language metadata and of its files, a missing file counting as changed; compare with the later of `published_at` and `confirmed_at`; verify with functional tests of a crop change, a metadata change, a translated metadata change (not edited), a replaced file (`sys_file.tstamp`), a removed file, an added and a deleted reference of a related record, a file used elsewhere (not edited), an older publication without usage (not edited), and a confirmed page
-- [ ] 2.2 Check that the page tree, the Publish button and the context menu show these pages as edited, and that the number of queries of the page tree status does not grow with the number of pages; verify with the existing page tree tests extended by one file case
+- [x] 2.2 Check that the page tree and the Publish button show these pages as edited (the context menu shows no state), and that the number of queries of the page tree status does not grow with the number of pages; verify with the page tree and Publish button tests extended by one file case, and a statement count with a test driver middleware
 - [ ] 2.3 Verify that nothing is sent or queued and no edit time changes when a file changes (functional test with the fake client)
 
 ## 3. Documentation and integration

@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Tests\Functional\PageTree;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\PageTree\PageTreeStatus;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
@@ -14,6 +15,7 @@ use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Queue\EntryState;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
+use Dwenzel\FortletPublisher\Tests\Support\CountingDriverMiddleware;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Backend\Dto\Tree\Status\StatusInformation;
@@ -33,6 +35,17 @@ final class PageTreeStatusTest extends FunctionalTestCase
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
     ];
 
+    protected array $configurationToUseInTestInstance = [
+        'DB' => [
+            'globalDriverMiddlewares' => [
+                'fortlet-test/counting' => [
+                    'target' => CountingDriverMiddleware::class,
+                    'after' => ['typo3/core/custom-platform-driver-middleware', 'typo3/core/custom-pdo-driver-result-middleware'],
+                ],
+            ],
+        ],
+    ];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -50,7 +63,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
         return $target;
     }
 
-    private function published(int $uid, string $target): void
+    private function published(int $uid, string $target, FileUsage $files = new FileUsage()): void
     {
         $this->get(PublicationRepository::class)->recordSuccess(
             new RecordReference('pages', $uid),
@@ -59,7 +72,19 @@ final class PageTreeStatusTest extends FunctionalTestCase
             PublicationKind::Page,
             'checksum',
             new \DateTimeImmutable('@' . self::PUBLISHED_AT),
+            $files,
         );
+    }
+
+    private function file(int $uid, int $tstamp): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('sys_file')->insert('sys_file', [
+            'uid' => $uid,
+            'storage' => 1,
+            'identifier' => '/file-' . $uid . '.jpg',
+            'name' => 'file-' . $uid . '.jpg',
+            'tstamp' => $tstamp,
+        ]);
     }
 
     private function failed(int $uid, string $target): void
@@ -177,6 +202,43 @@ final class PageTreeStatusTest extends FunctionalTestCase
 
         self::assertSame('Fortlet: Preview: edited since publication', $status->label);
         self::assertSame(ContextualFeedbackSeverity::WARNING, $status->severity);
+    }
+
+    #[Test]
+    public function fileChangedAfterPublication(): void
+    {
+        $this->file(1, self::PUBLISHED_AT - 60);
+        $this->file(2, self::PUBLISHED_AT + 60);
+        $this->published(2, 'preview', new FileUsage([1]));
+        $this->published(3, 'preview', new FileUsage([1, 2]));
+
+        $status = $this->statusFor(self::EDITOR, 2, 3);
+
+        self::assertSame('Fortlet: Preview: published', $status[2][0]->label);
+        self::assertSame('Fortlet: Preview: edited since publication', $status[3][0]->label);
+    }
+
+    #[Test]
+    public function theNumberOfQueriesDoesNotGrowWithThePages(): void
+    {
+        foreach ([2, 3, 6, 9, 10] as $uid) {
+            $this->file($uid, self::PUBLISHED_AT - 60);
+            $this->published($uid, 'preview', new FileUsage([$uid], [['tt_content', $uid, 'image']]));
+        }
+        $user = $this->setUpBackendUser(self::EDITOR);
+        $status = $this->get(PageTreeStatus::class);
+        $items = static fn(int ...$uids): array => array_map(static fn(int $uid): array => ['identifier' => (string)$uid, '_page' => ['uid' => $uid]], $uids);
+        $status->addTo($items(2), $user);
+
+        CountingDriverMiddleware::$statements = 0;
+        $status->addTo($items(2), $user);
+        $forOne = CountingDriverMiddleware::$statements;
+        CountingDriverMiddleware::$statements = 0;
+        $status->addTo($items(2, 3, 6, 9, 10), $user);
+        $forFive = CountingDriverMiddleware::$statements;
+
+        self::assertGreaterThan(0, $forOne);
+        self::assertSame($forOne, $forFive);
     }
 
     #[Test]

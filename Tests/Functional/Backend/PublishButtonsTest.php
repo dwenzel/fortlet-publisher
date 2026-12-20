@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Tests\Functional\Backend;
 use Dwenzel\FortletPublisher\Backend\PublishButtons;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\EventListener\AddPublishButtons;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
@@ -76,7 +77,7 @@ final class PublishButtonsTest extends FunctionalTestCase
             ->withQueryParams(['id' => (string)$id]);
     }
 
-    private function published(int $uid, string $target): void
+    private function published(int $uid, string $target, FileUsage $files = new FileUsage()): void
     {
         $registered = $this->get(TargetRegistry::class)->forSiteIdentifier('main')->get($target);
         self::assertInstanceOf(Target::class, $registered);
@@ -87,6 +88,7 @@ final class PublishButtonsTest extends FunctionalTestCase
             PublicationKind::Page,
             'checksum',
             new \DateTimeImmutable('@' . self::PUBLISHED_AT),
+            $files,
         );
     }
 
@@ -206,6 +208,24 @@ final class PublishButtonsTest extends FunctionalTestCase
         self::assertSame(
             ['label' => 'Preview', 'action' => 'remove', 'target' => 'preview', 'page' => '3'],
             $buttons['Unpublish'][0],
+        );
+    }
+
+    #[Test]
+    public function fileChangedSincePublication(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('sys_file')->insert('sys_file', [
+            'uid' => 1,
+            'storage' => 1,
+            'identifier' => '/team.jpg',
+            'name' => 'team.jpg',
+            'tstamp' => self::PUBLISHED_AT + 60,
+        ]);
+        $this->published(3, 'preview', new FileUsage([1]));
+
+        self::assertSame(
+            ['Preview (edited since publication)', 'Production (not published)'],
+            self::labels($this->buttonsFor(self::ADMIN, 3))['Publish'],
         );
     }
 
