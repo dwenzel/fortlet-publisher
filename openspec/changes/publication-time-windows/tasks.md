@@ -26,4 +26,4 @@
 
 - [x] 5.1 Describe time windows, waiting pages and the command (scheduler or cron, recommended interval, `batchSize`) in the README; verify by reading it against the specs
 - [x] 5.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish a page before its start time and let the command publish it; set an end time on a published page with a published subpage and let the command remove both; end a content element on a published page and let the command republish it; check the target after each run
-- [ ] 5.3 Run `openspec validate publication-time-windows --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
+- [x] 5.3 Run `openspec validate publication-time-windows --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
