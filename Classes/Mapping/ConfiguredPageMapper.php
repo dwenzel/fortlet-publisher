@@ -68,7 +68,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         $leftOut = [];
         if ($typeMapping->slots !== []) {
             $tree = $this->contentTreeBuilder->build(
-                $pageUid,
+                $page,
                 $typeMapping,
                 $mapping,
                 $site,

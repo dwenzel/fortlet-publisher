@@ -24,3 +24,28 @@ content:
       data:
         headline: header
         body: { field: bodytext, as: text }
+    fortlet_columns:
+      type: columns
+      slots:
+        left: { parentField: tx_test_parent, column: 201 }
+        right: { parentField: tx_test_parent, column: 202 }
+    fortlet_accordion:
+      type: accordion
+      slots:
+        panels:
+          relation: tx_test_panels
+          type: panel
+          data:
+            title: title
+            body: body
+    fortlet_contact:
+      type: contact
+      data:
+        people:
+          field: tx_test_contacts
+          as: records
+          data:
+            name: name
+            email: email
+    shortcut:
+      include: records

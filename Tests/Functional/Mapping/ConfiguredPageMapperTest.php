@@ -12,7 +12,10 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 final class ConfiguredPageMapperTest extends FunctionalTestCase
 {
-    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+    protected array $testExtensionsToLoad = [
+        'dwenzel/fortlet-publisher',
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Extensions/fortlet_test',
+    ];
 
     protected array $pathsToLinkInTestInstance = [
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
@@ -28,6 +31,12 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-elements.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/nested-content.csv');
+    }
+
+    private function derivedId(string $chain): string
+    {
+        return $this->get(FortletIdGenerator::class)->uuid5('6d2f8a41-3c5e-4b7a-9e12-7f0c4d9b2a63', $chain);
     }
 
     private function id(string $table, int $uid): string
@@ -154,5 +163,38 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
             $this->get(PageMapper::class)->map(41)->document,
             $this->get(PageMapper::class)->map(41)->document,
         );
+    }
+
+    #[Test]
+    public function nestedContentRelatedRecordsAndIncludedElements(): void
+    {
+        $result = $this->get(PageMapper::class)->map(43);
+        $columns = [
+            'left' => [['id' => $this->id('tt_content', 432), 'type' => 'text', 'name' => 'Left', 'data' => ['headline' => 'Left', 'body' => 'L']]],
+            'right' => [['id' => $this->id('tt_content', 433), 'type' => 'text', 'name' => 'Right', 'data' => ['headline' => 'Right', 'body' => 'R']]],
+        ];
+
+        self::assertSame([
+            ['id' => $this->id('tt_content', 431), 'type' => 'columns', 'name' => 'Columns', 'slots' => $columns],
+            ['id' => $this->id('tt_content', 435), 'type' => 'accordion', 'name' => 'FAQ', 'slots' => ['panels' => [
+                ['id' => $this->id('tx_fortlettest_panel', 2), 'type' => 'panel', 'name' => 'First', 'data' => ['title' => 'First', 'body' => 'A']],
+                ['id' => $this->id('tx_fortlettest_panel', 1), 'type' => 'panel', 'name' => 'Second', 'data' => ['title' => 'Second', 'body' => 'B']],
+            ]]],
+            ['id' => $this->id('tt_content', 436), 'type' => 'contact', 'name' => 'Contacts', 'data' => ['people' => [
+                ['name' => 'Bob'],
+                ['name' => 'Ada', 'email' => 'ada@example.org'],
+            ]]],
+            [
+                'id' => $this->derivedId('tt_content:437/tt_content:401'),
+                'type' => 'text',
+                'name' => 'First',
+                'data' => ['headline' => 'First', 'body' => 'One'],
+            ],
+            ['id' => $this->derivedId('tt_content:437/tt_content:431'), 'type' => 'columns', 'name' => 'Columns', 'slots' => [
+                'left' => [['id' => $this->derivedId('tt_content:437/tt_content:432'), 'type' => 'text', 'name' => 'Left', 'data' => ['headline' => 'Left', 'body' => 'L']]],
+                'right' => [['id' => $this->derivedId('tt_content:437/tt_content:433'), 'type' => 'text', 'name' => 'Right', 'data' => ['headline' => 'Right', 'body' => 'R']]],
+            ]],
+        ], is_array($result->document['slots'] ?? null) ? ($result->document['slots']['main'] ?? null) : null);
+        self::assertSame(['hidden' => 3], $result->leftOut, 'one hidden element in each include of the columns, one hidden panel');
     }
 }

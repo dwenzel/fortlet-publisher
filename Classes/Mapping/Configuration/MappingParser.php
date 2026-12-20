@@ -189,6 +189,10 @@ final class MappingParser
 
             return new PropertyMapping($location, $field, self::DEFAULT_CONVERTER);
         }
+        if (array_key_exists('data', $property)) {
+            // nested properties, for converters that map related records
+            $property['data'] = $this->properties($property['data'], $location . '.data');
+        }
         $mapping = new PropertyMapping($location, $field, $converter, $property);
         foreach ($this->converters->get($converter)->validate($mapping, $this->converters) as $problem) {
             $this->problem($location, $problem);
