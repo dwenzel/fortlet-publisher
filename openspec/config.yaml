@@ -1,0 +1,46 @@
+schema: spec-driven
+skillsScope: project
+
+context: |
+  TYPO3 extension (key fortlet_publisher) that publishes TYPO3 content as pure data
+  (no HTML) to one or more Fortlet servers, called targets.
+  Supported: TYPO3 13.4 and 14, PHP 8.3, 8.4 and 8.5. If PHP 8.3 causes problems, support for it is dropped.
+  The Fortlet API contract is owned by the Fortlet server repository (github.com/dwenzel/fe-server:
+  spec/feServerAPI.yaml and openspec/specs). Specs here refer to it by version and do not redefine it.
+  Changes the server needs are proposed there.
+  TYPO3 concepts (uid, pid, colPos, CType, doktype, table names) must not appear in published data.
+  Ids of published pages and items are UUIDs derived deterministically (version 5) from table and uid.
+  The extension is generic: mappings and type names for a particular site are configuration supplied
+  by the installing project, never part of this repository, its specs, tests or fixtures.
+  Node-based tools such as the OpenSpec CLI run only in a container, never on the host.
+
+# Project context (optional)
+# Add only constraints that should guide OpenSpec artifacts and workflows.
+# Include constraints an agent cannot infer by reading the code.
+# Keep general project documentation and discoverable codebase facts out.
+# Example:
+#   context: |
+#     Designs and tasks must cover Windows, macOS, and Linux
+#     Write all artifacts in Spanish
+
+# Per-artifact rules (optional)
+# Add custom rules for specific artifacts.
+# Example:
+#   rules:
+#     proposal:
+#       - Keep proposals under 500 words
+#       - Always state what is out of scope
+#     tasks:
+#       - Break tasks into chunks of max 2 hours
+
+# Per-operation guidance (optional)
+# Add advisory guidance for how apply and archive work should be conducted.
+# This is separate from artifact rules above.
+# Example:
+#   operations:
+#     apply:
+#       guidance:
+#         - Keep test summaries concise
+#     archive:
+#       guidance:
+#         - Summarize the archive outcome before finishing
