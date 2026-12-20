@@ -13,6 +13,7 @@ final readonly class MappingConfiguration
      * @param array<string, TypeMapping> $pageTypes by page type (doktype)
      * @param array<string, TypeMapping> $contentTypes by content type (CType)
      * @param array<string, PropertyMapping>|null $navigation by navigation property; null when not configured
+     * @param array<string, SharedDocumentMapping> $shared shared documents by name
      */
     public function __construct(
         public string $file,
@@ -20,6 +21,7 @@ final readonly class MappingConfiguration
         public array $pageTypes,
         public array $contentTypes,
         public ?array $navigation = null,
+        public array $shared = [],
     ) {}
 
     public function forPageType(int|string $pageType): ?TypeMapping

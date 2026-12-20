@@ -19,6 +19,10 @@ use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Shared\SharedOffer;
+use Dwenzel\FortletPublisher\Shared\SharedPublisher;
+use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Http\ServerRequest;
@@ -33,7 +37,10 @@ final class PageActionControllerTest extends FunctionalTestCase
     private const EDITOR = 2;
     private const EDITOR_WITHOUT_PERMISSION = 3;
 
-    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+    protected array $testExtensionsToLoad = [
+        'dwenzel/fortlet-publisher',
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Extensions/fortlet_test',
+    ];
 
     protected array $pathsToLinkInTestInstance = [
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
@@ -49,6 +56,7 @@ final class PageActionControllerTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-elements.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/ancestors.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/shared.csv');
         $this->client = new FakeTargetClient();
     }
 
@@ -73,6 +81,8 @@ final class PageActionControllerTest extends FunctionalTestCase
             $this->get(LanguageServiceFactory::class),
             $this->client,
             new TypeCheck(),
+            new SharedOffer($this->get(SiteFinder::class), $this->get(MappingRegistry::class)),
+            new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client),
         );
         $response = $controller->handle(
             (new ServerRequest('https://www.example.org/typo3/ajax/fortlet-publisher/page', 'POST'))->withParsedBody($body),
@@ -321,5 +331,27 @@ final class PageActionControllerTest extends FunctionalTestCase
         $document = $this->client->requests[0][3] ?? null;
         self::assertIsArray($document);
         self::assertSame($this->id(1), $document['parent']);
+    }
+
+    #[Test]
+    public function sharedDocumentsArePublishedFromTheSiteRootPage(): void
+    {
+        [$status, $json] = $this->request(self::ADMIN, ['page' => 95, 'target' => 'preview', 'action' => 'shared']);
+
+        self::assertSame(200, $status);
+        self::assertSame(['lang@de-DE', 'lang@en-US', 'settings'], array_column($this->client->requests, 2));
+        self::assertFalse($json['success'], 'one document of the fixture has no translation file');
+        self::assertStringContainsString('2 of 5 shared document(s) could not be published on Preview:', $json['message']);
+        self::assertStringContainsString('missing (de-DE): The translation file', $json['message']);
+    }
+
+    #[Test]
+    public function sharedDocumentsAreRefusedOnOtherPages(): void
+    {
+        [$status, $json] = $this->request(self::ADMIN, ['page' => 1, 'target' => 'preview', 'action' => 'shared']);
+
+        self::assertSame(400, $status);
+        self::assertStringContainsString("from the site's root page", $json['message']);
+        self::assertSame([], $this->client->requests);
     }
 }

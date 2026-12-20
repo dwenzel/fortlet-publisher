@@ -1,0 +1,6 @@
+pages:
+  default:
+    type: page
+shared:
+  footer:
+    as: footer

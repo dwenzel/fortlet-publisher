@@ -8,6 +8,7 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use Dwenzel\FortletPublisher\Status\PageStateResolver;
 use Dwenzel\FortletPublisher\Status\PageTargetState;
 use Dwenzel\FortletPublisher\Status\StateLabels;
@@ -28,7 +29,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * Builds the Publish and Unpublish buttons for the header bar of the edit
- * form of a page, the page module and the list module.
+ * form of a page, the page module and the list module, and on a site's root
+ * page the button for the site's shared documents.
  */
 final readonly class PublishButtons
 {
@@ -44,6 +46,7 @@ final readonly class PublishButtons
         private PageStateResolver $resolver,
         private StateLabels $labels,
         private IconFactory $iconFactory,
+        private SharedOffer $sharedOffer,
     ) {}
 
     /**
@@ -102,6 +105,14 @@ final readonly class PublishButtons
                 $unpublish->addItem($this->item($language, $pageUid, $target, 'remove', $target->label));
             }
             $buttons[] = $unpublish;
+        }
+
+        if ($this->sharedOffer->forPage($pageUid) !== null) {
+            $shared = $this->button($language, 'shared', 'actions-globe');
+            foreach ($targets as $target) {
+                $shared->addItem($this->item($language, $pageUid, $target, 'shared', $target->label));
+            }
+            $buttons[] = $shared;
         }
 
         return $buttons;

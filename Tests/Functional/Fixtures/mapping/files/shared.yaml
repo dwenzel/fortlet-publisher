@@ -1,0 +1,16 @@
+pages:
+  default:
+    type: page
+shared:
+  lang:
+    as: labels
+    files:
+      - 'EXT:fortlet_test/Resources/Private/Language/components.xlf'
+      - 'EXT:fortlet_test/Resources/Private/Language/site.xlf'
+  settings:
+    as: labels
+    perLanguage: false
+    files: ['EXT:fortlet_test/Resources/Private/Language/settings.xlf']
+  missing:
+    as: labels
+    files: ['EXT:fortlet_test/Resources/Private/Language/missing.xlf']

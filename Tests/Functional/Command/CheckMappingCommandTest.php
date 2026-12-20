@@ -11,6 +11,7 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -19,7 +20,10 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 final class CheckMappingCommandTest extends FunctionalTestCase
 {
-    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+    protected array $testExtensionsToLoad = [
+        'dwenzel/fortlet-publisher',
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Extensions/fortlet_test',
+    ];
 
     protected array $pathsToLinkInTestInstance = [
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
@@ -45,6 +49,7 @@ final class CheckMappingCommandTest extends FunctionalTestCase
             $this->get(TargetRegistry::class),
             $this->client,
             new TypeCheck(),
+            $this->get(SharedSourceRegistry::class),
         ));
         $status = $tester->execute($arguments);
 
@@ -134,5 +139,15 @@ final class CheckMappingCommandTest extends FunctionalTestCase
         [$status, $output] = $this->check(['site' => 'main']);
         self::assertSame(Command::SUCCESS, $status);
         self::assertStringContainsString('has no mapping file', $output);
+    }
+
+    #[Test]
+    public function sharedDocumentsAreComputedOnce(): void
+    {
+        [$status, $display] = $this->check(['site' => 'shared']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('shared.missing: The translation file "EXT:fortlet_test/Resources/Private/Language/missing.xlf" was not found', $display);
+        self::assertStringNotContainsString('shared.lang', $display);
     }
 }

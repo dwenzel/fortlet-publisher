@@ -79,6 +79,11 @@ final class PublisherTest extends FunctionalTestCase
                 return $this->test->nextOutcome();
             }
 
+            public function publishShared(Target $target, string $name, ?string $locale, array $document): Outcome
+            {
+                return $this->test->nextOutcome();
+            }
+
             public function types(Target $target): TypeList
             {
                 return new TypeList([]);

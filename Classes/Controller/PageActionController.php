@@ -17,6 +17,9 @@ use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Shared\SharedOffer;
+use Dwenzel\FortletPublisher\Shared\SharedPublisher;
+use Dwenzel\FortletPublisher\Shared\SharedResult;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
@@ -29,16 +32,17 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 use TYPO3\CMS\Core\Type\Bitmask\Permission;
 
 /**
- * Publishes one page to one target, or removes it there, for the page tree.
+ * Publishes one page to one target, or removes it there, for the page tree; on a site's
+ * root page also publishes the site's shared documents.
  *
- * POST fields: page (uid), target (identifier), action (publish|remove).
+ * POST fields: page (uid), target (identifier), action (publish|remove|shared).
  * Answers JSON {success, title, message, violations}. Refused requests
  * (400/403) never reach the target.
  */
 final readonly class PageActionController
 {
     private const LANGUAGE_FILE = 'LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf';
-    private const ACTIONS = ['publish', 'remove'];
+    private const ACTIONS = ['publish', 'remove', 'shared'];
 
     public function __construct(
         private SiteFinder $siteFinder,
@@ -50,6 +54,8 @@ final readonly class PageActionController
         private LanguageServiceFactory $languageServiceFactory,
         private TargetClient $client,
         private TypeCheck $typeCheck,
+        private SharedOffer $sharedOffer,
+        private SharedPublisher $sharedPublisher,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -83,9 +89,39 @@ final readonly class PageActionController
 
         $title = is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $pageUid;
 
-        return $action === 'publish'
-            ? $this->publish($language, $pageUid, $title, $target)
-            : $this->remove($language, $pageUid, $title, $target);
+        return match ($action) {
+            'publish' => $this->publish($language, $pageUid, $title, $target),
+            'shared' => $this->shared($language, $pageUid, $target),
+            default => $this->remove($language, $pageUid, $title, $target),
+        };
+    }
+
+    private function shared(LanguageService $language, int $pageUid, Target $target): ResponseInterface
+    {
+        $offer = $this->sharedOffer->forPage($pageUid);
+        if ($offer === null) {
+            return $this->refuse($language, 'noShared', 400);
+        }
+        [$site, $mapping] = $offer;
+        $results = $this->sharedPublisher->publish($site, $mapping, $target);
+        $failed = array_values(array_filter($results, static fn(SharedResult $result): bool => !$result->outcome->isSuccess()));
+        if ($failed === []) {
+            return $this->answer(
+                true,
+                $this->label($language, 'action.shared.success.title'),
+                $this->label($language, 'action.shared.success', [(string)count($results), $target->label]),
+            );
+        }
+
+        return $this->answer(
+            false,
+            $this->label($language, 'action.shared.failure.title'),
+            $this->label($language, 'action.shared.failure', [(string)count($failed), (string)count($results), $target->label])
+                . "\n" . implode("\n", array_map(
+                    static fn(SharedResult $result): string => $result->label() . ': ' . $result->outcome->message,
+                    $failed,
+                )),
+        );
     }
 
     private function publish(LanguageService $language, int $pageUid, string $title, Target $target): ResponseInterface

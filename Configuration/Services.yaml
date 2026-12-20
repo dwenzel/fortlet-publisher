@@ -48,3 +48,11 @@ services:
 
   Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry:
     public: true
+
+  Dwenzel\FortletPublisher\Shared\SharedSourceRegistry:
+    public: true
+    arguments:
+      $sources: !tagged_iterator fortlet.shared-source
+
+  Dwenzel\FortletPublisher\Shared\SharedPublisher:
+    public: true

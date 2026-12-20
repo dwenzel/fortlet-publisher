@@ -162,6 +162,42 @@ final class HttpTargetClientTest extends UnitTestCase
     }
 
     #[Test]
+    public function sharedDocumentIsPutPerLocale(): void
+    {
+        $this->answers = [self::json(201, ['name' => 'lang', 'locale' => 'de-DE'])];
+
+        $outcome = $this->subject()->publishShared($this->target, 'lang', 'de-DE', ['label' => ['menu' => 'Menü']]);
+
+        self::assertTrue($outcome->isSuccess());
+        self::assertSame('PUT', $this->requests[0]['method']);
+        self::assertSame('https://preview.example.org/api/v1/backend/shared/lang?locale=de-DE', $this->requests[0]['uri']);
+        self::assertSame('{"label":{"menu":"Menü"}}', $this->options(0)['body'] ?? null);
+    }
+
+    #[Test]
+    public function globalSharedDocumentHasNoLocaleAndEmptyIsAnObject(): void
+    {
+        $this->answers = [self::json(200, ['name' => 'settings'])];
+
+        $outcome = $this->subject()->publishShared($this->target, 'settings', null, []);
+
+        self::assertTrue($outcome->isSuccess());
+        self::assertSame('https://preview.example.org/api/v1/backend/shared/settings', $this->requests[0]['uri']);
+        self::assertSame('{}', $this->options(0)['body'] ?? null);
+    }
+
+    #[Test]
+    public function sharedNameTheSetDoesNotDeclareIsRejected(): void
+    {
+        $this->answers = [self::json(400, ['error' => 'The template set declares no shared data "lang"; declared: none'])];
+
+        $outcome = $this->subject()->publishShared($this->target, 'lang', 'de-DE', ['a' => 'b']);
+
+        self::assertSame(OutcomeKind::Rejected, $outcome->kind);
+        self::assertStringContainsString('declares no shared data', $outcome->message);
+    }
+
+    #[Test]
     public function itemEmbeddedElsewhereIsAConflict(): void
     {
         $message = 'Item ' . self::ITEM_ID . ' is embedded in page ' . self::PAGE_ID . '; write or remove it with that page';

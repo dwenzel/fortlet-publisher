@@ -11,6 +11,8 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
+use Dwenzel\FortletPublisher\Shared\SharedDocumentProblem;
+use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -21,7 +23,8 @@ use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
- * Checks the mapping file of a site and, given a target, its types and slots against the target.
+ * Checks the mapping file of a site, computes its shared documents once for the default
+ * language and, given a target, checks its types and slots against the target.
  */
 #[AsCommand(name: 'fortlet:mapping:check', description: 'Check the Fortlet mapping file of a site, and optionally its types against a target')]
 final class CheckMappingCommand extends Command
@@ -32,6 +35,7 @@ final class CheckMappingCommand extends Command
         private readonly TargetRegistry $targetRegistry,
         private readonly TargetClient $client,
         private readonly TypeCheck $typeCheck,
+        private readonly SharedSourceRegistry $sharedSources,
     ) {
         parent::__construct();
     }
@@ -64,6 +68,18 @@ final class CheckMappingCommand extends Command
             $io->note(sprintf('Site "%s" has no mapping file; its pages are published with their structure only.', $siteIdentifier));
 
             return Command::SUCCESS;
+        }
+
+        $sharedProblems = [];
+        foreach ($mapping->shared as $document) {
+            try {
+                $this->sharedSources->get($document->source)->document($site, $site->getDefaultLanguage(), $document->options);
+            } catch (SharedDocumentProblem $problem) {
+                $sharedProblems[] = new MappingProblem($document->location, $problem->getMessage());
+            }
+        }
+        if ($sharedProblems !== []) {
+            return $this->report($io, $mapping->file, $sharedProblems);
         }
 
         $targetIdentifier = $input->getArgument('target');

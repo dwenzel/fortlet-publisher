@@ -6,6 +6,7 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
+use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 
 /**
  * Reads the content of a mapping file into a MappingConfiguration and
@@ -29,6 +30,8 @@ use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
  *       slots:
  *         panels: { relation: panels, type: panel, data: { title: title } }
  *     shortcut: { include: records }
+ * shared:
+ *   lang: { as: labels, files: ['EXT:site/Resources/Private/Language/locallang.xlf'] }
  * ```
  */
 final class MappingParser
@@ -36,13 +39,19 @@ final class MappingParser
     private const TYPE_NAME = '/^[a-z0-9][a-z0-9-]*$/';
     private const DEFAULT_CONVERTER = 'text';
     public const NAVIGATION_PROPERTIES = ['title', 'hidden', 'position', 'section'];
+    private const SHARED_NAME = '/^[A-Za-z0-9_-]+$/';
 
     /** @var list<MappingProblem> */
     private array $problems = [];
 
+    private readonly SharedSourceRegistry $sharedSources;
+
     public function __construct(
         private readonly ConverterRegistry $converters,
-    ) {}
+        ?SharedSourceRegistry $sharedSources = null,
+    ) {
+        $this->sharedSources = $sharedSources ?? new SharedSourceRegistry([]);
+    }
 
     /**
      * @throws InvalidMappingFile
@@ -51,7 +60,7 @@ final class MappingParser
     {
         $this->problems = [];
         $root = $this->map($content, '');
-        $this->unknownKeys($root, ['pages', 'content'], '');
+        $this->unknownKeys($root, ['pages', 'content', 'shared'], '');
 
         $pages = $this->map($root['pages'] ?? [], 'pages');
         $this->unknownKeys($pages, ['default', 'types', 'navigation'], 'pages');
@@ -72,11 +81,46 @@ final class MappingParser
             $contentTypes[(string)$key] = $this->typeMapping($mapping, 'content.types.' . $key, false);
         }
 
+        $shared = [];
+        foreach ($this->map($root['shared'] ?? [], 'shared') as $name => $document) {
+            $shared[(string)$name] = $this->sharedDocument((string)$name, $document, 'shared.' . $name);
+        }
+
         if ($this->problems !== []) {
             throw new InvalidMappingFile($file, $this->problems);
         }
 
-        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation);
+        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation, $shared);
+    }
+
+    private function sharedDocument(string $name, mixed $value, string $location): SharedDocumentMapping
+    {
+        if (preg_match(self::SHARED_NAME, $name) !== 1) {
+            $this->problem($location, 'a shared document name of letters, digits, "-" and "_" is required');
+        }
+        $document = $this->map($value, $location);
+        $perLanguage = $document['perLanguage'] ?? true;
+        if (!is_bool($perLanguage)) {
+            $this->problem($location . '.perLanguage', 'true or false is expected');
+            $perLanguage = true;
+        }
+        $source = $document['as'] ?? null;
+        unset($document['as'], $document['perLanguage']);
+        if (!is_string($source) || !$this->sharedSources->has($source)) {
+            $available = $this->sharedSources->names();
+            $this->problem($location . '.as', sprintf(
+                'there is no source of shared documents "%s"; available: %s',
+                is_scalar($source) ? (string)$source : get_debug_type($source),
+                $available === [] ? 'none' : implode(', ', $available),
+            ));
+
+            return new SharedDocumentMapping($location, $name, '', $perLanguage, $document);
+        }
+        foreach ($this->sharedSources->get($source)->validate($document) as $problem) {
+            $this->problem($location, $problem);
+        }
+
+        return new SharedDocumentMapping($location, $name, $source, $perLanguage, $document);
     }
 
     /**

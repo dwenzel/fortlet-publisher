@@ -7,7 +7,7 @@ namespace Dwenzel\FortletPublisher\Client;
 use Dwenzel\FortletPublisher\Configuration\Target;
 
 /**
- * Writes pages and independent items to a Fortlet target and removes them.
+ * Writes pages, independent items and shared documents to a Fortlet target and removes pages and items.
  *
  * The data is sent as given; a page carries its embedded items in its
  * slots. Implementations do not throw for answers of the target or for
@@ -41,6 +41,13 @@ interface TargetClient
      * Removing an item the target does not store counts as success.
      */
     public function removeItem(Target $target, string $id): Outcome;
+
+    /**
+     * Creates or replaces a shared document, for one locale or, without locale, for every locale.
+     *
+     * @param array<string, mixed> $document sent as a JSON object, also when empty
+     */
+    public function publishShared(Target $target, string $name, ?string $locale, array $document): Outcome;
 
     /**
      * The page and item types the target defines, or the outcome of a failed request.
