@@ -51,3 +51,5 @@ content:
           cropVariant: mobile
           sizes: { m: { maxWidth: 640 } }
           data: { src: { as: imageUrl, size: m }, width: { as: imageWidth, size: m }, height: { as: imageHeight, size: m } }
+        onlyImages: { field: assets, as: image, fileTypes: [image], data: { file: name } }
+        documents: { field: assets, as: images, fileTypes: [application, text], data: { file: name } }

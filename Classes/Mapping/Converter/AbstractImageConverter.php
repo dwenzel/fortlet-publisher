@@ -12,11 +12,13 @@ use Dwenzel\FortletPublisher\Mapping\Image\ImageReferences;
  * Base of image and images: the properties of each image are given by the option "data",
  * mapped against its file reference (the reference's values over the file's metadata);
  * imageUrl, imageWidth and imageHeight there give the sizes named by the option "sizes",
- * cut from the crop variant named by "cropVariant".
+ * cut from the crop variant named by "cropVariant". "fileTypes" limits them to files of
+ * the listed types (text, image, audio, video, application).
  */
 abstract class AbstractImageConverter extends OptionsConverter
 {
     public const DIMENSIONS = ['width', 'height', 'maxWidth', 'maxHeight'];
+    public const FILE_TYPES = ['text' => 1, 'image' => 2, 'audio' => 3, 'video' => 4, 'application' => 5];
 
     public function __construct(
         private readonly ImageReferences $references,
@@ -24,7 +26,7 @@ abstract class AbstractImageConverter extends OptionsConverter
 
     protected function options(): array
     {
-        return ['data', 'sizes', 'cropVariant'];
+        return ['data', 'sizes', 'cropVariant', 'fileTypes'];
     }
 
     protected function validateOptions(PropertyMapping $property, ConverterRegistry $converters): array
@@ -37,6 +39,13 @@ abstract class AbstractImageConverter extends OptionsConverter
         $cropVariant = $property->option('cropVariant');
         if ($cropVariant !== null && (!is_string($cropVariant) || $cropVariant === '')) {
             $problems[] = 'the option "cropVariant" names a crop variant of the file reference';
+        }
+        $fileTypes = $property->option('fileTypes');
+        if ($fileTypes !== null && (
+            !is_array($fileTypes) || $fileTypes === [] || !array_is_list($fileTypes)
+            || array_diff($fileTypes, array_keys(self::FILE_TYPES)) !== []
+        )) {
+            $problems[] = sprintf('the option "fileTypes" lists file types: %s', implode(', ', array_keys(self::FILE_TYPES)));
         }
         $sizes = $property->option('sizes');
         if ($sizes === null) {
@@ -92,8 +101,16 @@ abstract class AbstractImageConverter extends OptionsConverter
         $cropVariant = $property->option('cropVariant');
         $cropVariant = is_string($cropVariant) && $cropVariant !== '' ? $cropVariant : 'default';
 
+        $fileTypes = $property->option('fileTypes');
+        $types = is_array($fileTypes)
+            ? array_values(array_intersect_key(self::FILE_TYPES, array_flip(array_filter($fileTypes, is_string(...)))))
+            : null;
+
         $images = [];
         foreach ($this->references->published($context->table, $context->record, $property->field) as $reference) {
+            if ($types !== null && !in_array($reference->getOriginalFile()->getType(), $types, true)) {
+                continue;
+            }
             $data = $context->mapImage(new CurrentImage($reference, $sizes, $cropVariant), $properties);
             if ($data !== []) {
                 $images[] = $data;

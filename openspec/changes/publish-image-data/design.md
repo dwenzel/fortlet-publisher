@@ -55,6 +55,8 @@ The converters read the visible references of the field with `FileRepository`/`R
 - hidden and deleted references, and references outside their time window;
 - missing or deleted files.
 
+With the option `fileTypes`, only files of the listed types (TYPO3's file types: `image`, `video`, `audio`, `text`, `application`) are published. A media field such as `assets` of text and media elements holds images, online videos and documents together; templates that render a picture leave the others to their own mapping.
+
 For each reference, they map `data` with `ConversionContext::mapData()`:
 - The record is the merged properties of the `FileReference` (the reference's values over the file's metadata). So `alternative`, `title` and `description` fall back to the metadata, as in TYPO3's own rendering.
 - The table is `sys_file_reference`.

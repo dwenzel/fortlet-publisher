@@ -212,4 +212,15 @@ final class ImageConverterTest extends FunctionalTestCase
         $this->assertProcessed($logo['src'] ?? null, 300, 225);
         self::assertSame(300, $logo['width'] ?? null);
     }
+
+    #[Test]
+    public function fileTypesLimitThePublishedReferences(): void
+    {
+        $mixed = $this->elements()['Mixed'];
+
+        self::assertSame(['file' => 'crew.jpg'], $mixed['onlyImages'] ?? null, 'the video and the PDF before the image are left out');
+        self::assertSame([['file' => 'report.pdf']], $mixed['documents'] ?? null);
+        $img = self::array(self::array($mixed['picture'] ?? null)['img'] ?? null);
+        self::assertSame('https://www.youtube.com/watch?v=dQw4w9WgXcQ', $img['src'] ?? null, 'without fileTypes, the first file is used, with the address of the video');
+    }
 }

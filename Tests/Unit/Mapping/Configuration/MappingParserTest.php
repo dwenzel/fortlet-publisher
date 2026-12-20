@@ -178,7 +178,7 @@ final class MappingParserTest extends TestCase
                         sources: { as: object, data: { small: { as: imageUrl, size: s }, wide: { as: imageUrl, size: 1280 } } }
                         img: { as: object, data: { src: { as: imageUrl, size: m }, width: { as: imageWidth, size: m }, height: { as: imageHeight, size: full } } }
                         alt: alternative
-                    gallery: { field: image, as: images, data: { src: { as: imageUrl, size: s } }, sizes: { s: { maxHeight: 200 } } }
+                    gallery: { field: image, as: images, fileTypes: [image], data: { src: { as: imageUrl, size: s } }, sizes: { s: { maxHeight: 200 } } }
             YAML);
 
         $picture = $mapping->forContentType('textmedia')?->data['picture'] ?? null;
@@ -197,6 +197,7 @@ final class MappingParserTest extends TestCase
             'content.types.textmedia.data.picture: the size "s" has no dimension "maxwidth"; dimensions: width, height, maxWidth, maxHeight',
             'content.types.textmedia.data.picture: the dimension "width" of the size "m" is a positive whole number of pixels',
             'content.types.textmedia.data.plain.data.src: the image defines no sizes; the size "s" is unknown',
+            'content.types.textmedia.data.typed: the option "fileTypes" lists file types: text, image, audio, video, application',
             'content.types.textmedia.data.list: the option "sizes" maps names to sizes, for example { m: { maxWidth: 640 } }',
             'content.types.textmedia.data.direct: the converter "imageUrl" is only used in the data of an image',
             'content.types.textmedia.data.box.data.height: the converter "imageHeight" is only used in the data of an image',
@@ -215,6 +216,7 @@ final class MappingParserTest extends TestCase
                       data:
                         img: { as: object, data: { src: { as: imageUrl, size: xl }, width: { as: imageWidth } } }
                     plain: { field: assets, as: image, data: { src: { as: imageUrl, size: s } } }
+                    typed: { field: assets, as: image, fileTypes: [image, movie], data: { alt: alternative } }
                     list: { field: assets, as: image, sizes: [320, 640], data: { alt: alternative } }
                     direct: { as: imageUrl, size: s }
                     box: { as: object, data: { height: { as: imageHeight, size: s } } }

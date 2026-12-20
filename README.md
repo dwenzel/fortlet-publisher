@@ -347,7 +347,7 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `object` | an object of properties of the same record; reads no field | `data`: its properties, which may again be objects |
 | `map` | the entry of a table for the field's value, compared as text | `values`: the table; `default`: for other values (without it, they are left out) |
 | `present` | true if the field has a value (not empty, blank or `0`) | |
-| `image` | an object for the first published file reference of the field | `data`: its properties; `sizes`; `cropVariant` (see [Images](#images)) |
+| `image` | an object for the first published file reference of the field | `data`: its properties; `sizes`; `cropVariant`; `fileTypes` (see [Images](#images)) |
 | `images` | a list with an object for each published file reference | as `image` |
 | `imageUrl`, `imageWidth`, `imageHeight` | address, width and height of a size of the image; only in the `data` of an image; read no field | `size`: a name from the image's `sizes` |
 
@@ -419,6 +419,9 @@ data:
           alt: alternative
 ```
 
+- `fileTypes` limits the published references to files of the listed types
+  (`image`, `video`, `audio`, `text`, `application`), for example
+  `fileTypes: [image]` for a media field that also holds videos.
 - Hidden and deleted references, references outside their time window and
   missing files are left out; a field without a published reference leaves
   the property out.
@@ -435,7 +438,7 @@ data:
 - Changing a file's metadata, such as its alternative text, does not mark the
   pages using it as edited.
 
-`fortlet:mapping:check` reports an image without `data`, unknown dimensions,
+`fortlet:mapping:check` reports an image without `data`, unknown file types, unknown dimensions,
 dimensions that are not positive whole numbers, sizes an image does not
 define, and `imageUrl`, `imageWidth` or `imageHeight` outside the `data` of
 an image.
