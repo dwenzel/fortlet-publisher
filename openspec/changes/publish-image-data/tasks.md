@@ -14,6 +14,6 @@
 
 ## 3. Documentation and integration
 
-- [ ] 3.1 Describe the image converters with an example for a `picture` shape and a flat `image` shape, `fileBaseUrl`, the special files, the new target parameter of own page mappers and shared sources, and that cleared processed files need republishing, in the README; verify by reading it against the specs
+- [x] 3.1 Describe the image converters with an example for a `picture` shape and a flat `image` shape, `fileBaseUrl`, the special files, the new target parameter of own page mappers and shared sources, and that cleared processed files need republishing, in the README; verify by reading it against the specs
 - [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server: set `fileBaseUrl` of the target `test` to the CMS host, map an image of a text and media element and a logo of a section's root page in the installation's mapping, publish a page, check that the published addresses are absolute and load from the CMS host, and that the page renders its images
 - [ ] 3.3 Run `openspec validate publish-image-data --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
