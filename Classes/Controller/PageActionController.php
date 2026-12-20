@@ -165,7 +165,7 @@ final readonly class PageActionController
                 );
             }
         }
-        $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document);
+        $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document, $document->files);
 
         return $this->outcome($language, 'publish', $outcome, $title, $target, $this->leftOut($language, $document->leftOut));
     }

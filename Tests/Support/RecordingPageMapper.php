@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Tests\Support;
 
 use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageDocument;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
@@ -17,6 +18,9 @@ final class RecordingPageMapper implements PageMapper
     /** @var list<array{int, ?string}> page uid and target identifier of each map() call */
     public array $mapped = [];
 
+    /** files and fields to report for every mapped page instead of the inner mapper's */
+    public ?FileUsage $files = null;
+
     public function __construct(
         private readonly PageMapper $inner,
     ) {}
@@ -25,7 +29,10 @@ final class RecordingPageMapper implements PageMapper
     {
         $this->mapped[] = [$pageUid, $target?->identifier];
 
-        return $this->inner->map($pageUid, $target);
+        $document = $this->inner->map($pageUid, $target);
+
+        return $this->files === null ? $document
+            : new PageDocument($document->source, $document->siteIdentifier, $document->fortletId, $document->document, $document->leftOut, $this->files);
     }
 
     public function isPublishable(int $pageUid): bool
