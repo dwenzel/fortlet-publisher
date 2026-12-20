@@ -12,3 +12,7 @@ services:
 
   Dwenzel\FortletPublisher\Permission\PublishPermission:
     public: true
+
+  Dwenzel\FortletPublisher\Client\TargetClient:
+    alias: Dwenzel\FortletPublisher\Client\HttpTargetClient
+    public: true

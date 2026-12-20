@@ -23,13 +23,13 @@
 
 ## 5. Target client
 
-- [ ] 5.1 Add the `Outcome` value object (success, rejected with violations, not authorised, conflict, failed; HTTP status and message) and the `TargetClient` interface; verify with unit tests for construction and accessors
-- [ ] 5.2 Implement the HTTP client for pages (PUT, POST on 404), items (POST) and removal (DELETE, 404 counts as success), with the `X-Api-Key` header, JSON bodies, a 10 second timeout and TYPO3's HTTP settings; verify with unit tests against a mocked HTTP client for every scenario in spec `target-client`, using answers shaped as in the Fortlet API 1.0.0
-- [ ] 5.3 Make sure no API key reaches logs or outcome messages and long response bodies are shortened; verify with unit tests that inspect logged records and messages
+- [x] 5.1 Add the `Outcome` value object (success, rejected with violations, not authorised, conflict, failed; HTTP status and message) and the `TargetClient` interface; verify with unit tests for construction and accessors
+- [x] 5.2 Implement the HTTP client for pages (PUT, POST on 404), items (POST) and removal (DELETE, 404 counts as success), with the `X-Api-Key` header, JSON bodies, a 10 second timeout and TYPO3's HTTP settings; verify with unit tests against a mocked HTTP client for every scenario in spec `target-client`, using answers shaped as in the Fortlet API 1.0.0
+- [x] 5.3 Make sure no API key reaches logs or outcome messages and long response bodies are shortened; verify with unit tests that inspect logged records and messages
 
 ## 6. Publication record and status
 
-- [ ] 6.1 Add the canonical JSON encoder and the SHA-256 checksum; verify with unit tests for key order, list order, empty object vs. empty list, nested structures and Unicode
+- [x] 6.1 Add the canonical JSON encoder and the SHA-256 checksum; verify with unit tests for key order, list order, empty object vs. empty list, nested structures and Unicode
 - [ ] 6.2 Add `ext_tables.sql` with `tx_fortletpublisher_publication` and the repository to record successes, failures and removals; verify with functional tests for every scenario in spec `publication-status` that concerns recording, including that rows of deleted source records stay and the lookup of a record by its Fortlet id and target (spec `fortlet-ids`)
 - [ ] 6.3 Add the status service that derives not published / published / changed and reports a recorded failure; verify with unit tests for each status scenario in spec `publication-status`
 
