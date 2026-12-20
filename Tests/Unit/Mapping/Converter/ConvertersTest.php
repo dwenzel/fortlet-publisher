@@ -79,6 +79,17 @@ final class ConvertersTest extends TestCase
             'flexform value converted, from another sheet' => ['flexform', $flexForm, 5, ['path' => 'settings.limit', 'convert' => 'integer']],
             'flexform without the field' => ['flexform', $flexForm, null, ['path' => 'settings.order']],
             'empty flexform' => ['flexform', '', null, ['path' => 'settings.title']],
+            'value from a table' => ['map', 25, 'right', ['values' => [0 => 'above', 25 => 'right'], 'default' => 'above']],
+            'table keys compared as text' => ['map', '0', 'above', ['values' => [0 => 'above']]],
+            'default for a value not in the table' => ['map', 17, 'above', ['values' => [25 => 'right'], 'default' => 'above']],
+            'no default leaves the value out' => ['map', 2, null, ['values' => [1 => 'wide']]],
+            'table of numbers and booleans' => ['map', 'yes', true, ['values' => ['yes' => true, 'no' => false]]],
+            'text is present' => ['present', '<p>Text</p>', true],
+            'empty text is absent' => ['present', '', false],
+            'blank text is absent' => ['present', " \n ", false],
+            'zero is absent' => ['present', '0', false],
+            'number is present' => ['present', 3, true],
+            'missing field is absent' => ['present', null, false],
         ];
     }
 
@@ -110,7 +121,7 @@ final class ConvertersTest extends TestCase
     {
         $registry = BuiltInConverters::registry();
 
-        self::assertSame(['boolean', 'date', 'flexform', 'integer', 'lines', 'number', 'text'], $registry->names());
+        self::assertSame(['boolean', 'date', 'flexform', 'integer', 'lines', 'map', 'number', 'object', 'present', 'text'], $registry->names());
         self::assertTrue($registry->has('text'));
         self::assertFalse($registry->has('markdown'));
         $this->expectException(\InvalidArgumentException::class);
@@ -128,5 +139,20 @@ final class ConvertersTest extends TestCase
             ['the option "convert" names a converter other than "flexform"'],
             $flexform->validate(new PropertyMapping('x', 'f', 'flexform', ['path' => 'a', 'convert' => 'flexform']), $registry),
         );
+    }
+
+    #[Test]
+    public function objectMapsTheSameRecordAndIsNestable(): void
+    {
+        $object = static fn(array $data): PropertyMapping => new PropertyMapping('object', null, 'object', ['data' => $data]);
+        $data = self::map(['title' => 'About us', 'subtitle' => ''], [
+            'pageTitle' => $object([
+                'headlineH1' => $object(['headline' => new PropertyMapping('headline', 'title', 'text')]),
+                'subtitle' => new PropertyMapping('subtitle', 'subtitle', 'text'),
+            ]),
+            'empty' => $object(['subtitle' => new PropertyMapping('subtitle', 'subtitle', 'text')]),
+        ]);
+
+        self::assertSame(['pageTitle' => ['headlineH1' => ['headline' => 'About us']]], $data);
     }
 }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
+use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
 
 /**
  * Reads the content of a mapping file into a MappingConfiguration and
@@ -177,9 +178,7 @@ final class MappingParser
 
             return new PropertyMapping($location, null, self::DEFAULT_CONVERTER, [], true, $property['value']);
         }
-        $field = $this->fieldName($property['field'] ?? null, $location . '.field');
         $converter = $property['as'] ?? self::DEFAULT_CONVERTER;
-        unset($property['field'], $property['as']);
         if (!is_string($converter) || !$this->converters->has($converter)) {
             $this->problem($location . '.as', sprintf(
                 'there is no converter "%s"; available: %s',
@@ -187,10 +186,19 @@ final class MappingParser
                 implode(', ', $this->converters->names()),
             ));
 
-            return new PropertyMapping($location, $field, self::DEFAULT_CONVERTER);
+            return new PropertyMapping($location, null, self::DEFAULT_CONVERTER);
         }
+        if ($this->converters->get($converter) instanceof ReadsNoField) {
+            $field = null;
+            if (array_key_exists('field', $property)) {
+                $this->problem($location . '.field', sprintf('the converter "%s" reads no field', $converter));
+            }
+        } else {
+            $field = $this->fieldName($property['field'] ?? null, $location . '.field');
+        }
+        unset($property['field'], $property['as']);
         if (array_key_exists('data', $property)) {
-            // nested properties, for converters that map related records
+            // nested properties, for converters that map related records or build objects
             $property['data'] = $this->properties($property['data'], $location . '.data');
         }
         $mapping = new PropertyMapping($location, $field, $converter, $property);

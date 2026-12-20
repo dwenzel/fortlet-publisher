@@ -8,6 +8,7 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingParser;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
+use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use Dwenzel\FortletPublisher\Tests\Unit\Mapping\BuiltInConverters;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -117,7 +118,7 @@ final class MappingParserTest extends TestCase
         self::assertSame([
             'colours: unknown key; allowed: pages, content',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
-            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, integer, lines, number, text',
+            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, integer, lines, map, number, object, present, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
             'content.types.text.data.day: the converter "date" has no option "style"; options: format',
             'content.types.box.slots.inner: a slot of a content element is fed from a parent field or a relation',
@@ -175,5 +176,52 @@ final class MappingParserTest extends TestCase
     public function rootMustBeAMap(): void
     {
         self::assertSame(['a map of keys and values is expected'], self::problems("- pages\n- content\n"));
+    }
+
+    #[Test]
+    public function objectsReadNoFieldAndOtherConvertersNeedOne(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            pages:
+              default:
+                type: page
+                data:
+                  pageTitle:
+                    as: object
+                    data:
+                      headlineH1: { as: object, data: { headline: title } }
+            YAML);
+        $pageTitle = $mapping->defaultPage?->data['pageTitle'] ?? null;
+
+        self::assertInstanceOf(PropertyMapping::class, $pageTitle);
+        self::assertNull($pageTitle->field);
+        self::assertSame('object', $pageTitle->converter);
+        $nested = $pageTitle->option('data');
+        self::assertIsArray($nested);
+        self::assertInstanceOf(PropertyMapping::class, $nested['headlineH1'] ?? null);
+    }
+
+    #[Test]
+    public function missingOptionsAndFieldsAreReported(): void
+    {
+        self::assertSame([
+            'content.types.text.data.modifier: the option "values" maps field values to results',
+            'content.types.text.data.box: the option "data" lists the properties of the object',
+            'content.types.text.data.wrapped.field: the converter "object" reads no field',
+            'content.types.text.data.plain.field: a field name is required',
+            'content.types.text.data.nested.data.inner: the converter "map" has no option "entries"; options: values, default',
+            'content.types.text.data.nested.data.inner: the option "values" maps field values to results',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                text:
+                  type: text
+                  data:
+                    modifier: { field: imageorient, as: map }
+                    box: { as: object }
+                    wrapped: { field: header, as: object, data: { title: header } }
+                    plain: { as: text }
+                    nested: { as: object, data: { inner: { field: layout, as: map, entries: { 1: wide } } } }
+            YAML));
     }
 }
