@@ -9,4 +9,4 @@
 ## 2. Documentation and checks
 
 - [x] 2.1 Add the three converters and properties without a field to the README's converter table, with a short example
-- [ ] 2.2 Run `openspec validate template-data-converters --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
+- [x] 2.2 Run `openspec validate template-data-converters --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
