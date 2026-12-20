@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 
+use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageSizeConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
+use Dwenzel\FortletPublisher\Mapping\Converter\ObjectConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
 use Dwenzel\FortletPublisher\Menu\MenuListOptions;
 use Dwenzel\FortletPublisher\Menu\MenuListSourceRegistry;
@@ -46,6 +49,9 @@ final class MappingParser
     /** @var list<MappingProblem> */
     private array $problems = [];
 
+    /** @var ?list<string> the sizes of the image whose data is parsed; null outside the data of an image */
+    private ?array $imageSizes = null;
+
     private readonly SharedSourceRegistry $sharedSources;
 
     private readonly MenuListSourceRegistry $menuSources;
@@ -65,6 +71,7 @@ final class MappingParser
     public function parse(string $file, mixed $content): MappingConfiguration
     {
         $this->problems = [];
+        $this->imageSizes = null;
         $root = $this->map($content, '');
         $this->unknownKeys($root, ['pages', 'content', 'shared'], '');
 
@@ -302,12 +309,28 @@ final class MappingParser
             $field = $this->fieldName($property['field'] ?? null, $location . '.field');
         }
         unset($property['field'], $property['as']);
+        $instance = $this->converters->get($converter);
         if (array_key_exists('data', $property)) {
-            // nested properties, for converters that map related records or build objects
-            $property['data'] = $this->properties($property['data'], $location . '.data');
+            // nested properties, for converters that map related records or build objects;
+            // objects stay in the data of an image, other records leave it
+            $outer = $this->imageSizes;
+            $this->imageSizes = match (true) {
+                $instance instanceof AbstractImageConverter => AbstractImageConverter::sizeNames($property['sizes'] ?? null),
+                $instance instanceof ObjectConverter => $outer,
+                default => null,
+            };
+            try {
+                $property['data'] = $this->properties($property['data'], $location . '.data');
+            } finally {
+                $this->imageSizes = $outer;
+            }
         }
         $mapping = new PropertyMapping($location, $field, $converter, $property);
-        foreach ($this->converters->get($converter)->validate($mapping, $this->converters) as $problem) {
+        $problems = $instance->validate($mapping, $this->converters);
+        if ($instance instanceof AbstractImageSizeConverter) {
+            $problems = [...$problems, ...$instance->validateInImage($mapping, $this->imageSizes)];
+        }
+        foreach ($problems as $problem) {
             $this->problem($location, $problem);
         }
 
