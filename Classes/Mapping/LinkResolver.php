@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
-use TYPO3\CMS\Core\Database\ConnectionPool;
-use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\LinkHandling\LinkService;
 use TYPO3\CMS\Core\Resource\FileInterface;
@@ -31,7 +29,7 @@ final readonly class LinkResolver
     public function __construct(
         private LinkService $linkService,
         private SiteFinder $siteFinder,
-        private ConnectionPool $connectionPool,
+        private PageChainReader $chainReader,
     ) {}
 
     public function resolve(string $link, Site $site): ?string
@@ -79,50 +77,9 @@ final readonly class LinkResolver
                 return null;
             }
         }
-        $path = $this->path((int)$uid, $site->getRootPageId());
+        $path = $this->chainReader->read((int)$uid, $site->getRootPageId())?->path();
 
         return $path === null ? null : $path . $fragment;
-    }
-
-    /**
-     * The page's path on the Fortlet site: the last segments of the slugs from below the root.
-     */
-    private function path(int $uid, int $rootPageId): ?string
-    {
-        $segments = [];
-        $current = $uid;
-        for ($depth = 0; $current !== $rootPageId; $depth++) {
-            $page = $this->pageRecord($current);
-            if ($page === null || $depth > 99) {
-                return null;
-            }
-            $slug = trim($page['slug'], '/');
-            $parts = explode('/', $slug);
-            array_unshift($segments, (string)end($parts));
-            $current = $page['pid'];
-        }
-
-        return '/' . implode('/', $segments);
-    }
-
-    /**
-     * @return array{pid: int, slug: string}|null
-     */
-    private function pageRecord(int $uid): ?array
-    {
-        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
-        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
-        $row = $queryBuilder
-            ->select('pid', 'slug')
-            ->from('pages')
-            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \Doctrine\DBAL\ParameterType::INTEGER)))
-            ->executeQuery()
-            ->fetchAssociative();
-        if (!is_array($row)) {
-            return null;
-        }
-
-        return ['pid' => Tca::int($row['pid'] ?? null), 'slug' => is_string($row['slug'] ?? null) ? $row['slug'] : ''];
     }
 
     private function file(mixed $file, Site $site): ?string

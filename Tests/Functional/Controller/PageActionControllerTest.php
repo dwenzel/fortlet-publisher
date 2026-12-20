@@ -48,6 +48,7 @@ final class PageActionControllerTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/be_users.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-elements.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/ancestors.csv');
         $this->client = new FakeTargetClient();
     }
 
@@ -298,5 +299,27 @@ final class PageActionControllerTest extends FunctionalTestCase
 
         self::assertSame(0, $this->client->typeRequests);
         self::assertSame('publishPage', $this->client->requests[0][0] ?? null);
+    }
+
+    #[Test]
+    public function pageBelowAHiddenPageNamesIt(): void
+    {
+        [$status, $answer] = $this->request(self::ADMIN, ['page' => 19, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertFalse($answer['success']);
+        self::assertStringContainsString('The page is below the hidden page "Secret".', $answer['message']);
+        self::assertSame([], $this->client->requests);
+    }
+
+    #[Test]
+    public function pageBelowAFolderIsPublishedBelowThePageAbove(): void
+    {
+        [, $answer] = $this->request(self::ADMIN, ['page' => 12, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertTrue($answer['success'], $answer['message']);
+        $document = $this->client->requests[0][3] ?? null;
+        self::assertIsArray($document);
+        self::assertSame($this->id(1), $document['parent']);
     }
 }

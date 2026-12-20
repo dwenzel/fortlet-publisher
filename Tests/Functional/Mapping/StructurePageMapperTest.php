@@ -26,6 +26,7 @@ final class StructurePageMapperTest extends FunctionalTestCase
     {
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/ancestors.csv');
     }
 
     private function mapper(): PageMapper
@@ -99,6 +100,9 @@ final class StructurePageMapperTest extends FunctionalTestCase
             'unknown page' => [99, 'pageNotFound'],
             'site without namespace' => [21, 'noNamespace'],
             'page outside a site' => [30, 'noSite'],
+            'page below a hidden page' => [19, 'hiddenAncestor'],
+            'page two levels below a hidden page' => [22, 'hiddenAncestor'],
+            'page below a shortcut' => [18, 'ancestorType'],
         ];
     }
 
@@ -122,5 +126,42 @@ final class StructurePageMapperTest extends FunctionalTestCase
         self::assertTrue($this->mapper()->isPublishable(1));
         self::assertTrue($this->mapper()->isPublishable(3));
         self::assertTrue($this->mapper()->isPublishable(10), 'page type added by the installation');
+    }
+
+    /**
+     * @return array<string, array{int, int, string}>
+     */
+    public static function pagesBelowFoldersAndSpacers(): array
+    {
+        return [
+            'below a hidden folder at the top' => [12, 1, 'campaign'],
+            'below a folder in a folder' => [15, 2, 'offer'],
+            'below a spacer' => [17, 1, 'below-spacer'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('pagesBelowFoldersAndSpacers')]
+    public function foldersAndSpacersAreSkippedForTheParent(int $uid, int $parent, string $slug): void
+    {
+        $document = $this->mapper()->map($uid)->document;
+
+        self::assertSame($this->id($parent), $document['parent']);
+        self::assertSame($slug, $document['slug']);
+        self::assertTrue($this->mapper()->isPublishable($uid));
+    }
+
+    #[Test]
+    public function reasonNamesThePageAbove(): void
+    {
+        foreach ([[22, 'hiddenAncestor', 'Secret'], [18, 'ancestorType', 'Shortcut']] as [$uid, $reason, $title]) {
+            try {
+                $this->mapper()->map($uid);
+                self::fail('NotPublishable expected');
+            } catch (NotPublishable $e) {
+                self::assertSame($reason, $e->reason);
+                self::assertSame([$title], $e->arguments);
+            }
+        }
     }
 }

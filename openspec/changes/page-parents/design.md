@@ -18,7 +18,7 @@
 
 ### One ancestor walk for parent, publishability and path
 
-A small service, `PageAncestry`, reads the rootline of a live default-language page up to the site's root page (one query per level on `pages`, `deleted = 0`, restrictions removed so hidden pages are seen) and returns the ancestors with uid, pid, doktype, hidden, title and slug. From it:
+A small service, `PageChainReader`, reads the rootline of a live default-language page up to the site's root page (one query per level on `pages`, `deleted = 0`, restrictions removed so hidden pages are seen) and returns a `PageChain`: the page and the pages above it with uid, pid, doktype, hidden, title and slug. From it:
 
 - the **parent** is the first ancestor whose doktype is not folder (254) or spacer (199);
 - the page is **blocked** by the first ancestor, other than folders and spacers, that is hidden or whose doktype is in `NOT_PUBLISHED_TYPES`;
