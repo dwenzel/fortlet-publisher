@@ -11,6 +11,7 @@ fortletTargets:
     label: Preview
     baseUrl: 'https://preview.example.org'
     apiKey: '%env(FORTLET_PREVIEW_KEY)%'
+    fileBaseUrl: 'https://cms.example.org'
   - identifier: production
     label: Production
     baseUrl: 'https://fortlet.example.org'

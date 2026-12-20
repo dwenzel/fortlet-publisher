@@ -68,6 +68,8 @@ final class TargetRegistryTest extends FunctionalTestCase
         self::assertSame('https://preview.example.org', $result->targets[0]->baseUrl);
         self::assertSame('preview-secret', $result->targets[0]->apiKey());
         self::assertSame('production-secret', $result->targets[1]->apiKey());
+        self::assertSame('https://cms.example.org', $result->targets[0]->fileBaseUrl);
+        self::assertNull($result->targets[1]->fileBaseUrl);
         self::assertSame('3f1c0d2a-6b7e-4c55-9a41-0d6f2b8e7c10', $result->idNamespace);
     }
 

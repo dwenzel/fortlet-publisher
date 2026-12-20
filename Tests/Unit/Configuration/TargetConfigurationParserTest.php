@@ -81,6 +81,45 @@ final class TargetConfigurationParserTest extends UnitTestCase
     }
 
     #[Test]
+    public function fileBaseUrlIsReadWithoutTrailingSlash(): void
+    {
+        $entry = self::entry('preview') + ['fileBaseUrl' => 'https://cms.example.org/'];
+
+        $result = $this->subject->parse('main', self::configuration([$entry, self::entry('production')]));
+
+        self::assertSame([], $result->errors);
+        self::assertSame('https://cms.example.org', $result->targets[0]->fileBaseUrl);
+        self::assertNull($result->targets[1]->fileBaseUrl);
+    }
+
+    /**
+     * @return array<string, array{mixed}>
+     */
+    public static function invalidFileBaseUrls(): array
+    {
+        return [
+            'no scheme' => ['cms.example.org'],
+            'relative' => ['/files'],
+            'ftp' => ['ftp://cms.example.org'],
+            'not a string' => [['https://cms.example.org']],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('invalidFileBaseUrls')]
+    public function invalidFileBaseUrlMakesOnlyThatTargetUnusable(mixed $fileBaseUrl): void
+    {
+        $entry = self::entry('preview') + ['fileBaseUrl' => $fileBaseUrl];
+
+        $result = $this->subject->parse('main', self::configuration([$entry, self::entry('production')]));
+
+        self::assertSame(['production'], array_map(static fn(Target $t): string => $t->identifier, $result->targets));
+        self::assertCount(1, $result->errors);
+        self::assertSame('preview', $result->errors[0]->targetIdentifier);
+        self::assertStringContainsString('base address for files', $result->errors[0]->message);
+    }
+
+    #[Test]
     public function missingLabelDefaultsToIdentifier(): void
     {
         $entry = self::entry('preview');
