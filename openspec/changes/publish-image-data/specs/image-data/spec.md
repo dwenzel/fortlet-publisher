@@ -56,11 +56,11 @@ Inside the `data` of an image, the converters `imageUrl`, `imageWidth` and `imag
 - **THEN** `alt` is "Our team"
 
 ### Requirement: Absolute addresses of images
-Every address of an image SHALL be absolute. An address the file storage gives as absolute SHALL be published unchanged. Other addresses SHALL be completed with the site's base address for files.
+Every address of an image SHALL be absolute. An address the file storage gives as absolute SHALL be published unchanged. Other addresses SHALL be completed with the base address for files of the target the data is sent to.
 
 #### Scenario: Address on the file host
-- **GIVEN** the site sets `fortletFileBaseUrl: https://cms.example.org`
-- **WHEN** an image in the local file storage is mapped
+- **GIVEN** the target sets `fileBaseUrl: https://cms.example.org`
+- **WHEN** an image in the local file storage is published to that target
 - **THEN** its addresses start with `https://cms.example.org/`
 
 ### Requirement: Files that are not scaled

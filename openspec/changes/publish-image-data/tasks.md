@@ -2,8 +2,9 @@
 
 ## 1. File addresses
 
-- [ ] 1.1 Read and check `fortletFileBaseUrl` with the targets of a site (absolute http or https address; an invalid value makes the site's targets unusable with the reason); verify with unit tests of the parser and a functional test of the registry
-- [ ] 1.2 Add the service for absolute file addresses (absolute public URL as is, otherwise completed with `fortletFileBaseUrl` or the site's base URL; no address without a public URL) and use it in `LinkResolver` for file links; verify with functional tests of file links in rich text and link fields, with and without the setting
+- [ ] 1.1 Read and check the optional `fileBaseUrl` of a target entry (absolute http or https address; an invalid value makes the target unusable with the reason) and keep it on `Target`; verify with unit tests of the parser and a functional test of the registry
+- [ ] 1.2 Pass the target through mapping: `PageMapper::map()`, `DataMapper::map()`, `SharedSource::document()` and `ConversionContext`, from the page actions, the scheduled run, the queue sender and the shared publisher; the mapping check passes none; verify that all existing tests pass with the target passed, and with functional tests that the target reaches a converter from each caller
+- [ ] 1.3 Add the service for absolute file addresses (absolute public URL as is, otherwise completed with the target's `fileBaseUrl` or the site's base URL; no address without a public URL) and use it in `LinkResolver` for file links; verify with functional tests of file links in rich text and link fields for two targets with different `fileBaseUrl`, and for a target without it
 
 ## 2. Image converters
 
@@ -13,6 +14,6 @@
 
 ## 3. Documentation and integration
 
-- [ ] 3.1 Describe the image converters with an example for a `picture` shape and a flat `image` shape, `fortletFileBaseUrl`, the special files, and that cleared processed files need republishing, in the README; verify by reading it against the specs
-- [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server: set `fortletFileBaseUrl` to the CMS host, map an image of a text and media element and a logo of a section's root page in the installation's mapping, publish a page, check that the published addresses are absolute and load from the CMS host, and that the page renders its images
+- [ ] 3.1 Describe the image converters with an example for a `picture` shape and a flat `image` shape, `fileBaseUrl`, the special files, the new target parameter of own page mappers and shared sources, and that cleared processed files need republishing, in the README; verify by reading it against the specs
+- [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server: set `fileBaseUrl` of the target `test` to the CMS host, map an image of a text and media element and a logo of a section's root page in the installation's mapping, publish a page, check that the published addresses are absolute and load from the CMS host, and that the page renders its images
 - [ ] 3.3 Run `openspec validate publish-image-data --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
