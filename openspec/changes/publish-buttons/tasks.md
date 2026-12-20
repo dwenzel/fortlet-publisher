@@ -13,4 +13,4 @@
 
 - [x] 3.1 Document the buttons in the README
 - [x] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish and unpublish a page from its edit form, the page module and the list module, see the states change in the drop-downs and the tree, try the edit form with unsaved changes; verify in the browser
-- [ ] 3.3 Run `openspec validate publish-buttons --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
+- [x] 3.3 Run `openspec validate publish-buttons --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
