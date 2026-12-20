@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Lets editors publish a single page to a Fortlet target, or remove it there, from the context menu of the backend page tree, and tells them the outcome.
+Lets editors publish a single page to a Fortlet target, or remove it there, from the context menu of the backend page tree and from the header bar of the page's edit form, the page module and the list module, and tells them the outcome.
 
 ## Requirements
 
