@@ -56,3 +56,8 @@ services:
 
   Dwenzel\FortletPublisher\Shared\SharedPublisher:
     public: true
+
+  Dwenzel\FortletPublisher\Menu\MenuListSourceRegistry:
+    public: true
+    arguments:
+      $sources: !tagged_iterator fortlet.menu-list-source

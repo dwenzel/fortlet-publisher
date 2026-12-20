@@ -1,0 +1,6 @@
+pages:
+  default:
+    type: page
+  navigation:
+    menus:
+      partners: { as: partners, broken: true }

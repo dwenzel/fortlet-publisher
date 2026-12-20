@@ -11,6 +11,8 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Menu\MenuLists;
 use Dwenzel\FortletPublisher\Shared\SharedDocumentProblem;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use Symfony\Component\Console\Attribute\AsCommand;
@@ -19,12 +21,14 @@ use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
  * Checks the mapping file of a site, computes its shared documents once for the default
- * language and, given a target, checks its types and slots against the target.
+ * language and the menu lists of its root page, and, given a target, checks its types and
+ * slots against the target.
  */
 #[AsCommand(name: 'fortlet:mapping:check', description: 'Check the Fortlet mapping file of a site, and optionally its types against a target')]
 final class CheckMappingCommand extends Command
@@ -36,6 +40,7 @@ final class CheckMappingCommand extends Command
         private readonly TargetClient $client,
         private readonly TypeCheck $typeCheck,
         private readonly SharedSourceRegistry $sharedSources,
+        private readonly MenuLists $menuLists,
     ) {
         parent::__construct();
     }
@@ -80,6 +85,14 @@ final class CheckMappingCommand extends Command
                 }
             } catch (SharedDocumentProblem $problem) {
                 $sharedProblems[] = new MappingProblem($document->location, $problem->getMessage());
+            }
+        }
+        $root = BackendUtility::getRecord('pages', $site->getRootPageId());
+        if ($mapping->menus !== [] && is_array($root)) {
+            try {
+                $this->menuLists->forPage($mapping, $root, $site->getRootPageId(), $site, (string)$this->targetRegistry->forSite($site)->idNamespace);
+            } catch (NotPublishable $problem) {
+                $sharedProblems[] = new MappingProblem('pages.navigation.menus', $problem->getMessage());
             }
         }
         if ($sharedWarnings !== []) {

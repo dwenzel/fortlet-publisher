@@ -110,4 +110,13 @@ final class NotPublishable extends \RuntimeException
             [$property, $expected, $got],
         );
     }
+
+    public static function menuEntry(string $list, int $index, string $problem): self
+    {
+        return new self(
+            'menuEntry',
+            sprintf('Entry %d of the menu list "%s" cannot be sent: %s', $index + 1, $list, $problem),
+            [(string)($index + 1), $list, $problem],
+        );
+    }
 }

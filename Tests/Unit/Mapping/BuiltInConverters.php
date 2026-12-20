@@ -14,6 +14,7 @@ use Dwenzel\FortletPublisher\Mapping\Converter\MapConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\NumberConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ObjectConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\PresentConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\SiteSettingConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\TextConverter;
 
 /**
@@ -34,6 +35,7 @@ final class BuiltInConverters
             new ObjectConverter(),
             new MapConverter(),
             new PresentConverter(),
+            new SiteSettingConverter(),
         ]);
     }
 }

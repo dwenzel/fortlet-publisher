@@ -316,6 +316,63 @@ Which pages start a section depends on the site, so the extension leaves it to
 a converter the installation registers. After a page is moved, TYPO3 may
 renumber its siblings; republish them if the order on the target is wrong.
 
+### Menu lists
+
+Some menus list pages a site chooses: a footer or meta menu with the pages of
+a folder, a menu of a few named pages. Fortlet servers with composed menus
+read such lists from the pages that carry them, in `navigation.menus`; a page
+without a list of a name uses the list of the nearest page above it that has
+one. The mapping file configures the lists under `pages.navigation.menus`,
+each with the source that computes it:
+
+```yaml
+pages:
+  navigation:
+    title: nav_title
+    menus:
+      meta:
+        as: folder
+        folder: { as: siteSetting, setting: meta.folder }
+      footer:
+        as: folder
+        folder: { as: footerFolder }   # a converter of the installation
+        whenEmpty: inherit
+      accessibility:
+        as: pages
+        entries:
+          - page: { as: siteSetting, setting: accessibility.signLanguage }
+            values: { isSignLanguage: true }
+```
+
+The source `folder` lists the subpages of the folder whose id the property
+`folder` computes. A page for which it computes no value carries no list. For
+a folder without visible pages, `whenEmpty: empty` (the default) sends an
+empty list, an empty menu; `whenEmpty: inherit` sends none, so the list of a
+page above applies, such as the site's default footer for a sub-site whose
+own footer folder is empty. The source `pages` lists the pages its entries
+name, each with optional `values` for the template; the names `title`,
+`path`, `active`, `current` and `external` are reserved.
+
+Entries follow TYPO3's menus. Pages that are hidden, kept out of menus,
+outside their publication period or restricted to user groups are left out,
+and so are folders and spacers. A shortcut is sent as its target page with the
+shortcut's title, a link page as its address (or as the page it links to) with
+its title; every other page as a reference, and the target shows the page's
+own menu title.
+
+The converter `siteSetting` reads a site setting by its dotted path. It gives
+a value on the site's root page only, so lists from site settings are carried
+by the root page. Where a site keeps folder ids elsewhere, such as in the
+templates of its sub-sites, the installation registers a converter that reads
+them. An installation adds a source by implementing
+`Dwenzel\FortletPublisher\Menu\MenuListSource` in an autoconfigured service;
+its `name()` is the value of `as`.
+
+A list is sent with the page that carries it. After pages of a menu folder
+have changed, publish that page again (usually the site's root page or the
+start page of a sub-site). Sending lists needs a Fortlet server with composed
+menus.
+
 ### Shared documents
 
 Some data belongs to no page: the texts of a site's interface, such as
@@ -376,8 +433,9 @@ a whole mapping file, and with a target also all its types and slots:
 vendor/bin/typo3 fortlet:mapping:check <site> [<target>]
 ```
 
-It also computes the shared documents once, for the default language, so a
-missing translation file is found before publishing. It ends with a non-zero
+It also computes the shared documents once, for the default language, and the
+menu lists of the site's root page, so a missing translation file or an
+invalid list entry is found before publishing. It ends with a non-zero
 exit code when it finds a problem.
 
 ### Own page mapping

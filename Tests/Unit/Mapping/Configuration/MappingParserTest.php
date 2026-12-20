@@ -10,6 +10,11 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\MappingParser;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use Dwenzel\FortletPublisher\Mapping\Configuration\SharedDocumentMapping;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MenuListMapping;
+use Dwenzel\FortletPublisher\Menu\FolderSource;
+use Dwenzel\FortletPublisher\Menu\MenuEntries;
+use Dwenzel\FortletPublisher\Menu\MenuListSourceRegistry;
+use Dwenzel\FortletPublisher\Menu\PagesSource;
 use Dwenzel\FortletPublisher\Shared\LabelReader;
 use Dwenzel\FortletPublisher\Shared\LabelsSource;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
@@ -60,8 +65,10 @@ final class MappingParserTest extends TestCase
     private static function parse(string $yaml): MappingConfiguration
     {
         $sources = new SharedSourceRegistry([new LabelsSource((new \ReflectionClass(LabelReader::class))->newInstanceWithoutConstructor())]);
+        $entries = (new \ReflectionClass(MenuEntries::class))->newInstanceWithoutConstructor();
+        $menuSources = new MenuListSourceRegistry([new FolderSource($entries), new PagesSource($entries)]);
 
-        return (new MappingParser(BuiltInConverters::registry(), $sources))->parse('mapping.yaml', Yaml::parse($yaml));
+        return (new MappingParser(BuiltInConverters::registry(), $sources, $menuSources))->parse('mapping.yaml', Yaml::parse($yaml));
     }
 
     /**
@@ -143,7 +150,7 @@ final class MappingParserTest extends TestCase
     public function navigationKnowsFourPropertiesAndNeedsFields(): void
     {
         self::assertSame([
-            'pages.navigation.order: unknown key; allowed: title, hidden, position, section',
+            'pages.navigation.order: unknown key; allowed: title, hidden, position, section, menus',
             'pages.navigation.hidden.field: a field name is required',
         ], self::problems(<<<'YAML'
             pages:
@@ -159,7 +166,7 @@ final class MappingParserTest extends TestCase
         self::assertSame([
             'colours: unknown key; allowed: pages, content, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
-            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, integer, lines, map, number, object, present, text',
+            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, integer, lines, map, number, object, present, siteSetting, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
             'content.types.text.data.day: the converter "date" has no option "style"; options: format',
             'content.types.box.slots.inner: a slot of a content element is fed from a parent field or a relation',
@@ -298,6 +305,66 @@ final class MappingParserTest extends TestCase
               lang: { as: dictionary }
               my lang: { as: labels, files: ['EXT:site/locallang.xlf'] }
               labels: { as: labels, perLanguage: 'no', file: 'EXT:site/locallang.xlf' }
+            YAML));
+    }
+
+    #[Test]
+    public function readsMenuLists(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            pages:
+              navigation:
+                title: nav_title
+                menus:
+                  footer:
+                    as: folder
+                    folder: { as: siteSetting, setting: footer.folder }
+                    whenEmpty: inherit
+                  accessibility:
+                    as: pages
+                    entries:
+                      - { page: { as: siteSetting, setting: signLanguage }, values: { isSignLanguage: true } }
+                      - page: { field: plain_language_page, as: integer }
+            YAML);
+
+        self::assertSame(['footer', 'accessibility'], array_keys($mapping->menus));
+        self::assertSame(['title'], array_keys($mapping->navigation ?? []));
+        $footer = $mapping->menus['footer'];
+        self::assertInstanceOf(MenuListMapping::class, $footer);
+        self::assertSame(['folder', 'inherit'], [$footer->source, $footer->options['whenEmpty']]);
+        self::assertEquals(
+            new PropertyMapping('pages.navigation.menus.footer.folder', null, 'siteSetting', ['setting' => 'footer.folder']),
+            $footer->options['folder'],
+        );
+        $entries = $mapping->menus['accessibility']->options['entries'];
+        self::assertIsArray($entries);
+        self::assertCount(2, $entries);
+        self::assertSame([['isSignLanguage' => true], []], array_column($entries, 'values'));
+    }
+
+    #[Test]
+    public function menuListProblemsAreReported(): void
+    {
+        self::assertSame([
+            'pages.navigation.menus.sitemap.as: there is no source of menu lists "tree"; available: folder, pages',
+            'pages.navigation.menus.footer.size: the source "folder" has no option "size"; options: folder, whenEmpty',
+            'pages.navigation.menus.footer: the option "folder" computes the id of the folder',
+            'pages.navigation.menus.footer.whenEmpty: empty or inherit is expected',
+            'pages.navigation.menus.accessibility.entries.0.values.title: the target uses this name itself; reserved: title, path, active, current, external',
+            'pages.navigation.menus.accessibility.entries.1: an entry with a "page" is expected',
+            'pages.navigation.menus.links.entries: a list of entries with a "page" is expected',
+        ], self::problems(<<<'YAML'
+            pages:
+              navigation:
+                menus:
+                  sitemap: { as: tree }
+                  footer: { as: folder, size: 3, whenEmpty: never }
+                  accessibility:
+                    as: pages
+                    entries:
+                      - { page: { as: siteSetting, setting: a }, values: { title: Sign language } }
+                      - { values: { isPlainLanguage: true } }
+                  links: { as: pages }
             YAML));
     }
 }
