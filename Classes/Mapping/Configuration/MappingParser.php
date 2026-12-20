@@ -6,6 +6,8 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
+use Dwenzel\FortletPublisher\Menu\MenuListOptions;
+use Dwenzel\FortletPublisher\Menu\MenuListSourceRegistry;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 
 /**
@@ -46,11 +48,15 @@ final class MappingParser
 
     private readonly SharedSourceRegistry $sharedSources;
 
+    private readonly MenuListSourceRegistry $menuSources;
+
     public function __construct(
         private readonly ConverterRegistry $converters,
         ?SharedSourceRegistry $sharedSources = null,
+        ?MenuListSourceRegistry $menuSources = null,
     ) {
         $this->sharedSources = $sharedSources ?? new SharedSourceRegistry([]);
+        $this->menuSources = $menuSources ?? new MenuListSourceRegistry([]);
     }
 
     /**
@@ -70,8 +76,13 @@ final class MappingParser
             $pageTypes[(string)$key] = $this->typeMapping($mapping, 'pages.types.' . $key, true);
         }
         $navigation = null;
+        $menus = [];
         if (array_key_exists('navigation', $pages)) {
             $navigation = $this->navigation($pages['navigation']);
+            $navigationMap = is_array($pages['navigation']) ? $pages['navigation'] : [];
+            foreach ($this->map($navigationMap['menus'] ?? [], 'pages.navigation.menus') as $name => $list) {
+                $menus[(string)$name] = $this->menuList((string)$name, $list, 'pages.navigation.menus.' . $name);
+            }
         }
 
         $content = $this->map($root['content'] ?? [], 'content');
@@ -90,7 +101,7 @@ final class MappingParser
             throw new InvalidMappingFile($file, $this->problems);
         }
 
-        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation, $shared);
+        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation, $shared, $menus);
     }
 
     private function sharedDocument(string $name, mixed $value, string $location): SharedDocumentMapping
@@ -123,13 +134,43 @@ final class MappingParser
         return new SharedDocumentMapping($location, $name, $source, $perLanguage, $document);
     }
 
+    private function menuList(string $name, mixed $value, string $location): MenuListMapping
+    {
+        if (trim($name) === '') {
+            $this->problem($location, 'a list name is required');
+        }
+        $list = $this->map($value, $location);
+        $source = $list['as'] ?? null;
+        unset($list['as']);
+        if (!is_string($source) || !$this->menuSources->has($source)) {
+            $available = $this->menuSources->names();
+            $this->problem($location . '.as', sprintf(
+                'there is no source of menu lists "%s"; available: %s',
+                is_scalar($source) ? (string)$source : get_debug_type($source),
+                $available === [] ? 'none' : implode(', ', $available),
+            ));
+
+            return new MenuListMapping($location, $name, '', []);
+        }
+        $options = new MenuListOptions(
+            $list,
+            $location,
+            fn(mixed $property, string $at): PropertyMapping => $this->property($property, $at),
+            function (string $at, string $message): void {
+                $this->problem($at, $message);
+            },
+        );
+
+        return new MenuListMapping($location, $name, $source, $this->menuSources->get($source)->configure($options));
+    }
+
     /**
      * @return array<string, PropertyMapping>
      */
     private function navigation(mixed $value): array
     {
         $navigation = $this->map($value, 'pages.navigation');
-        $this->unknownKeys($navigation, self::NAVIGATION_PROPERTIES, 'pages.navigation');
+        $this->unknownKeys($navigation, [...self::NAVIGATION_PROPERTIES, 'menus'], 'pages.navigation');
 
         return $this->properties(
             array_intersect_key($navigation, array_flip(self::NAVIGATION_PROPERTIES)),

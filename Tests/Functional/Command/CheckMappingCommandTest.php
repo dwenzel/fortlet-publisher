@@ -11,6 +11,7 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Menu\MenuLists;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Console\Command\Command;
@@ -50,6 +51,7 @@ final class CheckMappingCommandTest extends FunctionalTestCase
             $this->client,
             new TypeCheck(),
             $this->get(SharedSourceRegistry::class),
+            $this->get(MenuLists::class),
         ));
         $status = $tester->execute($arguments);
 
@@ -150,5 +152,16 @@ final class CheckMappingCommandTest extends FunctionalTestCase
         self::assertStringContainsString('shared.missing: The translation file "EXT:fortlet_test/Resources/Private/Language/missing.xlf" was not found', $display);
         self::assertStringNotContainsString('shared.lang', $display);
         self::assertStringContainsString('[WARNING] shared.settings: The label "brand" is also the start', $display);
+    }
+
+    #[Test]
+    public function menuListsOfTheRootPageAreComputed(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/menus.csv');
+
+        self::assertSame(Command::SUCCESS, $this->check(['site' => 'menus'])[0]);
+        [$status, $display] = $this->check(['site' => 'menus-broken']);
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('pages.navigation.menus: Entry 1 of the menu list "partners" cannot be sent: a link needs a title', $display);
     }
 }

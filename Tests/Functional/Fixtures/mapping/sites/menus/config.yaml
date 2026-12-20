@@ -1,0 +1,14 @@
+rootPageId: 200
+base: 'https://menus.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 0b7c6e1d-2a4f-4e8b-9c3d-5f6a7b8c9d01
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/menus.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview

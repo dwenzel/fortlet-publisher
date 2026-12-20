@@ -21,6 +21,9 @@
 			<trans-unit id="notPublishable.navigationValue" resname="notPublishable.navigationValue">
 				<source>The navigation value "%s" must be %s, but the mapping gives %s.</source>
 			</trans-unit>
+			<trans-unit id="notPublishable.menuEntry" resname="notPublishable.menuEntry">
+				<source>Entry %1$s of the menu list "%2$s" cannot be sent: %3$s.</source>
+			</trans-unit>
 			<trans-unit id="notPublishable.notLive" resname="notPublishable.notLive">
 				<source>Only the live version in the default language is published.</source>
 			</trans-unit>

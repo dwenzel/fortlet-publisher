@@ -121,7 +121,7 @@ final class ConvertersTest extends TestCase
     {
         $registry = BuiltInConverters::registry();
 
-        self::assertSame(['boolean', 'date', 'flexform', 'integer', 'lines', 'map', 'number', 'object', 'present', 'text'], $registry->names());
+        self::assertSame(['boolean', 'date', 'flexform', 'integer', 'lines', 'map', 'number', 'object', 'present', 'siteSetting', 'text'], $registry->names());
         self::assertTrue($registry->has('text'));
         self::assertFalse($registry->has('markdown'));
         $this->expectException(\InvalidArgumentException::class);

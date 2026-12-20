@@ -1,0 +1,21 @@
+pages:
+  default:
+    type: page
+  navigation:
+    title: nav_title
+    menus:
+      footer:
+        as: folder
+        # a page names its own footer folder in a field; an installation would use its converter
+        folder: { field: abstract, as: integer }
+        whenEmpty: inherit
+      meta:
+        as: folder
+        folder: { as: siteSetting, setting: meta.folder }
+      accessibility:
+        as: pages
+        entries:
+          - { page: { as: siteSetting, setting: accessibility.signLanguage }, values: { isSignLanguage: true } }
+          - { page: { as: siteSetting, setting: accessibility.plainLanguage }, values: { isPlainLanguage: true } }
+      partners:
+        as: partners

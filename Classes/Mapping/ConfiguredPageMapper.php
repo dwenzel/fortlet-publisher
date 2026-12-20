@@ -6,6 +6,7 @@ namespace Dwenzel\FortletPublisher\Mapping;
 
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
+use Dwenzel\FortletPublisher\Menu\MenuLists;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\TypeMapping;
@@ -29,6 +30,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private TargetRegistry $targetRegistry,
         private ConnectionPool $connectionPool,
         private PageChainReader $chainReader,
+        private MenuLists $menuLists,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -91,7 +93,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
      * folders or spacers is hidden from menus, as TYPO3's menus of the page above do not reach it.
      *
      * @param array<string, mixed> $page
-     * @return array<string, string|int|bool>
+     * @return array<string, string|int|bool|array<string, list<array<string, mixed>>>>
      * @throws NotPublishable
      */
     private function navigation(MappingConfiguration $mapping, array $page, int $pageUid, Site $site): array
@@ -114,6 +116,10 @@ final readonly class ConfiguredPageMapper implements PageMapper
         }
         if ($this->chainReader->read($pageUid, $site->getRootPageId())?->isLifted() === true) {
             $navigation['hidden'] = true;
+        }
+        $menus = $this->menuLists->forPage($mapping, $page, $pageUid, $site, (string)$this->targetRegistry->forSite($site)->idNamespace);
+        if ($menus !== []) {
+            $navigation['menus'] = $menus;
         }
 
         return $navigation;
