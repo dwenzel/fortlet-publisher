@@ -27,7 +27,12 @@ final readonly class DataMapper implements DataMapping
         foreach ($properties as $name => $property) {
             $value = $property->fixed
                 ? $property->value
-                : $this->convert($property->converter, $record[(string)$property->field] ?? null, $property, $context);
+                : $this->convert(
+                    $property->converter,
+                    $property->field === null ? null : ($record[$property->field] ?? null),
+                    $property,
+                    $context,
+                );
             if ($value !== null && $value !== '' && $value !== []) {
                 $data[$name] = $value;
             }

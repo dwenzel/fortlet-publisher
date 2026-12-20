@@ -14,6 +14,10 @@ pages:
         teaser: abstract
         updated: { field: lastUpdated, as: date, format: date }
         kind: { value: standard }
+        pageTitle:
+          as: object
+          data:
+            headlineH1: { as: object, data: { headline: title } }
       slots:
         main: { column: 0 }
         aside: { column: 2 }
@@ -24,6 +28,11 @@ content:
       data:
         headline: header
         body: { field: bodytext, as: text }
+    fortlet_shaped:
+      type: shaped
+      data:
+        modifier: { field: imageorient, as: map, values: { 0: above, 25: right }, default: above }
+        contentText: { field: bodytext, as: present }
     fortlet_columns:
       type: columns
       slots:
