@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping;
 
 use Dwenzel\FortletPublisher\Configuration\Target;
+use TYPO3\CMS\Core\Resource\File;
 use TYPO3\CMS\Core\Resource\FileInterface;
+use TYPO3\CMS\Core\Resource\FileReference;
+use TYPO3\CMS\Core\Resource\ProcessedFile;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
 /**
@@ -18,8 +21,14 @@ use TYPO3\CMS\Core\Site\Entity\Site;
  */
 final readonly class FileAddresses
 {
+    public function __construct(
+        private FileUsageCollector $usage,
+    ) {}
+
     public function url(FileInterface $file, Site $site, ?Target $target): ?string
     {
+        $original = $file instanceof ProcessedFile || $file instanceof FileReference ? $file->getOriginalFile() : $file;
+        $this->usage->file($original instanceof File ? $original->getUid() : 0);
         try {
             $url = $file->getPublicUrl();
         } catch (\Throwable) {

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping\Converter;
 
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Mapping\Image\CurrentImage;
 use Dwenzel\FortletPublisher\Mapping\Image\ImageReferences;
 
@@ -22,6 +23,7 @@ abstract class AbstractImageConverter extends OptionsConverter
 
     public function __construct(
         private readonly ImageReferences $references,
+        private readonly FileUsageCollector $usage,
     ) {}
 
     protected function options(): array
@@ -111,6 +113,7 @@ abstract class AbstractImageConverter extends OptionsConverter
             if ($types !== null && !in_array($reference->getOriginalFile()->getType(), $types, true)) {
                 continue;
             }
+            $this->usage->file($reference->getOriginalFile()->getUid());
             $data = $context->mapImage(new CurrentImage($reference, $sizes, $cropVariant), $properties);
             if ($data !== []) {
                 $images[] = $data;

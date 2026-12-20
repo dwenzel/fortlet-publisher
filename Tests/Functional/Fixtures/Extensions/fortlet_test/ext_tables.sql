@@ -12,5 +12,6 @@ CREATE TABLE tx_fortlettest_panel (
 
 CREATE TABLE tx_fortlettest_contact (
 	name varchar(255) DEFAULT '' NOT NULL,
-	email varchar(255) DEFAULT '' NOT NULL
+	email varchar(255) DEFAULT '' NOT NULL,
+	photo int(11) unsigned DEFAULT '0' NOT NULL
 );

@@ -25,6 +25,18 @@ content:
             file: name
             alt: alternative
             img: { as: object, data: { alt: alternative } }
+    contacts:
+      type: contacts
+      data:
+        people: { field: tx_test_contacts, as: records, data: { name: name, photo: { field: photo, as: image, data: { file: name } } } }
+    fortlet_rich:
+      type: rich
+      data:
+        body: { field: bodytext, as: richtext }
+    uploads:
+      type: uploads
+      data:
+        files: { field: assets, as: images, fileTypes: [image], data: { file: name } }
     image:
       type: gallery
       data:
