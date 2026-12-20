@@ -107,7 +107,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
         $status = $this->statusFor(self::EDITOR, 3)[3];
 
         self::assertCount(1, $status);
-        self::assertSame('Fortlet: published on Preview', $status[0]->label);
+        self::assertSame('Fortlet: Preview: published', $status[0]->label);
         self::assertSame(ContextualFeedbackSeverity::INFO, $status[0]->severity);
     }
 
@@ -119,7 +119,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
 
         $status = $this->statusFor(self::EDITOR, 3)[3][0];
 
-        self::assertSame('Fortlet: edited since its publication on Preview', $status->label);
+        self::assertSame('Fortlet: Preview: edited since publication', $status->label);
         self::assertSame(ContextualFeedbackSeverity::WARNING, $status->severity);
     }
 
@@ -130,7 +130,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
 
         $status = $this->statusFor(self::ADMIN, 3)[3][0];
 
-        self::assertSame('Fortlet: last attempt on Production failed (rejected)', $status->label);
+        self::assertSame('Fortlet: Production: last attempt failed (rejected)', $status->label);
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
     }
 
@@ -155,7 +155,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
         $status = $this->statusFor(self::EDITOR, 2, 3);
 
         self::assertSame([], $status[2]);
-        self::assertSame('Fortlet: published on Preview', $status[3][0]->label);
+        self::assertSame('Fortlet: Preview: published', $status[3][0]->label);
     }
 
     #[Test]
@@ -168,7 +168,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
         $status = $this->statusFor(self::ADMIN, 3)[3][0];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
-        self::assertSame('Fortlet: published on Preview; last attempt on Production failed (rejected)', $status->label);
+        self::assertSame('Fortlet: Preview: published; Production: last attempt failed (rejected)', $status->label);
     }
 
     #[Test]

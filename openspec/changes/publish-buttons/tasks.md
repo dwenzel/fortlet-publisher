@@ -2,7 +2,7 @@
 
 ## 1. Shared state
 
-- [ ] 1.1 Move the per-target state rules of `PageTreeStatus` into `PublicationStateResolver` (records and modification time to not published / published / edited / failed) and use it in the page tree; verify the page tree tests still pass and add tests for the resolver
+- [x] 1.1 Move the per-target state rules of `PageTreeStatus` into `PublicationStateResolver` (records and modification time to not published / published / edited / failed) and use it in the page tree; verify the page tree tests still pass and add tests for the resolver
 
 ## 2. Header bar buttons
 

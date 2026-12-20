@@ -93,14 +93,17 @@
 			<trans-unit id="status.prefix" resname="status.prefix">
 				<source>Fortlet</source>
 			</trans-unit>
-			<trans-unit id="status.published" resname="status.published">
-				<source>published on %s</source>
+			<trans-unit id="state.notPublished" resname="state.notPublished">
+				<source>not published</source>
 			</trans-unit>
-			<trans-unit id="status.edited" resname="status.edited">
-				<source>edited since its publication on %s</source>
+			<trans-unit id="state.published" resname="state.published">
+				<source>published</source>
 			</trans-unit>
-			<trans-unit id="status.failed" resname="status.failed">
-				<source>last attempt on %s failed (%s)</source>
+			<trans-unit id="state.edited" resname="state.edited">
+				<source>edited since publication</source>
+			</trans-unit>
+			<trans-unit id="state.failed" resname="state.failed">
+				<source>last attempt failed (%s)</source>
 			</trans-unit>
 		</body>
 	</file>
