@@ -1,0 +1,69 @@
+# page-mapping Specification
+
+## Purpose
+
+Defines how a TYPO3 page becomes the page document sent to a Fortlet target: which pages are publishable and which fields the document contains.
+
+## Requirements
+
+### Requirement: Publishable pages
+Only the live, default-language version of a page SHALL be published. A page SHALL be publishable only if it is not a link, shortcut, mount point, backend section, spacer, folder or recycler page, is not hidden and not deleted, and belongs to a site with an id namespace. For any other page the mapping SHALL report that the page is not publishable, with a reason an editor can understand, and nothing SHALL be sent.
+
+#### Scenario: Standard page
+- **WHEN** a visible standard page of a site with an id namespace is mapped
+- **THEN** a page document is produced
+
+#### Scenario: Page type added by the installation
+- **WHEN** a visible page of a page type the installation defines is mapped
+- **THEN** a page document is produced
+
+#### Scenario: Shortcut
+- **WHEN** a shortcut page is mapped
+- **THEN** the mapping reports that the page type is not published
+
+#### Scenario: Folder
+- **WHEN** a folder is mapped
+- **THEN** the mapping reports that the page type is not published, and no document is produced
+
+#### Scenario: Hidden page
+- **WHEN** a hidden page is mapped
+- **THEN** the mapping reports that hidden pages are not published
+
+#### Scenario: Page outside a site
+- **WHEN** a page that belongs to no site is mapped
+- **THEN** the mapping reports that the page belongs to no site
+
+### Requirement: Page structure
+The page document SHALL contain the page's Fortlet id, its name (the page title), and its slug, the last path segment of the page's URL path. The root page of the site SHALL be sent with an empty slug and marked as root; every other page SHALL carry the Fortlet id of its parent page. The document SHALL NOT contain TYPO3 field names, uids or record types.
+
+#### Scenario: Subpage
+- **GIVEN** the page "Team" with the URL path `/about/team` below the page "About"
+- **WHEN** "Team" is mapped
+- **THEN** the document has the slug `team` and as parent the Fortlet id of "About", and no root flag
+
+#### Scenario: Slug the target does not accept
+- **WHEN** the last path segment of a page contains characters other than lowercase letters, digits, `-` and `_`
+- **THEN** the mapping reports that the page's URL path cannot be published, and nothing is sent
+
+### Requirement: Metadata and locale
+Title and description SHALL be sent as metadata. The root page SHALL carry the locale of the site's default language; other pages SHALL carry none and inherit it on the target.
+
+#### Scenario: Root page
+- **WHEN** the site's root page "Home" is mapped
+- **THEN** the document has the root page's id, the name "Home", an empty slug, the root flag, the locale of the default language (for example `de-DE`), and no parent
+
+#### Scenario: Other page
+- **WHEN** the page "Team" with the description "Our people" is mapped
+- **THEN** its metadata has the title "Team" and the description "Our people", and it has no locale
+
+### Requirement: Structure only until content is mapped
+The built-in mapping SHALL send no content and no page type: the target uses its default page type and the page has no slots or data. A mapping supplied by the installation SHALL be able to replace the built-in one without changes to publishing or status.
+
+#### Scenario: Built-in mapping
+- **WHEN** a page with content elements is mapped by the built-in mapping
+- **THEN** the document contains no type, no data and no slots
+
+#### Scenario: Replaced mapping
+- **GIVEN** the installation provides its own page mapping
+- **WHEN** a page is published from the page tree
+- **THEN** the document of that mapping is sent, and the status is derived from it

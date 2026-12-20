@@ -1,0 +1,50 @@
+# page-tree-status Specification
+
+## Purpose
+
+Shows editors in the backend page tree, per page and target, whether a page is published, has been edited since, or failed to publish.
+
+## Requirements
+
+### Requirement: Status indicator per page
+The page tree SHALL show for each page that has a publication record on at least one target of its site a status indicator. Its text SHALL list each such target with the page's state there: published, edited since publication, or last attempt failed. Pages without any record SHALL show no indicator. Only targets the editor may publish to SHALL be listed.
+
+#### Scenario: Published and unchanged
+- **GIVEN** "Team" was published to "Preview" and not edited since
+- **WHEN** the editor views the page tree
+- **THEN** "Team" shows an indicator whose text says it is published on "Preview"
+
+#### Scenario: Edited after publication
+- **GIVEN** "Team" was published to "Preview" and its page properties were saved afterwards
+- **WHEN** the editor views the page tree
+- **THEN** the indicator of "Team" says it was edited since its publication on "Preview"
+
+#### Scenario: Last attempt failed
+- **GIVEN** the last attempt to publish "Team" to "Production" was rejected
+- **WHEN** the editor views the page tree
+- **THEN** the indicator of "Team" says that publishing to "Production" failed, with the kind of failure
+
+#### Scenario: Never published
+- **WHEN** the editor views a page that was never published
+- **THEN** the page has no publication indicator
+
+#### Scenario: Target the editor may not use
+- **GIVEN** "Team" is published on "Production" and the editor may publish only to "Preview"
+- **WHEN** the editor views the page tree
+- **THEN** the indicator does not mention "Production"
+
+### Requirement: Severity of the indicator
+The indicator SHALL reflect the most important state among the listed targets: a failed attempt as an error, an edit since publication as a warning, and published as information.
+
+#### Scenario: Mixed states
+- **GIVEN** "Team" is published and unchanged on "Preview" and its last attempt on "Production" failed
+- **WHEN** the editor views the page tree
+- **THEN** the indicator is shown as an error and its text mentions both targets
+
+### Requirement: Status costs no requests to targets
+Showing the page tree SHALL NOT send requests to any target and SHALL NOT map pages. The state SHALL be derived from the publication records and the page's last modification time. A page counts as edited since publication when it was modified after its last successful publication to that target.
+
+#### Scenario: Target unreachable
+- **GIVEN** the target "Preview" cannot be reached
+- **WHEN** the editor views the page tree
+- **THEN** the tree loads as usual and shows the recorded states
