@@ -246,6 +246,25 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `link` | the resolved address of a link field | |
 | `flexform` | a value of a FlexForm field | `path` (field name, e.g. `settings.limit`), `convert` (converter for the value) |
 | `records` | the related records as a list of objects | `data`: properties of each record |
+| `object` | an object of properties of the same record; reads no field | `data`: its properties, which may again be objects |
+| `map` | the entry of a table for the field's value, compared as text | `values`: the table; `default`: for other values (without it, they are left out) |
+| `present` | true if the field has a value (not empty, blank or `0`) | |
+
+Templates often expect data in a shape the record does not have. For example:
+
+```yaml
+data:
+  pageTitle:                        # { headlineH1: { headline: "About us" } }
+    as: object
+    data:
+      headlineH1: { as: object, data: { headline: title } }
+  modifier:                         # "right" for 25, "above" otherwise
+    field: imageorient
+    as: map
+    values: { 0: above, 25: right }
+    default: above
+  hasText: { field: bodytext, as: present }
+```
 
 Links are resolved for the Fortlet site: pages of the same site become their
 path there (for example `/about/team`), pages of other sites and files their
@@ -255,7 +274,10 @@ be resolved are removed and their text is kept. Properties without a value
 
 An installation adds a converter by implementing
 `Dwenzel\FortletPublisher\Mapping\Converter\Converter` in an autoconfigured
-service; its `name()` is the value of `as`.
+service; its `name()` is the value of `as`. A converter that computes its value
+without a field of its own also implements
+`Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField`; properties using it
+then name no field.
 
 ### Checking a mapping
 
