@@ -1,0 +1,75 @@
+## ADDED Requirements
+
+### Requirement: Command for reached times
+The extension SHALL provide a console command that acts on start and end times reached since its previous run, for one site or all sites, and for one target or all targets of a site. Installations SHALL be able to run it repeatedly, for example from the TYPO3 scheduler or cron. A run SHALL change nothing that is not due, and running it twice in a row SHALL act only once.
+
+#### Scenario: Nothing due
+- **WHEN** the command runs and no start or end time was reached since the previous run
+- **THEN** nothing is sent to any target
+
+#### Scenario: One target
+- **WHEN** the command runs for the site "Main" and the target `preview`
+- **THEN** only pages of "Main" on `preview` are acted on
+
+#### Scenario: Second run
+- **GIVEN** a run has removed the page "Offer" whose end time was reached
+- **WHEN** the command runs again
+- **THEN** nothing is sent for "Offer"
+
+### Requirement: Waiting pages are published at their start time
+A page that waits on a target for its start time SHALL be published to that target by the first run after its start time, if it is publishable then. If it is not publishable for another reason, the run SHALL record the failure with its reason and the page SHALL no longer wait.
+
+#### Scenario: Start time reached
+- **GIVEN** the page "Campaign" waits on `preview` for its start time 1 March, 08:00
+- **WHEN** the command runs at 08:05 on 1 March
+- **THEN** "Campaign" is published to `preview` and recorded as published
+
+#### Scenario: Hidden in the meantime
+- **GIVEN** the page "Campaign" waits on `preview` and was hidden before its start time
+- **WHEN** the command runs after its start time
+- **THEN** nothing is sent for "Campaign", the failure says that hidden pages are not published, and the page no longer waits
+
+### Requirement: Published pages are removed at their end time
+A page published on a target SHALL be removed from it by the first run after it stopped being publishable because its own end time, or the end time of a page above it, was reached. Its published subpages SHALL be removed in the same run, before it.
+
+#### Scenario: End time reached
+- **GIVEN** the page "Offer" is published on `preview` and ends on 31 May, 18:00
+- **WHEN** the command runs after that time
+- **THEN** "Offer" is removed from `preview` and its record for `preview` is gone
+
+#### Scenario: End time of a page above
+- **GIVEN** "Offer" ends on 31 May and its subpage "Conditions" is published on `preview`
+- **WHEN** the command runs after that time
+- **THEN** "Conditions" and "Offer" are removed from `preview`
+
+### Requirement: Pages follow the time windows of their content
+A published page SHALL be republished by the first run after a content element on it entered or left its time window, if the page's data differs from what was sent.
+
+#### Scenario: Content element ends
+- **GIVEN** the published page "Events" shows the element "Early bird offer" that ends on 1 April
+- **WHEN** the command runs after that time
+- **THEN** "Events" is republished without the element
+
+### Requirement: Batches per target
+A run SHALL send each target its publications and removals in batch requests of at most a configurable number of entries, with pages above sent before the pages below them and removed pages below removed before the pages above them. It SHALL record each entry's result as a single request's result would be recorded; a rejected entry SHALL NOT stop the others. If a batch request fails as a whole, its entries SHALL be recorded as failed with that reason and sent again by the next run.
+
+#### Scenario: One entry rejected
+- **GIVEN** a run publishes "Campaign" and removes "Offer" on `preview`
+- **WHEN** the target rejects "Campaign" and removes "Offer"
+- **THEN** the failure of "Campaign" is recorded with the target's message and the record of "Offer" is gone
+
+#### Scenario: Target not reachable
+- **WHEN** a run cannot reach `preview`
+- **THEN** every entry for `preview` is recorded as failed and the next run sends them again
+
+#### Scenario: More entries than one batch takes
+- **GIVEN** batches of at most 50 entries
+- **WHEN** a run removes 120 pages from `preview`
+- **THEN** three batch requests are sent
+
+### Requirement: Report of a run
+The command SHALL report per site and target how many pages were published, removed and republished, and every failure with the page and its reason. It SHALL exit with an error code if any entry failed. The API key SHALL NOT appear in the report.
+
+#### Scenario: Report
+- **WHEN** a run publishes one page and removes two on `preview`
+- **THEN** the report shows 1 published and 2 removed for `preview`
