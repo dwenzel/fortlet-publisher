@@ -1,0 +1,7 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","sys_language_uid","is_siteroot","deleted","perms_everybody"
+,48,40,"Shaped","/shaped",1,0,0,0,0,1
+"tt_content"
+,"uid","pid","colPos","sorting","CType","header","bodytext","imageorient","sys_language_uid","deleted"
+,481,48,0,100,"fortlet_shaped","Right","<p>Text</p>",25,0,0
+,482,48,0,200,"fortlet_shaped","Unknown","  ",17,0,0

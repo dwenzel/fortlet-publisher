@@ -69,7 +69,7 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
         $document = $this->get(PageMapper::class)->map(40)->document;
 
         self::assertSame('article', $document['type'] ?? null);
-        self::assertSame(['teaser' => 'Welcome', 'updated' => '2027-03-01', 'kind' => 'standard'], $document['data'] ?? null);
+        self::assertSame(['teaser' => 'Welcome', 'updated' => '2027-03-01', 'kind' => 'standard', 'pageTitle' => ['headlineH1' => ['headline' => 'Start']]], $document['data'] ?? null);
         self::assertSame('', $document['slug'] ?? null, 'the structure is kept');
         self::assertTrue($document['isRoot'] ?? false);
     }
@@ -77,7 +77,7 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
     #[Test]
     public function emptyPropertiesAreLeftOut(): void
     {
-        self::assertSame(['teaser' => 'Latest news', 'kind' => 'standard'], $this->get(PageMapper::class)->map(41)->document['data'] ?? null);
+        self::assertSame(['teaser' => 'Latest news', 'kind' => 'standard', 'pageTitle' => ['headlineH1' => ['headline' => 'News']]], $this->get(PageMapper::class)->map(41)->document['data'] ?? null);
     }
 
     #[Test]
@@ -218,5 +218,20 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
             'more' => '/news',
         ], $links['data'] ?? null);
         self::assertSame(['body' => '<p>No links here.</p>'], $plain['data'] ?? null);
+    }
+
+    #[Test]
+    public function valuesFromATableAndPresenceFlags(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/shaped.csv');
+
+        $slots = $this->get(PageMapper::class)->map(48)->document['slots'] ?? null;
+        self::assertIsArray($slots);
+        $items = $slots['main'] ?? null;
+
+        self::assertSame([
+            ['id' => $this->id('tt_content', 481), 'type' => 'shaped', 'name' => 'Right', 'data' => ['modifier' => 'right', 'contentText' => true]],
+            ['id' => $this->id('tt_content', 482), 'type' => 'shaped', 'name' => 'Unknown', 'data' => ['modifier' => 'above', 'contentText' => false]],
+        ], $items);
     }
 }

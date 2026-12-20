@@ -66,6 +66,7 @@ final class CheckMappingCommandTest extends FunctionalTestCase
             ['kind' => 'item', 'name' => 'accordion', 'slots' => $slots('panels')],
             ['kind' => 'item', 'name' => 'panel', 'slots' => []],
             ['kind' => 'item', 'name' => 'contact', 'slots' => []],
+            ['kind' => 'item', 'name' => 'shaped', 'slots' => []],
             ...($complete ? [['kind' => 'item', 'name' => 'rich', 'slots' => []]] : []),
         ]);
     }
