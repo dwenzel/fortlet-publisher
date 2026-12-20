@@ -138,18 +138,54 @@ on the page selected in the page tree.
 - "Unpublish" lists the targets the page is published on or waits on. It is
   shown also for a page that can no longer be published, for example after it
   was hidden.
+- For a page with subpages, both buttons also offer "<target> with subpages…",
+  which opens the same dialog as the context menu (see
+  [With subpages](#with-subpages)).
 
 The buttons appear only for a single stored page in the default language, not
 for translations, content elements or forms with several records. In the edit
 form, a page with unsaved changes is not published; the user is asked to save
 first. After an action the view reloads and shows the new state.
 
+### With subpages
+
+For a page with subpages, the context menu also offers "Publish with subpages
+to <target>", and "Remove with subpages from <target>" when the page or a page
+below it is on the target or waits there. The header bar buttons offer the same.
+The entry opens a dialog to choose the depth: the page and one to four levels
+below it, or all levels. For each depth it shows how many pages the job covers
+and how many are left out, by reason (hidden, below a hidden page, page types
+that are not published, outside the start and end time, no access, and so on).
+
+Confirming the dialog does not send anything yet: it queues a job with one entry
+per page. Pages the user may not see are left out. A page has at most one
+queued action per target; queueing it again replaces the older entry. The
+scheduled command (see [Start and end times](#start-and-end-times)) sends the
+queued entries in batches of at most `batchSize`: publications from the top
+down, removals from the deepest level up. Each page is mapped when it is sent,
+so changes made after queueing are published. A page that can no longer be
+published by then fails with its reason; a page whose start time lies ahead
+waits, as when published alone. If a batch request fails as a whole, its entries
+stay queued for the next run. **Without the scheduler task, queued jobs are not
+sent.**
+
+The toolbar item "Fortlet publishing jobs" lists the user's jobs (all jobs for
+admins) that are not finished, or finished within the last 24 hours: sent of
+all, failed and cancelled entries, and the failed pages with their reasons. Its
+badge counts the pending jobs. The list refreshes every 10 seconds while a job
+is pending. The editor who queued a job, or an admin, can cancel it there; the
+entries not yet sent are dropped. Finished jobs are deleted after 30 days.
+
 ### Status
 
-The page tree shows for each page with a publication record, per target the
-user may publish to: published, edited since its publication (the page was
-saved after it was published, or one of its content elements was), or the last
-attempt failed. Tree and buttons use the same rules. The status is read from
+The page tree shows a thin bar at the right edge of each page with a publication
+record or a queued entry, for the targets the user may publish to. Its text
+lists per target: published, edited since its publication (the page was saved
+after it was published, or one of its content elements was), last attempt
+failed, waiting for the start time, or queued for publication or removal. The
+bar's colour follows the most important state: failed (error), edited
+(warning), queued (notice), waiting (information), published (success). Tree
+and buttons use the same rules. The status is read from
 the local records only; loading the tree or the buttons sends no requests to
 targets. Changes to records the content only refers to, for example addresses,
 do not count as edits.
@@ -173,7 +209,8 @@ start and end times reached since the previous run on that target and
 - removes published pages whose own end time, or the end time of a page above
   them, was reached, the pages below first,
 - republishes published pages whose content elements started or ended, if their
-  data changed.
+  data changed,
+- then sends the queued jobs of that target (see [With subpages](#with-subpages)).
 
 The first run on a target only notes its time; it does not act on the past.
 Changes are sent in batch requests of at most `batchSize` entries (extension
@@ -186,7 +223,7 @@ do not act twice.
 Add the command to the TYPO3 scheduler (task "Execute console commands") or to
 cron, every few minutes: pages change on the target up to one interval after
 their time. The command reports per site and target the pages published,
-removed and republished, and every failure with its page and reason; it exits
+removed and republished, the queued entries sent and failed, and every failure with its page and reason; it exits
 with an error code if anything failed.
 
 Without the command, pages outside their time window are still refused when

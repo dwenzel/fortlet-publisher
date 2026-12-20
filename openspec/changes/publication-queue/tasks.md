@@ -25,6 +25,6 @@
 
 ## 6. Documentation and integration
 
-- [ ] 6.1 Describe publishing and removing with subpages, the queue, the toolbar item and the new indicator in the README, and that queued jobs need the scheduler task; verify by reading it against the specs
+- [x] 6.1 Describe publishing and removing with subpages, the queue, the toolbar item and the new indicator in the README, and that queued jobs need the scheduler task; verify by reading it against the specs
 - [ ] 6.2 In the local TYPO3 13.4 installation against the Fortlet test server: queue a section with its subpages, run the command, follow the progress in the toolbar, check the target; queue removing the section and check that its pages are gone; cancel a job half way
 - [ ] 6.3 Run `openspec validate publication-queue --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
