@@ -1,0 +1,11 @@
+/*
+ * Status icons in the page tree are drawn in the colour of their severity.
+ * On the selected or active node that colour has almost no contrast to the
+ * selection background in the light colour scheme. Draw them in the node's
+ * text colour there; the severity is still given in the node's tooltip.
+ */
+.node-selected .node-information typo3-backend-icon,
+.node-active .node-information typo3-backend-icon,
+.node:active .node-information typo3-backend-icon {
+    color: var(--tree-node-color) !important;
+}
