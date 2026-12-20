@@ -8,6 +8,8 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\ContextMenu\PageContextMenuProvider;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Site\SiteFinder;
@@ -30,6 +32,7 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/be_users.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/shared.csv');
     }
 
     private function provider(int $user, string $table, int $uid): PageContextMenuProvider
@@ -41,6 +44,7 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
             $this->get(TargetRegistry::class),
             $this->get(PublishPermission::class),
             $this->get(PageMapper::class),
+            new SharedOffer($this->get(SiteFinder::class), $this->get(MappingRegistry::class)),
         );
         $provider->setContext($table, (string)$uid, 'tree');
 
@@ -127,5 +131,15 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
         self::assertIsArray($item['additionalAttributes']);
 
         return $item['additionalAttributes'][$name] ?? null;
+    }
+
+    #[Test]
+    public function siteRootPageWithSharedDocumentsOffersPublishingThem(): void
+    {
+        $children = $this->children($this->provider(1, 'pages', 95));
+
+        self::assertArrayHasKey('fortletShared_preview', $children);
+        self::assertSame('publishShared', $children['fortletShared_preview']['callbackAction'] ?? null);
+        self::assertArrayNotHasKey('fortletShared_preview', $this->children($this->provider(1, 'pages', 1)), 'its site lists no shared documents');
     }
 }

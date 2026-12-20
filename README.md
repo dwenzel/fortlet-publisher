@@ -316,6 +316,52 @@ Which pages start a section depends on the site, so the extension leaves it to
 a converter the installation registers. After a page is moved, TYPO3 may
 renumber its siblings; republish them if the order on the target is wrong.
 
+### Shared documents
+
+Some data belongs to no page: the texts of a site's interface, such as
+"Search" or "Close menu", or settings every page uses. Fortlet servers that
+support shared data store such documents by name, and templates read them on
+every page. The mapping file lists them under `shared`; each document names
+the source that computes it:
+
+```yaml
+shared:
+  lang:
+    as: labels
+    files:
+      - 'EXT:my_components/Resources/Private/Language/locallang.xlf'
+      - 'EXT:my_sitepackage/Resources/Private/Language/locallang.xlf'
+```
+
+The name (here `lang`) must be one the template set on the target declares as
+shared data; letters, digits, `-` and `_` are allowed. A document is published
+once per language of the site, with the language's locale, such as `de-DE`.
+With `perLanguage: false` it is published once without a locale and applies
+to every locale; it is then computed for the default language.
+
+The source `labels` reads TYPO3 translation files (XLIFF) for the language,
+using the source text where a translation is missing. With several files,
+a later file overrides labels of the same id. Ids are split at dots into
+nested objects, so `label.menu.open` becomes
+`{"label": {"menu": {"open": "..."}}}`; an id that is also the start of
+another id (`label.menu` and `label.menu.open`) is reported as a problem.
+An installation adds a source by implementing
+`Dwenzel\FortletPublisher\Shared\SharedSource` in an autoconfigured service;
+its `name()` is the value of `as`.
+
+Shared documents are not published with pages. They are published from the
+console, after a deployment that changed translation files:
+
+```bash
+vendor/bin/typo3 fortlet:shared:publish <site> [<target>]
+```
+
+Without a target, all targets of the site are used. Each document and locale
+is a request of its own; the command lists the results and ends with a
+non-zero exit code if one of them failed. In the backend, the site's root page
+offers the same action per permitted target: "Shared documents" in the header
+bar and "Publish shared documents to <target>" in the context menu.
+
 ### Checking a mapping
 
 Before a page is sent, its page type, item types and slots are checked
@@ -327,7 +373,9 @@ a whole mapping file, and with a target also all its types and slots:
 vendor/bin/typo3 fortlet:mapping:check <site> [<target>]
 ```
 
-It ends with a non-zero exit code when it finds a problem.
+It also computes the shared documents once, for the default language, so a
+missing translation file is found before publishing. It ends with a non-zero
+exit code when it finds a problem.
 
 ### Own page mapping
 

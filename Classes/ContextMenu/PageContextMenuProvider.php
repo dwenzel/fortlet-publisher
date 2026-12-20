@@ -8,6 +8,7 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use TYPO3\CMS\Backend\ContextMenu\ItemProviders\AbstractProvider;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Site\SiteFinder;
@@ -15,7 +16,8 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 /**
  * Adds a "Fortlet" submenu to the context menu of a page with
  * "Publish to <target>" and "Remove from <target>" for every usable target
- * of the page's site the user may publish to.
+ * of the page's site the user may publish to; on the site's root page also
+ * "Publish shared documents to <target>".
  */
 final class PageContextMenuProvider extends AbstractProvider
 {
@@ -23,6 +25,7 @@ final class PageContextMenuProvider extends AbstractProvider
     private const LANGUAGE_FILE = 'LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf';
     private const PUBLISH = 'fortletPublish_';
     private const REMOVE = 'fortletRemove_';
+    private const SHARED = 'fortletShared_';
 
     /** @var list<Target>|null */
     private ?array $targets = null;
@@ -32,6 +35,7 @@ final class PageContextMenuProvider extends AbstractProvider
         private readonly TargetRegistry $targetRegistry,
         private readonly PublishPermission $permission,
         private readonly PageMapper $pageMapper,
+        private readonly SharedOffer $sharedOffer,
     ) {
         parent::__construct();
     }
@@ -54,6 +58,7 @@ final class PageContextMenuProvider extends AbstractProvider
     {
         $this->initDisabledItems();
         $publishable = $this->pageMapper->isPublishable($this->pageUid());
+        $shared = $this->sharedOffer->forPage($this->pageUid()) !== null;
         $children = [];
         foreach ($this->permittedTargets() as $target) {
             if ($publishable) {
@@ -68,6 +73,13 @@ final class PageContextMenuProvider extends AbstractProvider
                 'iconIdentifier' => 'actions-delete',
                 'callbackAction' => 'removePage',
             ];
+            if ($shared) {
+                $children[self::SHARED . $target->identifier] = [
+                    'label' => $this->label('contextMenu.shared', $target->label),
+                    'iconIdentifier' => 'actions-globe',
+                    'callbackAction' => 'publishShared',
+                ];
+            }
         }
 
         return $items + $this->prepareItems([
@@ -87,7 +99,7 @@ final class PageContextMenuProvider extends AbstractProvider
      */
     protected function getAdditionalAttributes(string $itemName): array
     {
-        foreach ([self::PUBLISH => 'publish', self::REMOVE => 'remove'] as $prefix => $action) {
+        foreach ([self::PUBLISH => 'publish', self::REMOVE => 'remove', self::SHARED => 'shared'] as $prefix => $action) {
             if (str_starts_with($itemName, $prefix)) {
                 return [
                     'data-callback-module' => self::MODULE,

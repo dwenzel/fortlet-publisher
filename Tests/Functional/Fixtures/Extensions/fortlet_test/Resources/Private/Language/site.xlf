@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+	<file source-language="en" datatype="plaintext" original="labels" product-name="fortlet_test">
+		<body>
+			<trans-unit id="label.search" resname="label.search">
+				<source>Site search</source>
+			</trans-unit>
+			<trans-unit id="label.menu.open" resname="label.menu.open">
+				<source>Open menu</source>
+			</trans-unit>
+			<trans-unit id="aria.breadcrumb" resname="aria.breadcrumb">
+				<source>Breadcrumb</source>
+			</trans-unit>
+		</body>
+	</file>
+</xliff>

@@ -99,6 +99,30 @@
 			<trans-unit id="contextMenu.remove" resname="contextMenu.remove">
 				<source>Remove from %s</source>
 			</trans-unit>
+			<trans-unit id="action.shared.success.title" resname="action.shared.success.title">
+				<source>Shared documents published</source>
+			</trans-unit>
+			<trans-unit id="action.shared.success" resname="action.shared.success">
+				<source>%1$s shared document(s) are published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.shared.failure.title" resname="action.shared.failure.title">
+				<source>Shared documents not published</source>
+			</trans-unit>
+			<trans-unit id="action.shared.failure" resname="action.shared.failure">
+				<source>%1$s of %2$s shared document(s) could not be published on %3$s:</source>
+			</trans-unit>
+			<trans-unit id="refused.noShared" resname="refused.noShared">
+				<source>Shared documents are published from the site's root page, and only if the site's mapping file lists them.</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.shared" resname="contextMenu.shared">
+				<source>Publish shared documents to %s</source>
+			</trans-unit>
+			<trans-unit id="button.shared" resname="button.shared">
+				<source>Shared documents</source>
+			</trans-unit>
+			<trans-unit id="button.shared.title" resname="button.shared.title">
+				<source>Publish the site's shared documents, such as interface labels</source>
+			</trans-unit>
 			<trans-unit id="status.prefix" resname="status.prefix">
 				<source>Fortlet</source>
 			</trans-unit>

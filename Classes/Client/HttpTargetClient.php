@@ -19,6 +19,7 @@ use TYPO3\CMS\Core\Http\RequestFactory;
  *   is new and is created with POST /api/v1/backend/pages.
  * - Item: POST /api/v1/backend/items creates or replaces.
  * - Removal: DELETE; 404 counts as success.
+ * - Shared document: PUT /api/v1/backend/shared/{name}[?locale=…] creates or replaces.
  *
  * Requests use TYPO3's HTTP settings (proxy, TLS) and time out after
  * TIMEOUT seconds. The API key is sent in the X-Api-Key header and is never
@@ -32,6 +33,7 @@ final readonly class HttpTargetClient implements TargetClient
     private const PAGES = '/api/v1/backend/pages';
     private const ITEMS = '/api/v1/backend/items';
     private const TYPES = '/api/v1/types';
+    private const SHARED = '/api/v1/backend/shared';
 
     public function __construct(
         private RequestFactory $requestFactory,
@@ -72,6 +74,21 @@ final readonly class HttpTargetClient implements TargetClient
     public function removeItem(Target $target, string $id): Outcome
     {
         return $this->report($target, 'remove item ' . $id, $this->removal($this->send($target, 'DELETE', self::ITEMS . '/' . rawurlencode($id))));
+    }
+
+    public function publishShared(Target $target, string $name, ?string $locale, array $document): Outcome
+    {
+        $body = $this->encode($target, $document === [] ? new \stdClass() : $document);
+        if ($body instanceof Outcome) {
+            return $body;
+        }
+        $path = self::SHARED . '/' . rawurlencode($name) . ($locale !== null ? '?locale=' . rawurlencode($locale) : '');
+
+        return $this->report(
+            $target,
+            'publish shared ' . $name . ($locale !== null ? ' (' . $locale . ')' : ''),
+            $this->outcome($this->send($target, 'PUT', $path, $body)),
+        );
     }
 
     public function types(Target $target): TypeList|Outcome

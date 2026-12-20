@@ -153,10 +153,7 @@ final readonly class StructurePageMapper implements PageMapper
 
     private function locale(Site $site): string
     {
-        $locale = $site->getDefaultLanguage()->getLocale();
-        $country = $locale->getCountryCode();
-
-        return $locale->getLanguageCode() . ($country !== null && $country !== '' ? '-' . strtoupper($country) : '');
+        return LocaleFormat::of($site->getDefaultLanguage());
     }
 
     private static function intOrString(mixed $value): int|string

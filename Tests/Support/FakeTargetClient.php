@@ -49,6 +49,14 @@ final class FakeTargetClient implements TargetClient
         return $this->answer('publishItem', $target, $id, $item);
     }
 
+    /**
+     * Recorded with the id "name" or "name@locale".
+     */
+    public function publishShared(Target $target, string $name, ?string $locale, array $document): Outcome
+    {
+        return $this->answer('publishShared', $target, $name . ($locale !== null ? '@' . $locale : ''), $document);
+    }
+
     public function removePage(Target $target, string $id): Outcome
     {
         return $this->answer('removePage', $target, $id, null);

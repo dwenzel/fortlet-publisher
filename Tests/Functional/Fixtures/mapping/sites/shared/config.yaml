@@ -1,0 +1,22 @@
+rootPageId: 95
+base: 'https://shared.example.org/'
+languages:
+  - languageId: 0
+    title: Deutsch
+    locale: de_DE.UTF-8
+    base: /
+  - languageId: 1
+    title: English
+    locale: en_US.UTF-8
+    base: /en/
+fortletIdNamespace: 6d2f8a41-3c5e-4b7a-9e12-7f0c4d9b2a63
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/shared.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview
+  - identifier: live
+    label: Live
+    baseUrl: 'https://www.example.org'
+    apiKey: key-live

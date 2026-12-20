@@ -1,5 +1,6 @@
 /**
- * Publishes or removes one page on one target through the backend route,
+ * Publishes or removes one page on one target, or publishes the site's shared
+ * documents from its root page, through the backend route,
  * shows the outcome and refreshes the page tree.
  */
 import AjaxRequest from '@typo3/core/ajax/ajax-request.js';
@@ -16,7 +17,7 @@ const describe = (answer) => {
 /**
  * @param {number|string} page uid of the page
  * @param {string} target identifier of the target
- * @param {string} action "publish" or "remove"
+ * @param {string} action "publish", "remove" or "shared"
  * @returns {Promise<boolean>} whether the action succeeded
  */
 export const sendPageAction = async (page, target, action) => {

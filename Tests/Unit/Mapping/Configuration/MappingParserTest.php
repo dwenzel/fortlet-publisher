@@ -9,6 +9,10 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingParser;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\Configuration\SharedDocumentMapping;
+use Dwenzel\FortletPublisher\Shared\LabelReader;
+use Dwenzel\FortletPublisher\Shared\LabelsSource;
+use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use Dwenzel\FortletPublisher\Tests\Unit\Mapping\BuiltInConverters;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -55,7 +59,9 @@ final class MappingParserTest extends TestCase
 
     private static function parse(string $yaml): MappingConfiguration
     {
-        return (new MappingParser(BuiltInConverters::registry()))->parse('mapping.yaml', Yaml::parse($yaml));
+        $sources = new SharedSourceRegistry([new LabelsSource((new \ReflectionClass(LabelReader::class))->newInstanceWithoutConstructor())]);
+
+        return (new MappingParser(BuiltInConverters::registry(), $sources))->parse('mapping.yaml', Yaml::parse($yaml));
     }
 
     /**
@@ -151,7 +157,7 @@ final class MappingParserTest extends TestCase
     public function reportsEveryProblemWithItsLocation(): void
     {
         self::assertSame([
-            'colours: unknown key; allowed: pages, content',
+            'colours: unknown key; allowed: pages, content, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
             'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, integer, lines, map, number, object, present, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
@@ -257,6 +263,41 @@ final class MappingParserTest extends TestCase
                     wrapped: { field: header, as: object, data: { title: header } }
                     plain: { as: text }
                     nested: { as: object, data: { inner: { field: layout, as: map, entries: { 1: wide } } } }
+            YAML));
+    }
+
+    #[Test]
+    public function readsSharedDocuments(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            shared:
+              lang:
+                as: labels
+                files: ['EXT:components/locallang.xlf', 'EXT:site/locallang.xlf']
+              site_settings: { as: labels, perLanguage: false, files: ['EXT:site/settings.xlf'] }
+            YAML);
+
+        self::assertEquals([
+            'lang' => new SharedDocumentMapping('shared.lang', 'lang', 'labels', true, ['files' => ['EXT:components/locallang.xlf', 'EXT:site/locallang.xlf']]),
+            'site_settings' => new SharedDocumentMapping('shared.site_settings', 'site_settings', 'labels', false, ['files' => ['EXT:site/settings.xlf']]),
+        ], $mapping->shared);
+        self::assertSame([], self::parse('')->shared);
+    }
+
+    #[Test]
+    public function sharedDocumentProblemsAreReported(): void
+    {
+        self::assertSame([
+            'shared.lang.as: there is no source of shared documents "dictionary"; available: labels',
+            'shared.my lang: a shared document name of letters, digits, "-" and "_" is required',
+            'shared.labels.perLanguage: true or false is expected',
+            'shared.labels: the source "labels" has no option "file"; options: files',
+            'shared.labels: the option "files" lists one or more translation files',
+        ], self::problems(<<<'YAML'
+            shared:
+              lang: { as: dictionary }
+              my lang: { as: labels, files: ['EXT:site/locallang.xlf'] }
+              labels: { as: labels, perLanguage: 'no', file: 'EXT:site/locallang.xlf' }
             YAML));
     }
 }
