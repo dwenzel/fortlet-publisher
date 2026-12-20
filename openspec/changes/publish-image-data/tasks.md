@@ -1,0 +1,18 @@
+# Tasks
+
+## 1. File addresses
+
+- [ ] 1.1 Read and check `fortletFileBaseUrl` with the targets of a site (absolute http or https address; an invalid value makes the site's targets unusable with the reason); verify with unit tests of the parser and a functional test of the registry
+- [ ] 1.2 Add the service for absolute file addresses (absolute public URL as is, otherwise completed with `fortletFileBaseUrl` or the site's base URL; no address without a public URL) and use it in `LinkResolver` for file links; verify with functional tests of file links in rich text and link fields, with and without the setting
+
+## 2. Image converters
+
+- [ ] 2.1 Add `image` and `images`: read the published references of the field in their order (leaving out hidden, deleted, timed-out references and missing files), map `data` against the reference's merged properties with the current reference and the sizes in the context; verify with functional tests over fixture files in a test storage: one image, several, none, a hidden reference, a missing file, the alternative text falling back to the metadata
+- [ ] 2.2 Add `imageUrl`, `imageWidth` and `imageHeight`: process each size once per reference with the crop of the chosen crop variant and without deferred processing, give the absolute address and the dimensions; SVG files with the original, other files with their address and no dimensions; verify with functional tests of a maximum width, a crop variant, a size without dimensions, an SVG, a PDF, a processed file that exists after mapping inside a backend request, and of the images in a converter that maps a root page's data
+- [ ] 2.3 Check image properties in the mapping file: `data` present, size keys and values, `imageUrl`, `imageWidth` and `imageHeight` with a known size and only inside an image's `data` (also inside nested `object` data); verify with unit or functional tests of the mapping check with the location of each error
+
+## 3. Documentation and integration
+
+- [ ] 3.1 Describe the image converters with an example for a `picture` shape and a flat `image` shape, `fortletFileBaseUrl`, the special files, and that cleared processed files need republishing, in the README; verify by reading it against the specs
+- [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server: set `fortletFileBaseUrl` to the CMS host, map an image of a text and media element and a logo of a section's root page in the installation's mapping, publish a page, check that the published addresses are absolute and load from the CMS host, and that the page renders its images
+- [ ] 3.3 Run `openspec validate publish-image-data --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
