@@ -21,11 +21,12 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  * - external, mail and phone links: unchanged
  * - anything else, and links to pages or files that do not exist: null
  *
- * Fragments that name content elements (#c123) are dropped; other fragments are kept.
+ * Fragments that name content elements (#c123, or #123 as the link browser
+ * writes them) are dropped; other fragments are kept.
  */
 final readonly class LinkResolver
 {
-    private const CONTENT_FRAGMENT = '/^c\d+$/';
+    private const CONTENT_FRAGMENT = '/^c?\d+$/';
 
     public function __construct(
         private LinkService $linkService,
