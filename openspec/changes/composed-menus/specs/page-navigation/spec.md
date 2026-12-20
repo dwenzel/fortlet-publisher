@@ -14,7 +14,7 @@ The mapping file MAY configure `pages.navigation.menus`, an object of list names
 - **THEN** its navigation carries no list `footer`, and the target uses the root's list for it
 
 ### Requirement: Menu list configuration is checked
-A list name SHALL be non-empty. An unknown source or invalid options of a source SHALL make the mapping file invalid, with the location of the problem.
+A list name SHALL be non-empty. The keys of an entry's `values` SHALL NOT be `title`, `path`, `active`, `current` or `external`. An unknown source or invalid options of a source SHALL make the mapping file invalid, with the location of the problem.
 
 #### Scenario: Unknown source
 - **WHEN** the mapping file configures `menus: { footer: { as: sitemap } }`
@@ -28,12 +28,19 @@ A page that is hidden, kept out of menus, outside its publication period at the 
 - **THEN** it is not an entry of the list
 
 ### Requirement: Entries of a menu list
-A shortcut SHALL become a reference to its target page with the shortcut's menu title (its navigation title, else its title), and SHALL be left out when its target cannot be determined. A link page SHALL become a link with its address and menu title when it points outside the site, a reference with its menu title when it points to a page of the site, and SHALL be left out otherwise. Every other page SHALL become a reference to its Fortlet id without a title, so the target shows the page's own menu title. No TYPO3 identifier SHALL appear in an entry.
+A shortcut SHALL become a reference to its target page with the shortcut's menu title (its navigation title, else its title), and SHALL be left out when its target cannot be determined. Every other page SHALL become a reference to its Fortlet id without a title, so the target shows the page's own menu title. No TYPO3 identifier SHALL appear in an entry.
 
 #### Scenario: Folder with a shortcut, a link and a page kept out of menus
 - **GIVEN** a folder with, in this order, the page "Imprint", the page "Questions" kept out of menus, the shortcut "Press" to the page "Press area" and a link page "Partner" to `https://partner.example.org`
 - **WHEN** its list is computed
 - **THEN** the entries are a reference to "Imprint", a reference to "Press area" with the title "Press", and a link to `https://partner.example.org` with the title "Partner"
+
+### Requirement: Link pages in menu lists
+A link page SHALL become a link with its address and menu title when it points outside the site, and a reference with its menu title when it points to a page of the site. A link page that points to anything else, such as a file or an e-mail address, SHALL NOT become an entry.
+
+#### Scenario: Link to a page of the site
+- **WHEN** a link page "Contact" of the folder points to the page "Contact us" of the site
+- **THEN** the entry is a reference to "Contact us" with the title "Contact"
 
 ### Requirement: Lists of a folder
 The source `folder` SHALL compute the entries of the subpages of the page whose id the property `folder` computes, in their order in the page tree. When the property computes no value, the page SHALL carry no list. When the folder yields no entries, the option `whenEmpty` SHALL decide: `empty` (the default) sends an empty list, `inherit` sends no list.
@@ -54,7 +61,7 @@ The source `folder` SHALL compute the entries of the subpages of the page whose 
 - **THEN** it carries an empty list `meta`
 
 ### Requirement: Lists of named pages
-The source `pages` SHALL compute a list from its option `entries`, a list of entries each with a property `page` that computes a page id and optional `values`, an object of further values for the template. Each entry SHALL follow the entry rules; an entry whose page is left out or whose property computes no value SHALL be left out. When no entry's property computes a value, the page SHALL carry no list; when values are computed but all pages are left out, it SHALL carry an empty list. The keys of `values` SHALL NOT be `title`, `path`, `active`, `current` or `external`.
+The source `pages` SHALL compute a list from its option `entries`, a list of entries each with a property `page` that computes a page id and optional `values`, an object of further values for the template. Each entry SHALL follow the entry rules; an entry whose page is left out or whose property computes no value SHALL be left out. When no entry's property computes a value, the page SHALL carry no list; when values are computed but all pages are left out, it SHALL carry an empty list.
 
 #### Scenario: Accessibility menu with flags
 - **GIVEN** the list `accessibility` with two entries, the page computed from the site setting for sign language with `values: { isSignLanguage: true }` and the page for plain language with `values: { isPlainLanguage: true }`
