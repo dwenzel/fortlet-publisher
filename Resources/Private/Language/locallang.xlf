@@ -351,6 +351,12 @@
 			<trans-unit id="button.withSubpages" resname="button.withSubpages">
 				<source>%s with subpages…</source>
 			</trans-unit>
+			<trans-unit id="state.queued.publish" resname="state.queued.publish">
+				<source>queued for publication</source>
+			</trans-unit>
+			<trans-unit id="state.queued.remove" resname="state.queued.remove">
+				<source>queued for removal</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>

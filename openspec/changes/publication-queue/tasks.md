@@ -21,7 +21,7 @@
 
 ## 5. Page tree indicator
 
-- [ ] 5.1 Register the bar icon (SVG in `currentColor`), use it for the status entry, map the states to severities in the order failed, edited, queued, waiting, published, and show queued pages with their pending action; verify with functional tests of the page tree status, and by hand in TYPO3 13.4 and 14 that the bar has the severity colour
+- [x] 5.1 Register the bar icon (SVG in `currentColor`), use it for the status entry, map the states to severities in the order failed, edited, queued, waiting, published, and show queued pages with their pending action; verify with functional tests of the page tree status, and by hand in TYPO3 13.4 and 14 that the bar has the severity colour
 
 ## 6. Documentation and integration
 
