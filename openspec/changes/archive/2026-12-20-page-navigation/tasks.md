@@ -14,5 +14,5 @@
 ## 3. Documentation and integration
 
 - [x] 3.1 Describe `pages.navigation`, lifted pages and the required server version in the README
-- [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server with a set that declares menus: publish a few pages with navigation, one hidden and one in a folder, and check the rendered menus and breadcrumb
-- [ ] 3.3 Run `openspec validate page-navigation --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
+- [x] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server with a set that declares menus: publish a few pages with navigation, one hidden and one in a folder, and check the rendered menus and breadcrumb
+- [x] 3.3 Run `openspec validate page-navigation --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
