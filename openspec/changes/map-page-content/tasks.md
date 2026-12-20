@@ -8,7 +8,7 @@
 ## 2. Page and content
 
 - [x] 2.1 Add `ConfiguredPageMapper` with page type and data from the mapping, falling back to the structure-only mapping for sites without a file, and make it the `PageMapper` alias; verify with functional tests for configured, default and unmapped page types and an invalid file
-- [ ] 2.2 Build the content tree: elements per column in order, items with type, name, data and deterministic ids, left-out elements by reason; verify with functional tests for two columns, hidden, time-restricted, group-restricted and unmapped elements
+- [x] 2.2 Build the content tree: elements per column in order, items with type, name, data and deterministic ids, left-out elements by reason; verify with functional tests for two columns, hidden, time-restricted, group-restricted and unmapped elements
 - [ ] 2.3 Add nested content by parent field and column, by relation field (`records` converter and relation slots), and included elements with derived ids and cycle protection; verify with functional tests for a container element, inline child records, related records and an element that includes others
 - [ ] 2.4 Add `LinkResolver` and the `richtext` and `link` converters; verify with functional tests for links to pages of the same and another site, files, external, mail and phone links, and unresolvable links
 

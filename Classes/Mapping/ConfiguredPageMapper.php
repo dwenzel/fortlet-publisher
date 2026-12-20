@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
@@ -24,6 +25,8 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private MappingRegistry $mappings,
         private SiteFinder $siteFinder,
         private DataMapper $dataMapper,
+        private ContentTreeBuilder $contentTreeBuilder,
+        private TargetRegistry $targetRegistry,
         private ConnectionPool $connectionPool,
     ) {}
 
@@ -62,8 +65,20 @@ final readonly class ConfiguredPageMapper implements PageMapper
         if ($data !== []) {
             $document['data'] = $data;
         }
+        $leftOut = [];
+        if ($typeMapping->slots !== []) {
+            $tree = $this->contentTreeBuilder->build(
+                $pageUid,
+                $typeMapping,
+                $mapping,
+                $site,
+                (string)$this->targetRegistry->forSite($site)->idNamespace,
+            );
+            $document['slots'] = $tree->slots;
+            $leftOut = $tree->leftOut;
+        }
 
-        return new PageDocument($structure->source, $structure->siteIdentifier, $structure->fortletId, $document);
+        return new PageDocument($structure->source, $structure->siteIdentifier, $structure->fortletId, $document, $leftOut);
     }
 
     /**

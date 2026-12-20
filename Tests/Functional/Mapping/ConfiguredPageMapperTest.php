@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Functional\Mapping;
 
+use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,6 +27,12 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
         date_default_timezone_set('Europe/Berlin');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-pages.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-elements.csv');
+    }
+
+    private function id(string $table, int $uid): string
+    {
+        return $this->get(FortletIdGenerator::class)->forUid('6d2f8a41-3c5e-4b7a-9e12-7f0c4d9b2a63', $table, $uid);
     }
 
     protected function tearDown(): void
@@ -103,5 +110,49 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
                 array_slice($e->arguments, 0, 2),
             );
         }
+    }
+
+    #[Test]
+    public function contentElementsBecomeItemsInTheSlotsOfTheirColumns(): void
+    {
+        $result = $this->get(PageMapper::class)->map(41);
+
+        self::assertSame([
+            'main' => [
+                ['id' => $this->id('tt_content', 401), 'type' => 'text', 'name' => 'First', 'data' => ['headline' => 'First', 'body' => 'One']],
+                ['id' => $this->id('tt_content', 412), 'type' => 'text', 'data' => ['body' => 'No header']],
+                ['id' => $this->id('tt_content', 402), 'type' => 'text', 'name' => 'Second', 'data' => ['headline' => 'Second', 'body' => 'Two']],
+            ],
+            'aside' => [
+                ['id' => $this->id('tt_content', 403), 'type' => 'text', 'name' => 'Aside', 'data' => ['headline' => 'Aside']],
+            ],
+        ], $result->document['slots'] ?? null);
+    }
+
+    #[Test]
+    public function leftOutElementsAreCountedByReason(): void
+    {
+        $leftOut = $this->get(PageMapper::class)->map(41)->leftOut;
+        ksort($leftOut);
+
+        self::assertSame(['hidden' => 1, 'noSlot' => 1, 'restricted' => 1, 'scheduled' => 2, 'unmapped' => 1], $leftOut);
+    }
+
+    #[Test]
+    public function pageWithoutContentHasEmptySlots(): void
+    {
+        $result = $this->get(PageMapper::class)->map(40);
+
+        self::assertSame(['main' => [], 'aside' => []], $result->document['slots'] ?? null);
+        self::assertSame([], $result->leftOut);
+    }
+
+    #[Test]
+    public function stableIds(): void
+    {
+        self::assertSame(
+            $this->get(PageMapper::class)->map(41)->document,
+            $this->get(PageMapper::class)->map(41)->document,
+        );
     }
 }
