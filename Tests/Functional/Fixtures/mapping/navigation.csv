@@ -1,0 +1,13 @@
+"pages"
+,"uid","pid","title","nav_title","slug","doktype","hidden","nav_hide","sorting","sys_language_uid","is_siteroot","deleted","perms_everybody"
+,80,0,"Start","","/",1,0,0,256,0,1,0,1
+,81,80,"Products","Our products","/products",1,0,0,512,0,0,0,1
+,82,80,"Imprint","","/imprint",1,0,1,768,0,0,0,1
+,83,80,"Landing pages","","/landing-pages",254,0,0,1024,0,0,0,1
+,84,83,"Event","","/event",1,0,0,256,0,0,0,1
+,85,80,"Sub site","","/sub-site",1,0,0,1280,0,0,0,1
+,90,0,"Kinds","","/",1,0,0,256,0,1,0,1
+,91,90,"First","first","/first",1,0,0,256,0,0,0,1
+"sys_template"
+,"uid","pid","title","hidden","deleted"
+,8,85,"Sub site",0,0

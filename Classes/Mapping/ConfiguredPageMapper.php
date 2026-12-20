@@ -28,6 +28,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private ContentTreeBuilder $contentTreeBuilder,
         private TargetRegistry $targetRegistry,
         private ConnectionPool $connectionPool,
+        private PageChainReader $chainReader,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -65,6 +66,10 @@ final readonly class ConfiguredPageMapper implements PageMapper
         if ($data !== []) {
             $document['data'] = $data;
         }
+        $navigation = $this->navigation($mapping, $page, $pageUid, $site);
+        if ($navigation !== []) {
+            $document['navigation'] = $navigation;
+        }
         $leftOut = [];
         if ($typeMapping->slots !== []) {
             $tree = $this->contentTreeBuilder->build(
@@ -79,6 +84,51 @@ final readonly class ConfiguredPageMapper implements PageMapper
         }
 
         return new PageDocument($structure->source, $structure->siteIdentifier, $structure->fortletId, $document, $leftOut);
+    }
+
+    /**
+     * The page's navigation as configured, with its values checked. A page lifted out of
+     * folders or spacers is hidden from menus, as TYPO3's menus of the page above do not reach it.
+     *
+     * @param array<string, mixed> $page
+     * @return array<string, string|int|bool>
+     * @throws NotPublishable
+     */
+    private function navigation(MappingConfiguration $mapping, array $page, int $pageUid, Site $site): array
+    {
+        if ($mapping->navigation === null) {
+            return [];
+        }
+        $navigation = [];
+        foreach ($this->dataMapper->map('pages', $page, $mapping->navigation, $site) as $name => $value) {
+            if ($name === 'position' ? is_int($value) : ($name === 'title' ? is_string($value) : is_bool($value))) {
+                /** @var string|int|bool $value */
+                $navigation[$name] = $value;
+                continue;
+            }
+            throw NotPublishable::navigationValue(
+                $name,
+                $name === 'position' ? 'integer' : ($name === 'title' ? 'text' : 'boolean'),
+                self::kind($value),
+            );
+        }
+        if ($this->chainReader->read($pageUid, $site->getRootPageId())?->isLifted() === true) {
+            $navigation['hidden'] = true;
+        }
+
+        return $navigation;
+    }
+
+    private static function kind(mixed $value): string
+    {
+        return match (true) {
+            is_string($value) => 'text',
+            is_int($value) => 'integer',
+            is_float($value) => 'number',
+            is_bool($value) => 'boolean',
+            is_array($value) => array_is_list($value) ? 'list' : 'object',
+            default => get_debug_type($value),
+        };
     }
 
     /**
