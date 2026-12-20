@@ -1,0 +1,188 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Tests\Functional\PageTree;
+
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\PageTree\PageTreeStatus;
+use Dwenzel\FortletPublisher\Publication\PublicationKind;
+use Dwenzel\FortletPublisher\Publication\PublicationRepository;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
+use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Backend\Dto\Tree\Status\StatusInformation;
+use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+
+final class PageTreeStatusTest extends FunctionalTestCase
+{
+    private const ADMIN = 1;
+    private const EDITOR = 2;
+    private const PUBLISHED_AT = 1797000000;
+
+    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+
+    protected array $pathsToLinkInTestInstance = [
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/be_users.csv');
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')
+            ->update('pages', ['tstamp' => self::PUBLISHED_AT - 100], ['deleted' => 0]);
+    }
+
+    private function target(string $identifier): Target
+    {
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('main')->get($identifier);
+        self::assertNotNull($target);
+
+        return $target;
+    }
+
+    private function published(int $uid, string $target): void
+    {
+        $this->get(PublicationRepository::class)->recordSuccess(
+            new RecordReference('pages', $uid),
+            $this->target($target),
+            'id-' . $uid,
+            PublicationKind::Page,
+            'checksum',
+            new \DateTimeImmutable('@' . self::PUBLISHED_AT),
+        );
+    }
+
+    private function failed(int $uid, string $target): void
+    {
+        $this->get(PublicationRepository::class)->recordFailure(
+            new RecordReference('pages', $uid),
+            $this->target($target),
+            'id-' . $uid,
+            PublicationKind::Page,
+            Outcome::rejected(400, 'Invalid page'),
+            new \DateTimeImmutable('@' . (self::PUBLISHED_AT + 10)),
+        );
+    }
+
+    private function edited(int $uid): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')
+            ->update('pages', ['tstamp' => self::PUBLISHED_AT + 60], ['uid' => $uid]);
+    }
+
+    /**
+     * @return array<int, list<StatusInformation>> status per page uid
+     */
+    private function statusFor(int $user, int ...$uids): array
+    {
+        $items = array_map(static fn(int $uid): array => ['identifier' => (string)$uid, '_page' => ['uid' => $uid]], $uids);
+        $result = $this->get(PageTreeStatus::class)->addTo($items, $this->setUpBackendUser($user));
+        $status = [];
+        foreach ($result as $item) {
+            self::assertIsArray($item);
+            self::assertIsArray($item['_page']);
+            $information = $item['statusInformation'] ?? [];
+            self::assertIsArray($information);
+            self::assertIsInt($item['_page']['uid']);
+            $status[$item['_page']['uid']] = array_values(array_filter(
+                $information,
+                static fn(mixed $entry): bool => $entry instanceof StatusInformation,
+            ));
+        }
+
+        return $status;
+    }
+
+    #[Test]
+    public function publishedAndUnchanged(): void
+    {
+        $this->published(3, 'preview');
+
+        $status = $this->statusFor(self::EDITOR, 3)[3];
+
+        self::assertCount(1, $status);
+        self::assertSame('Fortlet: published on Preview', $status[0]->label);
+        self::assertSame(ContextualFeedbackSeverity::INFO, $status[0]->severity);
+    }
+
+    #[Test]
+    public function editedAfterPublication(): void
+    {
+        $this->published(3, 'preview');
+        $this->edited(3);
+
+        $status = $this->statusFor(self::EDITOR, 3)[3][0];
+
+        self::assertSame('Fortlet: edited since its publication on Preview', $status->label);
+        self::assertSame(ContextualFeedbackSeverity::WARNING, $status->severity);
+    }
+
+    #[Test]
+    public function lastAttemptFailed(): void
+    {
+        $this->failed(3, 'production');
+
+        $status = $this->statusFor(self::ADMIN, 3)[3][0];
+
+        self::assertSame('Fortlet: publishing to Production failed (rejected)', $status->label);
+        self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
+    }
+
+    #[Test]
+    public function neverPublishedPagesGetNoIndicator(): void
+    {
+        $this->published(3, 'preview');
+
+        $status = $this->statusFor(self::EDITOR, 2, 3);
+
+        self::assertSame([], $status[2]);
+        self::assertCount(1, $status[3]);
+    }
+
+    #[Test]
+    public function targetsTheEditorMayNotUseAreLeftOut(): void
+    {
+        $this->published(3, 'preview');
+        $this->published(3, 'production');
+        $this->published(2, 'production');
+
+        $status = $this->statusFor(self::EDITOR, 2, 3);
+
+        self::assertSame([], $status[2]);
+        self::assertSame('Fortlet: published on Preview', $status[3][0]->label);
+    }
+
+    #[Test]
+    public function mostImportantStateDecidesTheSeverity(): void
+    {
+        $this->published(3, 'preview');
+        $this->published(3, 'production');
+        $this->failed(3, 'production');
+
+        $status = $this->statusFor(self::ADMIN, 3)[3][0];
+
+        self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
+        self::assertSame('Fortlet: published on Preview; publishing to Production failed (rejected)', $status->label);
+    }
+
+    #[Test]
+    public function existingStatusInformationIsKept(): void
+    {
+        $this->published(3, 'preview');
+        $existing = new StatusInformation(label: 'Changed in workspace');
+        $items = [['identifier' => '3', '_page' => ['uid' => 3], 'statusInformation' => [$existing]]];
+
+        $result = $this->get(PageTreeStatus::class)->addTo($items, $this->setUpBackendUser(self::EDITOR));
+
+        self::assertIsArray($result[0]);
+        self::assertIsArray($result[0]['statusInformation']);
+        self::assertCount(2, $result[0]['statusInformation']);
+        self::assertSame($existing, $result[0]['statusInformation'][0]);
+    }
+}

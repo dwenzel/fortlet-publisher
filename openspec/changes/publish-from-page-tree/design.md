@@ -35,7 +35,7 @@ Route `fortlet_publisher_page` (POST, fields `page`, `target`, `action` = `publi
 *Alternative:* flat entries without submenu. Rejected: with two targets the menu would grow by four entries.
 
 ### Tree status from records and `tstamp`
-`PageTreeStatusListener` listens to `AfterPageTreeItemsPreparedEvent`, collects the uids of the items, loads their records for all targets in one query (`PublicationRepository::findForSources('pages', uids)`), and adds one `StatusInformation` per page with records. State per target: failure if `failed_at` is set and later than or equal to `published_at` (or no `published_at`); edited if the page's `tstamp` is later than `published_at`; otherwise published. Severity: error > warning > info. Targets the user may not publish to are left out.
+`PageTreeStatusListener` listens to `AfterPageTreeItemsPreparedEvent`, collects the uids of the items, loads their records for all targets in one query (`PublicationRepository::findForSources('pages', uids)`) and, only for pages with records, their modification time in a second query (the tree items do not carry `tstamp`), and adds one `StatusInformation` per page with records. State per target: failure if `failed_at` is set and later than or equal to `published_at` (or no `published_at`); edited if the page's `tstamp` is later than `published_at`; otherwise published. Severity: error > warning > info. Targets the user may not publish to are left out.
 *Alternative:* the exact "changed" state by checksum, which needs mapping every visible page on every tree request. Rejected for the tree; the checksum-based status stays available to the publish action and later UIs. With structure-only mapping, `tstamp` covers every field that is sent.
 
 ### Dependency on cms-backend
@@ -46,7 +46,7 @@ Route `fortlet_publisher_page` (POST, fields `page`, `target`, `action` = `publi
 - [`tstamp` also changes for edits that do not affect the sent data] → The tree may say "edited" without a real difference; republishing is harmless. The mapping change can move the tree to checksums if needed.
 - [Parent not on the target: the server rejects the page] → The editor sees the server's message; publishing subtrees comes with a later change.
 - [Pages below a folder have the folder as parent, which is never published] → Such pages are rejected by the target. Recorded as a known limit of the built-in mapping; the mapping change decides how folders are skipped.
-- [The tree event runs for every tree load] → One indexed query per load (`source_table, source_uid`), no mapping, no HTTP.
+- [The tree event runs for every tree load] → At most two indexed queries per load, no mapping, no HTTP; a failure is logged and the tree loads without status.
 - [Context menu JS differs between TYPO3 13 and 14] → Use only `@typo3/core/ajax/ajax-request.js`, `@typo3/backend/notification.js` and the `typo3:pagetree:refresh` event, which both versions provide; check manually in 13.4 and run the PHP tests on both.
 
 ## Migration Plan

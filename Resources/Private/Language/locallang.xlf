@@ -90,6 +90,18 @@
 			<trans-unit id="contextMenu.remove" resname="contextMenu.remove">
 				<source>Remove from %s</source>
 			</trans-unit>
+			<trans-unit id="status.prefix" resname="status.prefix">
+				<source>Fortlet</source>
+			</trans-unit>
+			<trans-unit id="status.published" resname="status.published">
+				<source>published on %s</source>
+			</trans-unit>
+			<trans-unit id="status.edited" resname="status.edited">
+				<source>edited since its publication on %s</source>
+			</trans-unit>
+			<trans-unit id="status.failed" resname="status.failed">
+				<source>publishing to %s failed (%s)</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>

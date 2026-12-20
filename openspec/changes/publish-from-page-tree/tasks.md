@@ -18,7 +18,7 @@
 
 ## 4. Page tree status
 
-- [ ] 4.1 Add the listener for `AfterPageTreeItemsPreparedEvent` that adds one status indicator per page with records: per permitted target published / edited since publication (page `tstamp` after `published_at`) / failed, severity error > warning > info, one query per tree load and no mapping; verify with functional tests for every scenario in spec `page-tree-status`
+- [x] 4.1 Add the listener for `AfterPageTreeItemsPreparedEvent` that adds one status indicator per page with records: per permitted target published / edited since publication (page `tstamp` after `published_at`) / failed, severity error > warning > info, one query per tree load and no mapping; verify with functional tests for every scenario in spec `page-tree-status`
 
 ## 5. Documentation and integration
 

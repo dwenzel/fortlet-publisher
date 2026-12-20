@@ -35,3 +35,6 @@ services:
 
   Dwenzel\FortletPublisher\Controller\PageActionController:
     public: true
+
+  Dwenzel\FortletPublisher\PageTree\PageTreeStatus:
+    public: true
