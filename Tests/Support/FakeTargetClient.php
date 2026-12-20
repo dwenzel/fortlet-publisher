@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Support;
 
+use Dwenzel\FortletPublisher\Client\BatchResult;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Client\TypeList;
@@ -66,6 +67,34 @@ final class FakeTargetClient implements TargetClient
     {
         return $this->answer('removeItem', $target, $id, null);
     }
+
+    /**
+     * Recorded as one request per entry ("batch:publishPage", "batch:removePage", ...), answered
+     * from the queued outcomes in turn; a queued batch failure answers every entry.
+     */
+    public function batch(Target $target, array $entries): BatchResult
+    {
+        $this->batches++;
+        $failure = $this->batchFailures === [] ? null : array_shift($this->batchFailures);
+        $outcomes = [];
+        foreach ($entries as $entry) {
+            $operation = 'batch:' . $entry->action . ucfirst($entry->kind);
+            if ($failure !== null) {
+                $this->requests[] = [$operation, $target->identifier, $entry->id, $entry->data];
+                $outcomes[] = $failure;
+                continue;
+            }
+            $outcomes[] = $this->answer($operation, $target, $entry->id, $entry->data);
+        }
+
+        return new BatchResult($outcomes, $failure);
+    }
+
+    /** Number of batch requests. */
+    public int $batches = 0;
+
+    /** @var list<Outcome> failures of whole batch requests, one per request in turn */
+    public array $batchFailures = [];
 
     private function answer(string $operation, Target $target, string $id, mixed $data): Outcome
     {

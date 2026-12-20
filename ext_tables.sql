@@ -16,9 +16,11 @@ CREATE TABLE tx_fortletpublisher_publication (
 	failed_at int(11) unsigned DEFAULT '0' NOT NULL,
 	failure_kind varchar(32) DEFAULT '' NOT NULL,
 	failure_message text,
+	waits_until int(11) unsigned DEFAULT '0' NOT NULL,
 
 	PRIMARY KEY (uid),
 	UNIQUE KEY source_target (source_table, source_uid, target),
 	KEY fortlet_id (fortlet_id, target),
-	KEY site_target (site, target)
+	KEY site_target (site, target),
+	KEY target_waits (target, waits_until)
 );

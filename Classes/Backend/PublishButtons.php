@@ -97,7 +97,7 @@ final readonly class PublishButtons
 
         $published = array_filter(
             $targets,
-            static fn(Target $target): bool => ($states[$target->identifier] ?? null)?->isOnTarget() ?? false,
+            static fn(Target $target): bool => ($states[$target->identifier] ?? null)?->canBeRemoved() ?? false,
         );
         if ($published !== []) {
             $unpublish = $this->button($language, 'unpublish', 'actions-delete');

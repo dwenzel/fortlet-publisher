@@ -20,6 +20,8 @@ use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownItem;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDownButton;
 use TYPO3\CMS\Backend\Template\Components\Buttons\LinkButton;
 use TYPO3\CMS\Backend\Template\Components\ModifyButtonBarEvent;
+use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Context\DateTimeAspect;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Http\NormalizedParams;
@@ -219,6 +221,33 @@ final class PublishButtonsTest extends FunctionalTestCase
         $this->published(3, 'production');
 
         self::assertSame(['Publish' => ['Preview (not published)']], self::labels($this->buttonsFor(self::EDITOR, 3)));
+    }
+
+    #[Test]
+    public function pageBeforeItsStartTimeCanBePublishedAndItsWaitEnded(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/time-windows.csv');
+        $this->get(Context::class)->setAspect('date', new DateTimeAspect(new \DateTimeImmutable('@1776254400')));
+
+        self::assertSame(
+            ['Publish' => ['Preview (not published)', 'Production (not published)']],
+            self::labels($this->buttonsFor(self::ADMIN, 300)),
+        );
+        self::assertSame([], $this->buttonsFor(self::ADMIN, 301), 'ended, never published');
+
+        $preview = $this->get(TargetRegistry::class)->forSiteIdentifier('main')->get('preview');
+        self::assertInstanceOf(Target::class, $preview);
+        $this->get(PublicationRepository::class)->recordWait(
+            new RecordReference('pages', 300),
+            $preview,
+            'id-300',
+            PublicationKind::Page,
+            new \DateTimeImmutable('@1776672000'),
+        );
+        $labels = self::labels($this->buttonsFor(self::ADMIN, 300));
+
+        self::assertStringStartsWith('Preview (not published, will be published on ', $labels['Publish'][0] ?? '');
+        self::assertSame(['Preview'], $labels['Unpublish'] ?? null);
     }
 
     #[Test]

@@ -1,0 +1,194 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Scheduling;
+
+use Dwenzel\FortletPublisher\Client\BatchEntry;
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Mapping\PageChainReader;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Publication\Publication;
+use Dwenzel\FortletPublisher\Publication\PublicationKind;
+use Dwenzel\FortletPublisher\Publication\PublicationRepository;
+use Dwenzel\FortletPublisher\Publication\Publisher;
+use Dwenzel\FortletPublisher\Publication\SourcedEntry;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
+use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
+use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Locking\Exception\LockAcquireWouldBlockException;
+use TYPO3\CMS\Core\Locking\LockFactory;
+use TYPO3\CMS\Core\Locking\LockingStrategyInterface;
+use TYPO3\CMS\Core\Registry;
+use TYPO3\CMS\Core\Site\Entity\Site;
+
+/**
+ * Acts on the start and end times reached on one target since the previous run: publishes
+ * waiting pages, removes pages that ended (deepest first), republishes pages whose content
+ * changed with time, in batches. The time of the previous run is kept per site and target and
+ * is not advanced when a batch request failed as a whole, so that the next run tries again.
+ */
+final readonly class ScheduledRun
+{
+    public const REGISTRY_NAMESPACE = 'fortlet_publisher';
+    public const DEFAULT_BATCH_SIZE = 50;
+
+    /** Reasons for which a published page is removed: its time window, or one above it */
+    private const TIME_REASONS = ['startsLater', 'ended', 'ancestorStartsLater', 'ancestorEnded'];
+
+    public function __construct(
+        private DueSelector $selector,
+        private PageMapper $mapper,
+        private Publisher $publisher,
+        private PublicationRepository $repository,
+        private PageChainReader $chainReader,
+        private CanonicalJson $json,
+        private Registry $registry,
+        private LockFactory $lockFactory,
+        private ExtensionConfiguration $extensionConfiguration,
+        private Context $context,
+    ) {}
+
+    public function run(Site $site, Target $target): RunReport
+    {
+        $report = new RunReport($target);
+        $key = 'scheduled:' . $site->getIdentifier() . ':' . $target->identifier;
+        $locker = $this->lockFactory->createLocker(
+            'fortlet_publisher_' . sha1($key),
+            LockingStrategyInterface::LOCK_CAPABILITY_EXCLUSIVE | LockingStrategyInterface::LOCK_CAPABILITY_NOBLOCK,
+        );
+        try {
+            if (!$locker->acquire(LockingStrategyInterface::LOCK_CAPABILITY_EXCLUSIVE | LockingStrategyInterface::LOCK_CAPABILITY_NOBLOCK)) {
+                $report->skipped = true;
+
+                return $report;
+            }
+        } catch (LockAcquireWouldBlockException) {
+            $report->skipped = true;
+
+            return $report;
+        }
+        try {
+            $now = $this->now();
+            $previous = $this->registry->get(self::REGISTRY_NAMESPACE, $key);
+            $from = is_int($previous) ? $previous : $now;
+            $this->act($site, $target, $this->selector->select($site, $target->identifier, $from, $now), $report);
+            if (!$report->requestFailed) {
+                $this->registry->set(self::REGISTRY_NAMESPACE, $key, $now);
+            }
+        } finally {
+            $locker->release();
+        }
+
+        return $report;
+    }
+
+    private function act(Site $site, Target $target, DueWork $work, RunReport $report): void
+    {
+        /** @var BatchPlan<array{SourcedEntry, RunReport::*}> $plan entries with what the report counts */
+        $plan = new BatchPlan();
+        $waiting = [];
+
+        foreach ($work->waiting as $publication) {
+            $uid = $publication->source->uid;
+            try {
+                $document = $this->mapper->map($uid);
+            } catch (NotPublishable $e) {
+                if ($e->reason === 'startsLater') {
+                    // the start time was moved: wait for the new one
+                    $this->repository->recordWait($publication->source, $target, $publication->fortletId, PublicationKind::Page, (new \DateTimeImmutable())->setTimestamp($e->time));
+                    continue;
+                }
+                $this->repository->recordFailure($publication->source, $target, $publication->fortletId, PublicationKind::Page, Outcome::failed(null, $e->getMessage()), $this->nowAsDate());
+                $this->repository->endWait($publication->source, $target->identifier);
+                $report->fail($this->title($uid), $e->getMessage());
+                continue;
+            }
+            $waiting[$uid] = true;
+            $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document)), RunReport::PUBLISHED]);
+        }
+
+        foreach ([...$work->byPageTimes, ...$work->byContentTimes] as $publication) {
+            $uid = $publication->source->uid;
+            try {
+                $document = $this->mapper->map($uid);
+            } catch (NotPublishable $e) {
+                if (in_array($e->reason, self::TIME_REASONS, true)) {
+                    $plan->remove($this->depth($site, $uid), [new SourcedEntry($publication->source, BatchEntry::removePage($publication->fortletId)), RunReport::REMOVED]);
+                }
+                // other reasons come from edits, which are the editor's to publish
+                continue;
+            }
+            if ($this->json->checksum($document->document) !== $publication->checksum) {
+                $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document)), RunReport::REPUBLISHED]);
+            }
+        }
+
+        foreach ($plan->batches($this->batchSize()) as $chunk) {
+            $result = $this->publisher->batch($target, array_map(static fn(array $planned): SourcedEntry => $planned[0], $chunk));
+            if ($result->requestFailure !== null) {
+                $report->requestFailed = true;
+            }
+            foreach ($chunk as $index => [$sourced, $counter]) {
+                $outcome = $result->outcomes[$index] ?? $result->requestFailure;
+                $uid = $sourced->source->uid;
+                if ($outcome !== null && $outcome->isSuccess()) {
+                    $report->count($counter);
+                    continue;
+                }
+                $report->fail($this->title($uid), $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result');
+                if ($result->requestFailure === null && isset($waiting[$uid])) {
+                    // rejected by the target: the editor has to act; a failed request is tried again
+                    $this->repository->endWait($sourced->source, $target->identifier);
+                }
+            }
+        }
+    }
+
+    /**
+     * Number of pages from the root page to the page, for ordering.
+     */
+    private function depth(Site $site, int $uid): int
+    {
+        return count($this->chainReader->read($uid, $site->getRootPageId())->pages ?? []);
+    }
+
+    private function title(int $uid): string
+    {
+        $page = BackendUtility::getRecord('pages', $uid, 'title', '', false);
+        $title = is_array($page) && is_scalar($page['title'] ?? null) ? (string)$page['title'] : '';
+
+        return sprintf('"%s" (%d)', $title, $uid);
+    }
+
+    /**
+     * @return positive-int
+     */
+    private function batchSize(): int
+    {
+        try {
+            $size = $this->extensionConfiguration->get('fortlet_publisher', 'batchSize');
+        } catch (\Throwable) {
+            $size = null;
+        }
+
+        $size = is_numeric($size) ? (int)$size : 0;
+
+        return $size > 0 ? $size : self::DEFAULT_BATCH_SIZE;
+    }
+
+    private function now(): int
+    {
+        $now = $this->context->getPropertyFromAspect('date', 'timestamp');
+
+        return is_int($now) ? $now : time();
+    }
+
+    private function nowAsDate(): \DateTimeImmutable
+    {
+        return (new \DateTimeImmutable())->setTimestamp($this->now());
+    }
+}

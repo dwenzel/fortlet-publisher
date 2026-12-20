@@ -48,7 +48,7 @@ final readonly class PageChainReader
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
         $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
         $row = $queryBuilder
-            ->select('uid', 'pid', 'doktype', 'hidden', 'title', 'slug')
+            ->select('uid', 'pid', 'doktype', 'hidden', 'title', 'slug', 'starttime', 'endtime')
             ->from('pages')
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \Doctrine\DBAL\ParameterType::INTEGER)))
             ->executeQuery()
@@ -64,6 +64,8 @@ final readonly class PageChainReader
             Tca::int($row['hidden'] ?? null) !== 0,
             is_scalar($row['title'] ?? null) ? (string)$row['title'] : '',
             is_string($row['slug'] ?? null) ? $row['slug'] : '',
+            Tca::int($row['starttime'] ?? null),
+            Tca::int($row['endtime'] ?? null),
         );
     }
 }

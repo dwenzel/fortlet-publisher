@@ -110,14 +110,20 @@ is refused by the target.
 
 Publishable are all page types except links, shortcuts, mount points, backend
 sections, spacers, folders and recycler pages, in the default language, not
-hidden. Page types added by the installation are publishable without
+hidden and within their start and end time. Page types added by the installation are publishable without
 configuration.
+
+A page whose start time lies ahead can still be chosen for publishing: nothing
+is sent, the page waits on that target and is published there by the scheduled
+run once its start time is reached (see [Start and end times](#start-and-end-times)).
+Removing it from that target ends the wait.
 
 Folders and spacers do not appear in the URLs of the pages below them, as in
 TYPO3: such a page is published below the nearest page above that is not a
-folder or spacer, hidden or not. A page below a hidden page, or below a page of
-another type that is not published (for example a shortcut), cannot be
-published; the message names that page.
+folder or spacer, hidden or not. A page below a hidden page, below a page
+outside its start and end time, or below a page of another type that is not
+published (for example a shortcut), cannot be published; the message names
+that page.
 
 ### From the header bar
 
@@ -127,9 +133,11 @@ on the page selected in the page tree.
 
 - "Publish" lists every usable target the user may publish to, each with the
   page's state there: not published, published, edited since publication, or
-  last attempt failed. It is missing for pages that cannot be published.
-- "Unpublish" lists the targets the page is published on. It is shown also for
-  a page that can no longer be published, for example after it was hidden.
+  last attempt failed, and whether it waits for its start time. It is missing
+  for pages that cannot be published.
+- "Unpublish" lists the targets the page is published on or waits on. It is
+  shown also for a page that can no longer be published, for example after it
+  was hidden.
 
 The buttons appear only for a single stored page in the default language, not
 for translations, content elements or forms with several records. In the edit
@@ -145,6 +153,45 @@ attempt failed. Tree and buttons use the same rules. The status is read from
 the local records only; loading the tree or the buttons sends no requests to
 targets. Changes to records the content only refers to, for example addresses,
 do not count as edits.
+
+## Start and end times
+
+A page is published only within its start and end time, and only while the
+pages above it are; folders and spacers above it do not count. Content elements
+outside their start and end time are left out of the page's data. The target
+knows nothing of these times: the extension publishes and removes pages when
+the times are reached, with the command
+
+```bash
+vendor/bin/typo3 fortlet:publish:scheduled [site] [target]
+```
+
+Without arguments it acts on every site and every target. Each run looks at the
+start and end times reached since the previous run on that target and
+
+- publishes pages that wait for their start time,
+- removes published pages whose own end time, or the end time of a page above
+  them, was reached, the pages below first,
+- republishes published pages whose content elements started or ended, if their
+  data changed.
+
+The first run on a target only notes its time; it does not act on the past.
+Changes are sent in batch requests of at most `batchSize` entries (extension
+configuration, default 50), and each result is recorded as for a single
+publication. A rejected entry does not stop the others. If a batch request fails
+as a whole, for example because the target cannot be reached, the next run sends
+its entries again. A run takes a lock per site and target, so overlapping runs
+do not act twice.
+
+Add the command to the TYPO3 scheduler (task "Execute console commands") or to
+cron, every few minutes: pages change on the target up to one interval after
+their time. The command reports per site and target the pages published,
+removed and republished, and every failure with its page and reason; it exits
+with an error code if anything failed.
+
+Without the command, pages outside their time window are still refused when
+publishing, but waiting pages are not published and ended pages stay on the
+target.
 
 ## Page data
 

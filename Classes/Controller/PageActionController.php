@@ -15,6 +15,8 @@ use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Publication\PublicationKind;
+use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Shared\SharedOffer;
@@ -56,6 +58,7 @@ final readonly class PageActionController
         private TypeCheck $typeCheck,
         private SharedOffer $sharedOffer,
         private SharedPublisher $sharedPublisher,
+        private PublicationRepository $publications,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -136,6 +139,10 @@ final readonly class PageActionController
         try {
             $document = $this->pageMapper->map($pageUid);
         } catch (NotPublishable $e) {
+            if ($e->reason === 'startsLater' && $this->pageMapper->isPublishable($pageUid)) {
+                return $this->wait($language, $pageUid, $title, $target, $e->time);
+            }
+
             return $this->answer(
                 false,
                 $this->label($language, 'action.publish.failure.title'),
@@ -194,11 +201,46 @@ final readonly class PageActionController
         return $this->label($language, 'leftOut', [(string)array_sum($leftOut), implode(', ', $parts)]);
     }
 
+    /**
+     * A page that is publishable except that its start time lies ahead waits for it on the target.
+     */
+    private function wait(LanguageService $language, int $pageUid, string $title, Target $target, int $startsAt): ResponseInterface
+    {
+        $namespace = $this->targetRegistry->forSiteIdentifier($target->siteIdentifier)->idNamespace;
+        if ($namespace === null) {
+            return $this->refuse($language, 'unknownTarget', 400, [$target->identifier]);
+        }
+        $this->publications->recordWait(
+            new RecordReference('pages', $pageUid),
+            $target,
+            $this->idGenerator->forUid($namespace, 'pages', $pageUid),
+            PublicationKind::Page,
+            (new \DateTimeImmutable())->setTimestamp($startsAt),
+        );
+
+        return $this->answer(
+            true,
+            $this->label($language, 'action.publish.waiting.title'),
+            $this->label($language, 'action.publish.waiting', [$title, $target->label, BackendUtility::datetime($startsAt)]),
+        );
+    }
+
     private function remove(LanguageService $language, int $pageUid, string $title, Target $target): ResponseInterface
     {
         $namespace = $this->targetRegistry->forSiteIdentifier($target->siteIdentifier)->idNamespace;
         if ($namespace === null) {
             return $this->refuse($language, 'unknownTarget', 400, [$target->identifier]);
+        }
+        $source = new RecordReference('pages', $pageUid);
+        $record = $this->publications->find($source, $target->identifier);
+        if ($record !== null && $record->isWaiting() && !$record->isPublished()) {
+            $this->publications->endWait($source, $target->identifier);
+
+            return $this->answer(
+                true,
+                $this->label($language, 'action.remove.waitEnded.title'),
+                $this->label($language, 'action.remove.waitEnded', [$title, $target->label]),
+            );
         }
         $outcome = $this->publisher->removePage(
             $target,

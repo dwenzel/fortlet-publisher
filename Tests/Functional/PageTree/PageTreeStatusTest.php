@@ -12,6 +12,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Backend\Dto\Tree\Status\StatusInformation;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
@@ -67,6 +68,17 @@ final class PageTreeStatusTest extends FunctionalTestCase
             PublicationKind::Page,
             Outcome::rejected(400, 'Invalid page'),
             new \DateTimeImmutable('@' . (self::PUBLISHED_AT + 10)),
+        );
+    }
+
+    private function waiting(int $uid, string $target, int $until): void
+    {
+        $this->get(PublicationRepository::class)->recordWait(
+            new RecordReference('pages', $uid),
+            $this->target($target),
+            'id-' . $uid,
+            PublicationKind::Page,
+            new \DateTimeImmutable('@' . $until),
         );
     }
 
@@ -172,6 +184,22 @@ final class PageTreeStatusTest extends FunctionalTestCase
 
         self::assertSame('Fortlet: Production: last attempt failed (rejected)', $status->label);
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
+    }
+
+    #[Test]
+    public function waitingPage(): void
+    {
+        $until = self::PUBLISHED_AT + 86400;
+        $this->waiting(3, 'preview', $until);
+
+        $status = $this->statusFor(self::EDITOR, 3)[3];
+
+        self::assertCount(1, $status);
+        self::assertSame(
+            'Fortlet: Preview: not published, will be published on ' . BackendUtility::datetime($until),
+            $status[0]->label,
+        );
+        self::assertSame(ContextualFeedbackSeverity::INFO, $status[0]->severity);
     }
 
     #[Test]

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Functional\Publication;
 
+use Dwenzel\FortletPublisher\Client\BatchResult;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
 use Dwenzel\FortletPublisher\Client\TargetClient;
@@ -87,6 +88,11 @@ final class PublisherTest extends FunctionalTestCase
             public function types(Target $target): TypeList
             {
                 return new TypeList([]);
+            }
+
+            public function batch(Target $target, array $entries): BatchResult
+            {
+                return new BatchResult(array_map(fn(): Outcome => $this->test->nextOutcome(), $entries));
             }
         };
 

@@ -53,4 +53,13 @@ interface TargetClient
      * The page and item types the target defines, or the outcome of a failed request.
      */
     public function types(Target $target): TypeList|Outcome;
+
+    /**
+     * Publishes and removes several pages and items in one request. Each entry's outcome is
+     * the one the single request would have; if the request as a whole failed, every entry has
+     * that failure.
+     *
+     * @param list<BatchEntry> $entries
+     */
+    public function batch(Target $target, array $entries): BatchResult;
 }

@@ -18,7 +18,9 @@ interface PageMapper
     public function map(int $pageUid): PageDocument;
 
     /**
-     * Whether map() would produce a document; must be cheap enough for a context menu.
+     * Whether the page can be offered for publishing: map() would produce a document, or would
+     * once the page's own start time is reached (publishing it then waits for that time).
+     * Must be cheap enough for a context menu.
      */
     public function isPublishable(int $pageUid): bool;
 }

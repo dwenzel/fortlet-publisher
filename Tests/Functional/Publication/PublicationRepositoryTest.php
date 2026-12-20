@@ -36,4 +36,67 @@ final class PublicationRepositoryTest extends FunctionalTestCase
         self::assertSame(['1:preview', '1:production', '2:preview'], $found);
         self::assertSame([], $repository->findForSources('pages', []));
     }
+
+    #[Test]
+    public function aWaitIsRecordedAndListedWhenDue(): void
+    {
+        $repository = $this->get(PublicationRepository::class);
+        $preview = new Target('main', 'preview', 'Preview', 'https://preview.example.org', 'k1');
+        $repository->recordWait(new RecordReference('pages', 1), $preview, 'id-1', PublicationKind::Page, new \DateTimeImmutable('@1797000000'));
+        $repository->recordWait(new RecordReference('pages', 2), $preview, 'id-2', PublicationKind::Page, new \DateTimeImmutable('@1797003600'));
+
+        $waiting = $repository->find(new RecordReference('pages', 1), 'preview');
+        self::assertNotNull($waiting);
+        self::assertTrue($waiting->isWaiting());
+        self::assertFalse($waiting->isPublished());
+        self::assertSame(1797000000, $waiting->waitsUntil?->getTimestamp());
+
+        $due = $repository->findDue('main', 'preview', new \DateTimeImmutable('@1797000000'));
+        self::assertSame([1], array_map(static fn($publication): int => $publication->source->uid, $due));
+        self::assertSame([], $repository->findDue('main', 'production', new \DateTimeImmutable('@1797003600')));
+        self::assertSame([], $repository->findDue('other', 'preview', new \DateTimeImmutable('@1797003600')));
+    }
+
+    #[Test]
+    public function endingAWaitWithoutPublicationDeletesTheRecord(): void
+    {
+        $repository = $this->get(PublicationRepository::class);
+        $preview = new Target('main', 'preview', 'Preview', 'https://preview.example.org', 'k1');
+        $repository->recordWait(new RecordReference('pages', 1), $preview, 'id-1', PublicationKind::Page, new \DateTimeImmutable('@1797000000'));
+
+        $repository->endWait(new RecordReference('pages', 1), 'preview');
+
+        self::assertNull($repository->find(new RecordReference('pages', 1), 'preview'));
+    }
+
+    #[Test]
+    public function endingAWaitKeepsThePublication(): void
+    {
+        $repository = $this->get(PublicationRepository::class);
+        $preview = new Target('main', 'preview', 'Preview', 'https://preview.example.org', 'k1');
+        $source = new RecordReference('pages', 1);
+        $repository->recordSuccess($source, $preview, 'id-1', PublicationKind::Page, 'c1', new \DateTimeImmutable('@1796000000'));
+        $repository->recordWait($source, $preview, 'id-1', PublicationKind::Page, new \DateTimeImmutable('@1797000000'));
+
+        $repository->endWait($source, 'preview');
+
+        $publication = $repository->find($source, 'preview');
+        self::assertNotNull($publication);
+        self::assertTrue($publication->isPublished());
+        self::assertFalse($publication->isWaiting());
+        self::assertSame('c1', $publication->checksum);
+    }
+
+    #[Test]
+    public function aSuccessEndsTheWait(): void
+    {
+        $repository = $this->get(PublicationRepository::class);
+        $preview = new Target('main', 'preview', 'Preview', 'https://preview.example.org', 'k1');
+        $source = new RecordReference('pages', 1);
+        $repository->recordWait($source, $preview, 'id-1', PublicationKind::Page, new \DateTimeImmutable('@1797000000'));
+
+        $repository->recordSuccess($source, $preview, 'id-1', PublicationKind::Page, 'c1', new \DateTimeImmutable('@1797000060'));
+
+        self::assertFalse($repository->find($source, 'preview')?->isWaiting());
+    }
 }

@@ -1,0 +1,11 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","starttime","endtime","description","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,300,1,"Campaign","/campaign",1,0,1776672000,0,"",0,0,0,0,1
+,301,1,"Old offer","/old-offer",1,0,0,1762128000,"",0,0,0,0,1
+,302,1,"Spring","/spring",1,0,1772352000,1780250400,"",0,0,0,0,1
+,303,1,"Offer","/offer-2025",1,0,0,1762128000,"",0,0,0,0,1
+,304,303,"Conditions","/offer-2025/conditions",1,0,0,0,"",0,0,0,0,1
+,305,1,"Teaser","/teaser",1,0,1776672000,0,"",0,0,0,0,1
+,306,305,"Teaser detail","/teaser/detail",1,0,0,0,"",0,0,0,0,1
+,307,1,"Archive folder","/archive-folder",254,0,0,1762128000,"",0,0,0,0,1
+,308,307,"Archived","/archived",1,0,0,0,"",0,0,0,0,1

@@ -20,6 +20,15 @@ services:
   Dwenzel\FortletPublisher\Publication\Publisher:
     public: true
 
+  Dwenzel\FortletPublisher\Scheduling\DueSelector:
+    public: true
+
+  Dwenzel\FortletPublisher\Scheduling\ScheduledRun:
+    public: true
+
+  Dwenzel\FortletPublisher\Mapping\PageChainReader:
+    public: true
+
   Dwenzel\FortletPublisher\Publication\PublicationRepository:
     public: true
 

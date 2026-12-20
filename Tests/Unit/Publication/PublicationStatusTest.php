@@ -19,6 +19,7 @@ final class PublicationStatusTest extends UnitTestCase
         ?\DateTimeImmutable $publishedAt,
         string $checksum = 'A',
         ?\DateTimeImmutable $failedAt = null,
+        ?\DateTimeImmutable $waitsUntil = null,
     ): Publication {
         return new Publication(
             new RecordReference('pages', 42),
@@ -31,6 +32,7 @@ final class PublicationStatusTest extends UnitTestCase
             $failedAt,
             $failedAt !== null ? OutcomeKind::Rejected : null,
             $failedAt !== null ? 'Invalid page' : '',
+            $waitsUntil,
         );
     }
 
@@ -92,5 +94,21 @@ final class PublicationStatusTest extends UnitTestCase
 
         self::assertSame(PublicationState::NotPublished, $status->state);
         self::assertTrue($status->hasFailure());
+    }
+
+    #[Test]
+    public function waitIsReportedAlongsideTheStatus(): void
+    {
+        $until = new \DateTimeImmutable('2027-03-01 08:00:00');
+
+        $waiting = PublicationStatus::of(self::publication(null, '', null, $until), 'A');
+        $publishedAndWaiting = PublicationStatus::of(self::publication(new \DateTimeImmutable('2026-12-20 12:00:00'), 'A', null, $until), 'A');
+
+        self::assertSame(PublicationState::NotPublished, $waiting->state);
+        self::assertTrue($waiting->isWaiting());
+        self::assertEquals($until, $waiting->waitsUntil);
+        self::assertSame(PublicationState::Published, $publishedAndWaiting->state);
+        self::assertTrue($publishedAndWaiting->isWaiting());
+        self::assertFalse(PublicationStatus::of(self::publication(null))->isWaiting());
     }
 }

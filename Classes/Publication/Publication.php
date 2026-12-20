@@ -23,7 +23,16 @@ final readonly class Publication
         public ?\DateTimeImmutable $failedAt = null,
         public ?OutcomeKind $failureKind = null,
         public string $failureMessage = '',
+        public ?\DateTimeImmutable $waitsUntil = null,
     ) {}
+
+    /**
+     * Whether the record waits for its start time to be published on the target.
+     */
+    public function isWaiting(): bool
+    {
+        return $this->waitsUntil !== null;
+    }
 
     public function isPublished(): bool
     {
