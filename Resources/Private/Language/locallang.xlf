@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+	<file source-language="en" datatype="plaintext" original="EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf" product-name="fortlet_publisher">
+		<header/>
+		<body>
+			<trans-unit id="notPublishable.pageNotFound" resname="notPublishable.pageNotFound">
+				<source>The page does not exist.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.notStandardPage" resname="notPublishable.notStandardPage">
+				<source>Only standard pages are published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.hidden" resname="notPublishable.hidden">
+				<source>Hidden pages are not published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.notLive" resname="notPublishable.notLive">
+				<source>Only the live version in the default language is published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.noSite" resname="notPublishable.noSite">
+				<source>The page belongs to no site.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.noNamespace" resname="notPublishable.noNamespace">
+				<source>Site "%s" has no valid id namespace (fortletIdNamespace).</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.slug" resname="notPublishable.slug">
+				<source>The URL path "%s" cannot be published: its last segment may contain only lowercase letters, digits, "-" and "_".</source>
+			</trans-unit>
+		</body>
+	</file>
+</xliff>

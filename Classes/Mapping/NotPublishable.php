@@ -1,0 +1,71 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping;
+
+/**
+ * A page that cannot be published, with a reason editors can understand.
+ *
+ * The reason is a key in EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf;
+ * the exception message is the English text for logs.
+ */
+final class NotPublishable extends \RuntimeException
+{
+    public const LANGUAGE_FILE = 'LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf';
+
+    /**
+     * @param list<string> $arguments
+     */
+    public function __construct(
+        public readonly string $reason,
+        string $message,
+        public readonly array $arguments = [],
+    ) {
+        parent::__construct($message, 1797763001);
+    }
+
+    public function labelKey(): string
+    {
+        return self::LANGUAGE_FILE . ':notPublishable.' . $this->reason;
+    }
+
+    public static function pageNotFound(int $uid): self
+    {
+        return new self('pageNotFound', sprintf('Page %d does not exist', $uid));
+    }
+
+    public static function notStandardPage(): self
+    {
+        return new self('notStandardPage', 'Only standard pages are published');
+    }
+
+    public static function hidden(): self
+    {
+        return new self('hidden', 'Hidden pages are not published');
+    }
+
+    public static function notLive(): self
+    {
+        return new self('notLive', 'Only the live version in the default language is published');
+    }
+
+    public static function noSite(): self
+    {
+        return new self('noSite', 'The page belongs to no site');
+    }
+
+    public static function noNamespace(string $site): self
+    {
+        return new self('noNamespace', sprintf('Site "%s" has no valid id namespace', $site), [$site]);
+    }
+
+    public static function slug(string $slug): self
+    {
+        return new self(
+            'slug',
+            sprintf('The URL path "%s" cannot be published: its last segment may contain only lowercase letters, digits, "-" and "_"', $slug),
+            [$slug],
+        );
+    }
+}
