@@ -23,6 +23,12 @@ services:
   Dwenzel\FortletPublisher\Scheduling\DueSelector:
     public: true
 
+  Dwenzel\FortletPublisher\Queue\QueueRepository:
+    public: true
+
+  Dwenzel\FortletPublisher\Queue\SubtreeSelector:
+    public: true
+
   Dwenzel\FortletPublisher\Scheduling\ScheduledRun:
     public: true
 

@@ -2,11 +2,11 @@
 
 ## 1. Queue storage
 
-- [ ] 1.1 Add the tables `tx_fortletpublisher_job` and `tx_fortletpublisher_job_entry` with the index on target, state and page, and a repository: create a job with its entries (cancelling queued entries of the same pages on that target), list queued entries of a site and target in job order, update entry states, count entries per state, list jobs for a user or all, cancel a job, finish jobs, delete jobs finished more than 30 days ago; verify with functional tests of the repository
+- [x] 1.1 Add the tables `tx_fortletpublisher_job` and `tx_fortletpublisher_job_entry` with the index on target, state and page, and a repository: create a job with its entries (cancelling queued entries of the same pages on that target), list queued entries of a site and target in job order, update entry states, count entries per state, list jobs for a user or all, cancel a job, finish jobs, delete jobs finished more than 30 days ago; verify with functional tests of the repository
 
 ## 2. Selecting pages
 
-- [ ] 2.1 Walk a subtree level by level (default language, live, not deleted) and keep the pages the user may show; for publishing keep pages that `isPublishable()` and count the others per reason, going on below folders and spacers; for removing keep pages published on or waiting on the target; give the counts for depths 1 to 4 and all in one pass; verify with functional tests over a fixture tree with a hidden section, a folder, a shortcut, a page outside the user's mounts and published pages
+- [x] 2.1 Walk a subtree level by level (default language, live, not deleted) and keep the pages the user may show; for publishing keep pages that `isPublishable()` and count the others per reason, going on below folders and spacers; for removing keep pages published on or waiting on the target; give the counts for depths 1 to 4 and all in one pass; verify with functional tests over a fixture tree with a hidden section, a folder, a shortcut, a page outside the user's mounts and published pages
 
 ## 3. Sending in the scheduled run
 

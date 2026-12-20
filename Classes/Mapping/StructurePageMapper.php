@@ -36,14 +36,19 @@ final readonly class StructurePageMapper implements PageMapper
 
     public function isPublishable(int $pageUid): bool
     {
+        return $this->refusal($pageUid) === null;
+    }
+
+    public function refusal(int $pageUid): ?NotPublishable
+    {
         try {
             $this->map($pageUid);
         } catch (NotPublishable $e) {
             // the start time is checked last: everything else allows publishing
-            return $e->reason === 'startsLater';
+            return $e->reason === 'startsLater' ? null : $e;
         }
 
-        return true;
+        return null;
     }
 
     public function map(int $pageUid): PageDocument

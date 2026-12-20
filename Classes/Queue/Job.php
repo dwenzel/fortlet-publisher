@@ -1,0 +1,40 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Queue;
+
+/**
+ * Publishing or removing a page with its subpages on one target, with the counts of its entries.
+ */
+final readonly class Job
+{
+    /**
+     * @param int $depth levels below the page; 0 for all levels
+     * @param array<value-of<EntryState>, int> $counts number of entries per state
+     */
+    public function __construct(
+        public int $uid,
+        public string $site,
+        public string $target,
+        public int $page,
+        public int $depth,
+        public QueueAction $action,
+        public int $user,
+        public \DateTimeImmutable $createdAt,
+        public ?\DateTimeImmutable $finishedAt,
+        public ?\DateTimeImmutable $cancelledAt,
+        public int $total,
+        public array $counts = [],
+    ) {}
+
+    public function count(EntryState $state): int
+    {
+        return $this->counts[$state->value] ?? 0;
+    }
+
+    public function isFinished(): bool
+    {
+        return $this->finishedAt !== null;
+    }
+}
