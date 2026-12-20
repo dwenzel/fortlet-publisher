@@ -29,6 +29,7 @@ The server plans a batch endpoint, unpublishing and a status endpoint (its chang
 ### Targets in the site configuration under `fortletTargets`
 
 ```yaml
+fortletIdNamespace: 3f1c0d2a-6b7e-4c55-9a41-0d6f2b8e7c10
 fortletTargets:
   - identifier: preview
     label: Preview
@@ -41,6 +42,18 @@ TYPO3 keeps unknown top-level keys of the site configuration when the Sites modu
 A target registry reads the targets of a site through the site finder, validates each entry (spec `publishing-targets`) and returns value objects; invalid entries are returned separately with their reasons so that a UI can show them.
 
 Alternatives: site settings (v13 settings definitions) are editable in the backend but would show and store API keys in `settings.yaml`; extension configuration is global, not per site; database records would put API keys into the database and its dumps. The user chose the site configuration.
+
+### Ids derived, not stored
+
+The Fortlet id of a record is `uuid5(fortletIdNamespace, "<table>:<live uid>")` (spec `fortlet-ids`). Nothing is stored in the records: the same record always gives the same id, on every target of the site. Translations have their own uid in TYPO3 13 and 14 and so their own id; workspace versions use the uid of their live record (`t3ver_oid`).
+
+The namespace is configured per site (user decision). Two installations publishing to the same server, for example a test copy of a database, must use different namespaces, or their ids collide; a copy that should keep addressing the same content keeps the namespace. Changing the namespace of a site makes every id new; the old pages and items stay on the targets until they are removed.
+
+A UUID cannot be turned back into table and uid. The publication record stores the id next to table, uid and target and serves as the lookup for everything that was published.
+
+Alternatives: a UUID field in every published table needs TCA changes in third-party tables and is copied with the record unless excluded, which risks duplicate ids; a separate lookup table (uuid, table, uid) needs upkeep for copies and deletions. Both pay off only if uids are not stable, for example when content is moved between installations by an import that assigns new uids. A lookup table can be added then, filled with the derived ids, without changing published ids.
+
+UUID version 5 is computed with PHP's `sha1` as defined in RFC 9562; no library is needed.
 
 ### One permission per target identifier, registered at boot
 

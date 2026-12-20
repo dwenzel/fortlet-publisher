@@ -22,6 +22,21 @@ Each site SHALL declare its Fortlet targets in its site configuration under the 
 - **WHEN** the targets of site B are requested
 - **THEN** no target is reported
 
+### Requirement: Id namespace per site
+Each site that configures targets SHALL declare a UUID under the key `fortletIdNamespace` next to `fortletTargets`. It is the namespace from which the Fortlet ids of the site's records are derived. If it is missing or not a valid UUID, none of the site's targets SHALL be usable, and the reason SHALL be reported with the site.
+
+#### Scenario: Namespace configured
+- **WHEN** a site configures `fortletIdNamespace: 3f1c0d2a-6b7e-4c55-9a41-0d6f2b8e7c10` and two targets
+- **THEN** both targets are usable and the site's namespace is that UUID
+
+#### Scenario: Namespace missing
+- **WHEN** a site configures targets but no `fortletIdNamespace`
+- **THEN** none of its targets is usable, and the error names the site and the missing namespace
+
+#### Scenario: Namespace not a UUID
+- **WHEN** a site configures `fortletIdNamespace: preview`
+- **THEN** none of its targets is usable, and the error names the site and the invalid namespace
+
 ### Requirement: API keys can come from the environment
 The API key of a target SHALL accept the `%env(NAME)%` placeholder of the site configuration, so that the key is not stored in files under version control or in the database. The extension SHALL NOT write API keys to logs, publication records or error messages.
 

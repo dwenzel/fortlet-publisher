@@ -7,6 +7,7 @@ Publishing from TYPO3 to Fortlet needs three things before any content can be se
 ## What Changes
 
 - Targets are configured per site in the TYPO3 site configuration: an identifier, a label, the base URL of the Fortlet server and its API key. The API key is read from an environment variable through `%env()%`, so it does not have to be stored in files or the database.
+- Each site that has targets also declares a UUID namespace, `fortletIdNamespace`, next to its targets. The Fortlet id of a record is derived from it as a UUID version 5 of the table and the live uid, so ids are stable without being stored in the records, equal on every target of the site, and different between installations with different namespaces.
 - Each target identifier becomes a permission that can be granted to backend user groups. Only admins and members of a group with that permission may publish to the target.
 - A client sends one page (with its embedded items) or one independent item per request to a target, and removes them again, using the existing backend endpoints of the Fortlet API (version 1.0.0, `spec/feServerAPI.yaml` in the Fortlet server repository). It turns the answers into results the rest of the extension can act on: success, validation errors with their locations, authentication errors, conflicts and transport errors. The client is used through an interface, so that a batch endpoint planned on the server side can replace it later without changing its callers.
 - Every successful publication is recorded locally, per record and target: when it was published and a checksum of the data that was sent. Failed attempts are recorded with their error. From this record a publishing status per target is derived: not published, published, or changed since publication.
@@ -19,6 +20,7 @@ Out of scope: the mapping from TYPO3 records to Fortlet pages and items, and eve
 ### New Capabilities
 - `publishing-targets`: configuration of Fortlet targets per site and the permission to publish to each target.
 - `target-client`: sending pages and independent items to a target and removing them, and reporting the outcome.
+- `fortlet-ids`: deterministic Fortlet ids of TYPO3 records, derived from the site's namespace, and the lookup of published ids.
 - `publication-status`: the local record of publications per record and target, and the status derived from it.
 
 ### Modified Capabilities
