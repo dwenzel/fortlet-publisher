@@ -8,8 +8,9 @@ a template set. This extension maps TYPO3 content to the page and item types of
 that template set and sends the data, without HTML, to the Fortlet backend API.
 
 Status: early development. Pages can be published one at a time from the page
-tree, the edit form, the page module and the list module; only their structure
-is sent so far, not their content.
+tree, the edit form, the page module and the list module, with their content
+as configured in a mapping file per site. Independent records, images and files
+are not published yet.
 
 ## Planned features
 
@@ -134,21 +135,146 @@ first. After an action the view reloads and shows the new state.
 
 The page tree shows for each page with a publication record, per target the
 user may publish to: published, edited since its publication (the page was
-saved after it was published), or the last attempt failed. Tree and
-buttons use the same rules. The status is read from the local records only;
-loading the tree or the buttons sends no requests to targets.
+saved after it was published, or one of its content elements was), or the last
+attempt failed. Tree and buttons use the same rules. The status is read from
+the local records only; loading the tree or the buttons sends no requests to
+targets. Changes to records the content only refers to, for example addresses,
+do not count as edits.
 
 ## Page data
 
-Until the content mapping is available, the extension sends only the
-structure of a page: id, parent, name, slug (the last segment of the URL
-path), the root flag, title and description as metadata, and on the root page
-the locale of the site's default language. No page type, data or slots are
-sent, so the target uses its default page type.
+Every page is sent with its structure: id, parent, name, slug (the last
+segment of the URL path), the root flag, title and description as metadata,
+and on the root page the locale of the site's default language.
+
+A site without a mapping file is published with this structure only; the
+target uses its default page type. With a mapping file, each page also gets
+a Fortlet page type, data, and slots holding its content elements as items.
+
+### Mapping file
+
+The site configuration names the file, as an extension path or a path
+relative to the project root:
+
+```yaml
+fortletMapping: 'EXT:my_sitepackage/Configuration/Fortlet/mapping.yaml'
+```
+
+The file maps page types (by their number) and content types (by their
+content type key) to the type names of the Fortlet template set, columns and
+nested content to slots, and fields to data properties:
+
+```yaml
+pages:
+  default:                          # page types without an own entry
+    type: page
+    slots:
+      main: { column: 0 }
+  types:
+    '120':
+      type: event
+      data:
+        start: { field: event_start, as: date }
+      slots:
+        main: { column: 0 }
+content:
+  types:
+    text:
+      type: text
+      data:
+        headline: header            # short for { field: header, as: text }
+        body: { field: bodytext, as: richtext }
+        more: { field: header_link, as: link }
+    two_columns:                    # a grid or container element
+      type: columns
+      slots:
+        left: { parentField: grid_parent, column: 201 }
+        right: { parentField: grid_parent, column: 202 }
+    accordion:                      # inline child records
+      type: accordion
+      slots:
+        panels:
+          relation: panels
+          type: panel
+          data: { title: title, body: { field: body, as: richtext } }
+    contacts:
+      type: contacts
+      data:
+        people:
+          field: addresses
+          as: records
+          data: { name: name, email: email }
+    shortcut:                       # replaced by the elements it refers to
+      include: records
+```
+
+The keys of the file are names of this installation; they are not part of the
+published data. A page type without own entry and without `default` cannot be
+published. Content elements of a type without entry are left out.
+
+A slot of a page is fed from a column. A slot of a content element is fed
+from the elements that name it in a parent field (optionally only those in one
+column), or from the records of a relation field, mapped to the given item
+type. Elements and records are sent in their order.
+
+Content elements that are hidden, outside their start and end time,
+restricted to user groups, of a type without entry, or in a column no slot is
+fed from are not published, with everything nested in them. The message after
+publishing says how many were left out and why. Images and files are not
+published yet.
+
+Items get ids derived from their table and uid, like pages. Elements included
+by another element get ids derived from both, so the same element can appear
+on several pages.
+
+A mapping file that is missing or invalid makes the site's pages not
+publishable; the message names the file and the location of the first problem.
+
+### Converters
+
+`as` names the converter that computes a property from its field; the default
+is `text`. `{ value: ... }` sets a fixed value.
+
+| Converter | Result | Options |
+|---|---|---|
+| `text` | the value as a string | |
+| `integer`, `number` | a number; other values are left out | |
+| `boolean` | true for a set checkbox | |
+| `date` | ISO 8601, from a timestamp or a date field | `format`: `datetime` (default) or `date` |
+| `lines` | a list of the non-empty lines | |
+| `richtext` | markup with resolved links | |
+| `link` | the resolved address of a link field | |
+| `flexform` | a value of a FlexForm field | `path` (field name, e.g. `settings.limit`), `convert` (converter for the value) |
+| `records` | the related records as a list of objects | `data`: properties of each record |
+
+Links are resolved for the Fortlet site: pages of the same site become their
+path there (for example `/about/team`), pages of other sites and files their
+public URLs; external, mail and phone links stay as they are. Links that cannot
+be resolved are removed and their text is kept. Properties without a value
+(empty text, empty list) are left out.
+
+An installation adds a converter by implementing
+`Dwenzel\FortletPublisher\Mapping\Converter\Converter` in an autoconfigured
+service; its `name()` is the value of `as`.
+
+### Checking a mapping
+
+Before a page is sent, its page type, item types and slots are checked
+against the types the target defines; a page using something the target does
+not define is not sent, and the message names it. The console command checks
+a whole mapping file, and with a target also all its types and slots:
+
+```bash
+vendor/bin/typo3 fortlet:mapping:check <site> [<target>]
+```
+
+It ends with a non-zero exit code when it finds a problem.
+
+### Own page mapping
 
 The page data comes from the service
-`Dwenzel\FortletPublisher\Mapping\PageMapper`. An installation can provide
-its own implementation by aliasing the interface in its `Services.yaml`:
+`Dwenzel\FortletPublisher\Mapping\PageMapper`. An installation can replace it
+by aliasing the interface in its `Services.yaml`:
 
 ```yaml
 services:

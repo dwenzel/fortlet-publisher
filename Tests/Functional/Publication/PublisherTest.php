@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Tests\Functional\Publication;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
 use Dwenzel\FortletPublisher\Client\TargetClient;
+use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
@@ -76,6 +77,11 @@ final class PublisherTest extends FunctionalTestCase
             public function removeItem(Target $target, string $id): Outcome
             {
                 return $this->test->nextOutcome();
+            }
+
+            public function types(Target $target): TypeList
+            {
+                return new TypeList([]);
             }
         };
 

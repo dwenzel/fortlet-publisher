@@ -1,0 +1,301 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping;
+
+use Doctrine\DBAL\ArrayParameterType;
+use Doctrine\DBAL\ParameterType;
+use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
+use Dwenzel\FortletPublisher\Mapping\Configuration\SlotMapping;
+use Dwenzel\FortletPublisher\Mapping\Configuration\TypeMapping;
+use TYPO3\CMS\Core\Database\ConnectionPool;
+use TYPO3\CMS\Core\Site\Entity\Site;
+
+/**
+ * Builds the slots of a page from its content elements: each slot gets the
+ * elements of its column in their order, as items with type, name, data and
+ * slots of their own. Slots of items are fed from elements that name the
+ * item as parent, or from related records.
+ *
+ * An element of a type with an include field is replaced by the elements
+ * it refers to. Their ids, and the ids of everything nested in them, are
+ * derived from the including element as well, so the same element can be
+ * included on several pages. A cycle of includes is cut at its first
+ * repetition.
+ *
+ * Elements that are hidden, outside their start and end time, restricted
+ * to user groups, of a content type without mapping, or in a column no slot
+ * is fed from are left out with everything nested in them, and counted by
+ * reason.
+ */
+final class ContentTreeBuilder
+{
+    public const CONTENT_TABLE = 'tt_content';
+    public const LEFT_OUT_UNMAPPED = 'unmapped';
+    public const LEFT_OUT_NO_SLOT = 'noSlot';
+
+    /** @var array<int, list<array<string, mixed>>> content elements by page uid */
+    private array $elements = [];
+
+    /** @var array<string, int> */
+    private array $leftOut = [];
+
+    /** @var list<int> uids of the elements whose includes are being resolved */
+    private array $including = [];
+
+    private MappingConfiguration $mapping;
+    private Site $site;
+    private string $namespace;
+
+    public function __construct(
+        private readonly ConnectionPool $connectionPool,
+        private readonly FortletIdGenerator $idGenerator,
+        private readonly DataMapper $dataMapper,
+        private readonly RecordVisibility $visibility,
+        private readonly RelationResolver $relations,
+    ) {}
+
+    /**
+     * @param array<string, mixed> $page the page record
+     */
+    public function build(array $page, TypeMapping $pageMapping, MappingConfiguration $mapping, Site $site, string $namespace): ContentTree
+    {
+        $this->elements = [];
+        $this->leftOut = [];
+        $this->including = [];
+        $this->mapping = $mapping;
+        $this->site = $site;
+        $this->namespace = $namespace;
+
+        $topLevel = array_values(array_filter(
+            $this->elementsOn(Tca::int($page['uid'] ?? null)),
+            fn(array $element): bool => !$this->hasParent($element),
+        ));
+        $columns = [];
+        $slots = [];
+        foreach ($pageMapping->slots as $name => $slot) {
+            if ($slot->relation !== null) {
+                $slots[$name] = $this->relatedItems('pages', $page, $slot);
+                continue;
+            }
+            $columns[] = $slot->column;
+            $slots[$name] = $this->items(array_values(array_filter(
+                $topLevel,
+                static fn(array $element): bool => Tca::int($element['colPos'] ?? null) === $slot->column,
+            )));
+        }
+        foreach ($topLevel as $element) {
+            if (!in_array(Tca::int($element['colPos'] ?? null), $columns, true)
+                && $this->visibility->leftOutReason(self::CONTENT_TABLE, $element) === null
+            ) {
+                $this->count(self::LEFT_OUT_NO_SLOT);
+            }
+        }
+
+        return new ContentTree($slots, $this->leftOut);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $elements
+     * @return list<array<string, mixed>>
+     */
+    private function items(array $elements): array
+    {
+        $items = [];
+        foreach ($elements as $element) {
+            array_push($items, ...$this->itemsOf($element));
+        }
+
+        return $items;
+    }
+
+    /**
+     * The item of an element, or the items of the elements it includes.
+     *
+     * @param array<string, mixed> $element
+     * @return list<array<string, mixed>>
+     */
+    private function itemsOf(array $element): array
+    {
+        $reason = $this->visibility->leftOutReason(self::CONTENT_TABLE, $element);
+        if ($reason !== null) {
+            $this->count($reason);
+
+            return [];
+        }
+        $contentType = $element['CType'] ?? '';
+        $typeMapping = $this->mapping->forContentType(is_string($contentType) ? $contentType : '');
+        if ($typeMapping === null) {
+            $this->count(self::LEFT_OUT_UNMAPPED);
+
+            return [];
+        }
+        if ($typeMapping->include !== null) {
+            return $this->included($element, $typeMapping->include);
+        }
+
+        return [$this->item(self::CONTENT_TABLE, $element, (string)$typeMapping->type, $typeMapping->data, $typeMapping->slots)];
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, \Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping> $data
+     * @param array<string, SlotMapping> $slots
+     * @return array<string, mixed>
+     */
+    private function item(string $table, array $record, string $type, array $data, array $slots): array
+    {
+        $item = ['id' => $this->id($table, Tca::int($record['uid'] ?? null)), 'type' => $type];
+        $nameField = $table === self::CONTENT_TABLE ? 'header' : Tca::ctrlField($table, 'label');
+        $name = $nameField !== null ? ($record[$nameField] ?? '') : '';
+        if (is_scalar($name) && trim((string)$name) !== '') {
+            $item['name'] = trim((string)$name);
+        }
+        $values = $this->dataMapper->map($table, $record, $data, $this->site);
+        if ($values !== []) {
+            $item['data'] = $values;
+        }
+        $children = [];
+        foreach ($slots as $name => $slot) {
+            $children[$name] = $slot->relation !== null
+                ? $this->relatedItems($table, $record, $slot)
+                : $this->nested($record, $slot);
+        }
+        if ($children !== []) {
+            $item['slots'] = $children;
+        }
+
+        return $item;
+    }
+
+    /**
+     * Content elements that name the holder as parent, optionally in one column.
+     *
+     * @param array<string, mixed> $holder
+     * @return list<array<string, mixed>>
+     */
+    private function nested(array $holder, SlotMapping $slot): array
+    {
+        if ($slot->parentField === null) {
+            return [];
+        }
+        $uid = Tca::int($holder['uid'] ?? null);
+
+        return $this->items(array_values(array_filter(
+            $this->elementsOn(Tca::int($holder['pid'] ?? null)),
+            static fn(array $element): bool => Tca::int($element[$slot->parentField] ?? null) === $uid
+                && ($slot->column === null || Tca::int($element['colPos'] ?? null) === $slot->column),
+        )));
+    }
+
+    /**
+     * Records related to the holder, each as an item of the slot's type.
+     *
+     * @param array<string, mixed> $holder
+     * @return list<array<string, mixed>>
+     */
+    private function relatedItems(string $table, array $holder, SlotMapping $slot): array
+    {
+        $items = [];
+        foreach ($this->relations->related($table, $holder, (string)$slot->relation) as $related) {
+            $reason = $this->visibility->leftOutReason($related['table'], $related['record']);
+            if ($reason !== null) {
+                $this->count($reason);
+                continue;
+            }
+            $items[] = $this->item($related['table'], $related['record'], (string)$slot->itemType, $slot->data, $slot->slots);
+        }
+
+        return $items;
+    }
+
+    /**
+     * @param array<string, mixed> $element
+     * @return list<array<string, mixed>>
+     */
+    private function included(array $element, string $field): array
+    {
+        $uid = Tca::int($element['uid'] ?? null);
+        if (in_array($uid, $this->including, true)) {
+            return [];
+        }
+        $this->including[] = $uid;
+        $items = [];
+        foreach ($this->relations->related(self::CONTENT_TABLE, $element, $field) as $related) {
+            if ($related['table'] !== self::CONTENT_TABLE) {
+                $this->count(self::LEFT_OUT_UNMAPPED);
+                continue;
+            }
+            if (!in_array(Tca::int($related['record']['uid'] ?? null), $this->including, true)) {
+                array_push($items, ...$this->itemsOf($related['record']));
+            }
+        }
+        array_pop($this->including);
+
+        return $items;
+    }
+
+    /**
+     * The id of a record; inside included elements derived from the chain of including elements.
+     */
+    private function id(string $table, int $uid): string
+    {
+        if ($this->including === []) {
+            return $this->idGenerator->forUid($this->namespace, $table, $uid);
+        }
+        $chain = array_map(static fn(int $including): string => self::CONTENT_TABLE . ':' . $including, $this->including);
+
+        return $this->idGenerator->uuid5($this->namespace, implode('/', $chain) . '/' . $table . ':' . $uid);
+    }
+
+    /**
+     * @param array<string, mixed> $element
+     */
+    private function hasParent(array $element): bool
+    {
+        foreach ($this->mapping->parentFields() as $field) {
+            if (Tca::int($element[$field] ?? null) > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Live content elements of a page in the default language or all languages, in their order.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function elementsOn(int $pageUid): array
+    {
+        if (isset($this->elements[$pageUid])) {
+            return $this->elements[$pageUid];
+        }
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable(self::CONTENT_TABLE);
+        $queryBuilder->getRestrictions()->removeAll();
+        $expr = $queryBuilder->expr();
+        $rows = $queryBuilder
+            ->select('*')
+            ->from(self::CONTENT_TABLE)
+            ->where(
+                $expr->eq('pid', $queryBuilder->createNamedParameter($pageUid, ParameterType::INTEGER)),
+                $expr->eq('deleted', 0),
+                $expr->eq('t3ver_wsid', 0),
+                $expr->in('sys_language_uid', $queryBuilder->createNamedParameter([0, -1], ArrayParameterType::INTEGER)),
+            )
+            ->orderBy('sorting')
+            ->addOrderBy('uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        return $this->elements[$pageUid] = $rows;
+    }
+
+    private function count(string $reason): void
+    {
+        $this->leftOut[$reason] = ($this->leftOut[$reason] ?? 0) + 1;
+    }
+}

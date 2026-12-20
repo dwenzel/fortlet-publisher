@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Tests\Functional\Command;
+
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\TypeList;
+use Dwenzel\FortletPublisher\Command\CheckMappingCommand;
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Mapping\TypeCheck;
+use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use PHPUnit\Framework\Attributes\Test;
+use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Tester\CommandTester;
+use TYPO3\CMS\Core\Site\SiteFinder;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+
+final class CheckMappingCommandTest extends FunctionalTestCase
+{
+    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+
+    protected array $pathsToLinkInTestInstance = [
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
+    ];
+
+    private FakeTargetClient $client;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->client = new FakeTargetClient();
+    }
+
+    /**
+     * @param array<string, string> $arguments
+     * @return array{int, string}
+     */
+    private function check(array $arguments): array
+    {
+        $tester = new CommandTester(new CheckMappingCommand(
+            $this->get(SiteFinder::class),
+            $this->get(MappingRegistry::class),
+            $this->get(TargetRegistry::class),
+            $this->client,
+            new TypeCheck(),
+        ));
+        $status = $tester->execute($arguments);
+
+        return [$status, (string)preg_replace('/\s+/', ' ', $tester->getDisplay())];
+    }
+
+    /**
+     * The types the example mapping uses; without the slot "aside" of "article" if incomplete.
+     */
+    private static function types(bool $complete): TypeList
+    {
+        $slots = static fn(string ...$names): array => array_fill_keys($names, []);
+
+        return TypeList::fromSummaries([
+            ['kind' => 'page', 'name' => 'page', 'slots' => $slots('main', 'aside')],
+            ['kind' => 'page', 'name' => 'article', 'slots' => $complete ? $slots('main', 'aside') : $slots('main')],
+            ['kind' => 'item', 'name' => 'text', 'slots' => []],
+            ['kind' => 'item', 'name' => 'columns', 'slots' => $slots('left', 'right')],
+            ['kind' => 'item', 'name' => 'accordion', 'slots' => $slots('panels')],
+            ['kind' => 'item', 'name' => 'panel', 'slots' => []],
+            ['kind' => 'item', 'name' => 'contact', 'slots' => []],
+            ...($complete ? [['kind' => 'item', 'name' => 'rich', 'slots' => []]] : []),
+        ]);
+    }
+
+    #[Test]
+    public function validMappingWithoutTarget(): void
+    {
+        [$status, $output] = $this->check(['site' => 'content']);
+
+        self::assertSame(Command::SUCCESS, $status);
+        self::assertStringContainsString('is valid', $output);
+        self::assertSame(0, $this->client->typeRequests);
+    }
+
+    #[Test]
+    public function invalidMappingListsEveryProblem(): void
+    {
+        [$status, $output] = $this->check(['site' => 'broken']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('has 2 problem(s)', $output);
+        self::assertStringContainsString('pages.default.type:', $output);
+        self::assertStringContainsString('content.types.text.data.intro.as:', $output);
+    }
+
+    #[Test]
+    public function mappingThatFitsTheTarget(): void
+    {
+        $this->client->types = self::types(true);
+
+        [$status, $output] = $this->check(['site' => 'content', 'target' => 'preview']);
+
+        self::assertSame(Command::SUCCESS, $status, $output);
+        self::assertStringContainsString('Preview defines all its types and slots', $output);
+    }
+
+    #[Test]
+    public function typesAndSlotsMissingOnTheTarget(): void
+    {
+        $this->client->types = self::types(false);
+
+        [$status, $output] = $this->check(['site' => 'content', 'target' => 'preview']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('pages.types.1.slots.aside: the page type "article" has no slot "aside"', $output);
+        self::assertStringContainsString('content.types.fortlet_rich.type: the target defines no item type "rich"', $output);
+    }
+
+    #[Test]
+    public function unreachableTarget(): void
+    {
+        $this->client->types = Outcome::failed(null, 'Connection refused');
+
+        [$status, $output] = $this->check(['site' => 'content', 'target' => 'preview']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('could not be read: Connection refused', $output);
+    }
+
+    #[Test]
+    public function unknownSiteTargetAndSiteWithoutMapping(): void
+    {
+        self::assertSame(Command::FAILURE, $this->check(['site' => 'nowhere'])[0]);
+        self::assertSame(Command::FAILURE, $this->check(['site' => 'content', 'target' => 'production'])[0]);
+        [$status, $output] = $this->check(['site' => 'main']);
+        self::assertSame(Command::SUCCESS, $status);
+        self::assertStringContainsString('has no mapping file', $output);
+    }
+}

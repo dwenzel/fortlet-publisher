@@ -30,7 +30,7 @@ services:
     public: true
 
   Dwenzel\FortletPublisher\Mapping\PageMapper:
-    alias: Dwenzel\FortletPublisher\Mapping\StructurePageMapper
+    alias: Dwenzel\FortletPublisher\Mapping\ConfiguredPageMapper
     public: true
 
   Dwenzel\FortletPublisher\Controller\PageActionController:
@@ -40,4 +40,11 @@ services:
     public: true
 
   Dwenzel\FortletPublisher\Backend\PublishButtons:
+    public: true
+
+  Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry:
+    arguments:
+      $converters: !tagged_iterator fortlet.converter
+
+  Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry:
     public: true

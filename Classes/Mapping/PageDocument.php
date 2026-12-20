@@ -13,11 +13,13 @@ final readonly class PageDocument
 {
     /**
      * @param array<string, mixed> $document
+     * @param array<string, int> $leftOut number of content elements not published, by reason
      */
     public function __construct(
         public RecordReference $source,
         public string $siteIdentifier,
         public string $fortletId,
         public array $document,
+        public array $leftOut = [],
     ) {}
 }

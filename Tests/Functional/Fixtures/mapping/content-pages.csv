@@ -1,0 +1,12 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","description","abstract","lastUpdated","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,40,0,"Start","/",1,0,"","Welcome",1803889800,0,0,1,0,1
+,41,40,"News","/news",1,0,"","Latest news",0,0,0,0,0,1
+,42,40,"Event","/event",116,0,"","An event",0,0,0,0,0,1
+,50,0,"Broken","/",1,0,"","",0,0,0,1,0,1
+,60,0,"Missing","/",1,0,"","",0,0,0,1,0,1
+,70,0,"Strict","/",1,0,"","",0,0,0,1,0,1
+,71,70,"Event","/event",116,0,"","",0,0,0,0,0,1
+,43,40,"Nested","/nested",1,0,"","",0,0,0,0,0,1
+,44,40,"Gone","/gone",1,0,"","",0,0,0,0,1,1
+,45,40,"Links","/links",1,0,"","",0,0,0,0,0,1

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Tests\Unit\Client;
 
 use Dwenzel\FortletPublisher\Client\HttpTargetClient;
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
@@ -344,5 +346,36 @@ final class HttpTargetClientTest extends UnitTestCase
         self::assertSame(['info', 'warning'], array_column($this->logs, 'level'));
         self::assertSame('preview', $this->logs[1]['context']['target']);
         self::assertSame(500, $this->logs[1]['context']['status']);
+    }
+
+    #[Test]
+    public function typesAreReadWithTheirSlots(): void
+    {
+        $this->answers = [new Response(200, ['Content-Type' => 'application/json'], (string)json_encode([
+            ['name' => 'article', 'kind' => 'page', 'base' => null, 'slots' => ['main' => new \stdClass()], 'delivery' => 'template', 'template' => null],
+            ['name' => 'text', 'kind' => 'item', 'base' => null, 'slots' => new \stdClass(), 'delivery' => 'template', 'template' => null],
+        ]))];
+
+        $types = $this->subject()->types($this->target);
+
+        self::assertInstanceOf(TypeList::class, $types);
+        self::assertSame('GET', $this->requests[0]['method']);
+        self::assertSame('https://preview.example.org/api/v1/types', $this->requests[0]['uri']);
+        self::assertTrue($types->has('page', 'article'));
+        self::assertTrue($types->hasSlot('page', 'article', 'main'));
+        self::assertFalse($types->hasSlot('page', 'article', 'aside'));
+        self::assertTrue($types->has('item', 'text'));
+        self::assertFalse($types->has('page', 'text'), 'kinds are separate');
+    }
+
+    #[Test]
+    public function typesOfAnUnreachableTarget(): void
+    {
+        $this->answers = [new ConnectException('Connection refused', new Request('GET', 'https://preview.example.org/api/v1/types'))];
+
+        $types = $this->subject()->types($this->target);
+
+        self::assertInstanceOf(Outcome::class, $types);
+        self::assertNull($types->statusCode);
     }
 }

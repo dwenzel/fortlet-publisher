@@ -1,0 +1,132 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Tests\Unit\Mapping\Converter;
+
+use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\DataMapper;
+use Dwenzel\FortletPublisher\Tests\Unit\Mapping\BuiltInConverters;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+use TYPO3\CMS\Core\Site\Entity\Site;
+
+final class ConvertersTest extends TestCase
+{
+    private string $timezone;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->timezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Berlin');
+    }
+
+    protected function tearDown(): void
+    {
+        date_default_timezone_set($this->timezone);
+        parent::tearDown();
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, PropertyMapping> $properties
+     * @return array<string, mixed>
+     */
+    private static function map(array $record, array $properties): array
+    {
+        return (new DataMapper(BuiltInConverters::registry()))
+            ->map('tt_content', $record, $properties, new Site('main', 1, []));
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    private static function convert(string $converter, mixed $value, array $options = []): mixed
+    {
+        return self::map(['field' => $value], ['value' => new PropertyMapping('value', 'field', $converter, $options)])['value'] ?? null;
+    }
+
+    /**
+     * @return array<string, array{string, mixed, mixed, 3?: array<string, mixed>}>
+     */
+    public static function conversions(): array
+    {
+        $flexForm = '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><T3FlexForms><data>'
+            . '<sheet index="sDEF"><language index="lDEF"><field index="settings.title"><value index="vDEF">News</value></field></language></sheet>'
+            . '<sheet index="extra"><language index="lDEF"><field index="settings.limit"><value index="vDEF">5</value></field></language></sheet>'
+            . '</data></T3FlexForms>';
+
+        return [
+            'text' => ['text', 'Hello', 'Hello'],
+            'text from number' => ['text', 42, '42'],
+            'empty text is left out' => ['text', '', null],
+            'integer' => ['integer', '12', 12],
+            'integer zero is a value' => ['integer', '0', 0],
+            'not an integer' => ['integer', 'twelve', null],
+            'number' => ['number', '2.5', 2.5],
+            'boolean set' => ['boolean', 1, true],
+            'boolean unset' => ['boolean', '0', false],
+            'date and time from timestamp' => ['date', 1803889800, '2027-03-01T09:30:00+01:00'],
+            'date from timestamp' => ['date', 1803889800, '2027-03-01', ['format' => 'date']],
+            'date from native field' => ['date', '2027-03-01 09:30:00', '2027-03-01T09:30:00+01:00'],
+            'empty timestamp' => ['date', 0, null],
+            'empty native date' => ['date', '0000-00-00 00:00:00', null],
+            'lines' => ['lines', "Berlin\r\n  Hamburg \n\nMunich", ['Berlin', 'Hamburg', 'Munich']],
+            'no lines' => ['lines', "\n \n", null],
+            'flexform value' => ['flexform', $flexForm, 'News', ['path' => 'settings.title']],
+            'flexform value converted, from another sheet' => ['flexform', $flexForm, 5, ['path' => 'settings.limit', 'convert' => 'integer']],
+            'flexform without the field' => ['flexform', $flexForm, null, ['path' => 'settings.order']],
+            'empty flexform' => ['flexform', '', null, ['path' => 'settings.title']],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $options
+     */
+    #[Test]
+    #[DataProvider('conversions')]
+    public function converts(string $converter, mixed $value, mixed $expected, array $options = []): void
+    {
+        self::assertSame($expected, self::convert($converter, $value, $options));
+    }
+
+    #[Test]
+    public function fixedValuesAndMissingFields(): void
+    {
+        self::assertSame(
+            ['kind' => 'plain', 'headline' => 'Hello'],
+            self::map(['header' => 'Hello'], [
+                'kind' => new PropertyMapping('kind', null, 'text', [], true, 'plain'),
+                'headline' => new PropertyMapping('headline', 'header', 'text'),
+                'subline' => new PropertyMapping('subline', 'subheader', 'text'),
+            ]),
+        );
+    }
+
+    #[Test]
+    public function registryKnowsConvertersByName(): void
+    {
+        $registry = BuiltInConverters::registry();
+
+        self::assertSame(['boolean', 'date', 'flexform', 'integer', 'lines', 'number', 'text'], $registry->names());
+        self::assertTrue($registry->has('text'));
+        self::assertFalse($registry->has('markdown'));
+        $this->expectException(\InvalidArgumentException::class);
+        $registry->get('markdown');
+    }
+
+    #[Test]
+    public function flexformNamesAnotherConverter(): void
+    {
+        $registry = BuiltInConverters::registry();
+        $flexform = $registry->get('flexform');
+
+        self::assertSame([], $flexform->validate(new PropertyMapping('x', 'f', 'flexform', ['path' => 'a', 'convert' => 'integer']), $registry));
+        self::assertSame(
+            ['the option "convert" names a converter other than "flexform"'],
+            $flexform->validate(new PropertyMapping('x', 'f', 'flexform', ['path' => 'a', 'convert' => 'flexform']), $registry),
+        );
+    }
+}

@@ -1,0 +1,9 @@
+pages:
+  default:
+    type: Page
+content:
+  types:
+    text:
+      type: text
+      data:
+        intro: { field: bodytext, as: markdown }

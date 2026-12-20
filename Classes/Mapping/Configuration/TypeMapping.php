@@ -1,0 +1,26 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping\Configuration;
+
+/**
+ * The Fortlet type, data and slots of a page type or a content type.
+ *
+ * A content type with an include field has no type of its own: it is
+ * replaced by the content elements it refers to.
+ */
+final readonly class TypeMapping
+{
+    /**
+     * @param array<string, PropertyMapping> $data
+     * @param array<string, SlotMapping> $slots
+     */
+    public function __construct(
+        public string $location,
+        public ?string $type,
+        public array $data = [],
+        public array $slots = [],
+        public ?string $include = null,
+    ) {}
+}

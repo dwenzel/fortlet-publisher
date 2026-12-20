@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Tests\Functional\Controller;
 
 use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Controller\PageActionController;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
@@ -44,6 +46,8 @@ final class PageActionControllerTest extends FunctionalTestCase
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/be_users.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-pages.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-elements.csv');
         $this->client = new FakeTargetClient();
     }
 
@@ -66,6 +70,8 @@ final class PageActionControllerTest extends FunctionalTestCase
             new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
             $this->get(FortletIdGenerator::class),
             $this->get(LanguageServiceFactory::class),
+            $this->client,
+            new TypeCheck(),
         );
         $response = $controller->handle(
             (new ServerRequest('https://www.example.org/typo3/ajax/fortlet-publisher/page', 'POST'))->withParsedBody($body),
@@ -229,5 +235,68 @@ final class PageActionControllerTest extends FunctionalTestCase
         self::assertSame([], $this->client->requests);
         self::assertFalse($this->recorded(3, 'production'));
         self::assertFalse($this->recorded(3, 'preview'));
+    }
+
+    private static function contentTypes(bool $complete): TypeList
+    {
+        return TypeList::fromSummaries([
+            ['name' => 'article', 'kind' => 'page', 'slots' => $complete ? ['main' => [], 'aside' => []] : ['main' => []]],
+            ['name' => 'page', 'kind' => 'page', 'slots' => ['main' => [], 'aside' => []]],
+            ...($complete ? [['name' => 'text', 'kind' => 'item', 'slots' => []]] : []),
+        ]);
+    }
+
+    #[Test]
+    public function pageIsCheckedAgainstTheTargetsTypes(): void
+    {
+        $this->client->types = self::contentTypes(false);
+
+        [$status, $answer] = $this->request(self::ADMIN, ['page' => 41, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertFalse($answer['success']);
+        self::assertStringContainsString(
+            'Preview does not define: the slot "aside" of the type "article", the item type "text".',
+            $answer['message'],
+        );
+        self::assertSame([], $this->client->requests, 'nothing is sent');
+    }
+
+    #[Test]
+    public function unreachableTargetWhileReadingTypes(): void
+    {
+        $this->client->types = Outcome::failed(null, 'Connection refused');
+
+        [, $answer] = $this->request(self::ADMIN, ['page' => 41, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertFalse($answer['success']);
+        self::assertStringContainsString('could not be reached', $answer['message']);
+        self::assertSame([], $this->client->requests);
+    }
+
+    #[Test]
+    public function successNamesTheElementsLeftOut(): void
+    {
+        $this->client->types = self::contentTypes(true);
+
+        [, $answer] = $this->request(self::ADMIN, ['page' => 41, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertTrue($answer['success'], $answer['message']);
+        self::assertStringContainsString('6 content elements were not published:', $answer['message']);
+        self::assertStringContainsString('1 hidden', $answer['message']);
+        self::assertStringContainsString('2 outside their start and end time', $answer['message']);
+        self::assertStringContainsString('1 restricted to user groups', $answer['message']);
+        self::assertStringContainsString('1 of a type without mapping', $answer['message']);
+        self::assertStringContainsString('1 in a column without slot', $answer['message']);
+        self::assertSame('publishPage', $this->client->requests[0][0] ?? null);
+    }
+
+    #[Test]
+    public function structureOnlyPagesAreNotChecked(): void
+    {
+        $this->request(self::ADMIN, ['page' => 1, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(0, $this->client->typeRequests);
+        self::assertSame('publishPage', $this->client->requests[0][0] ?? null);
     }
 }

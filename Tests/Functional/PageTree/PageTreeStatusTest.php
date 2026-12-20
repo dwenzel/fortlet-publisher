@@ -111,6 +111,46 @@ final class PageTreeStatusTest extends FunctionalTestCase
         self::assertSame(ContextualFeedbackSeverity::INFO, $status[0]->severity);
     }
 
+    /**
+     * @param array<string, int|string> $fields
+     */
+    private function contentElement(int $pid, int $tstamp, array $fields = []): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('tt_content')
+            ->insert('tt_content', ['pid' => $pid, 'CType' => 'text', 'tstamp' => $tstamp, ...$fields]);
+    }
+
+    #[Test]
+    public function contentChangedAfterPublication(): void
+    {
+        $this->published(3, 'preview');
+        $this->contentElement(3, self::PUBLISHED_AT - 50);
+        self::assertSame('Fortlet: Preview: published', $this->statusFor(self::EDITOR, 3)[3][0]->label, 'older content');
+
+        $this->contentElement(3, self::PUBLISHED_AT + 60);
+
+        self::assertSame('Fortlet: Preview: edited since publication', $this->statusFor(self::EDITOR, 3)[3][0]->label);
+    }
+
+    #[Test]
+    public function deletedContentCountsAsChange(): void
+    {
+        $this->published(3, 'preview');
+        $this->contentElement(3, self::PUBLISHED_AT + 60, ['deleted' => 1, 'hidden' => 1]);
+
+        self::assertSame('Fortlet: Preview: edited since publication', $this->statusFor(self::EDITOR, 3)[3][0]->label);
+    }
+
+    #[Test]
+    public function changedTranslationsDoNotCount(): void
+    {
+        $this->published(3, 'preview');
+        $this->contentElement(3, self::PUBLISHED_AT + 60, ['sys_language_uid' => 1]);
+        $this->contentElement(2, self::PUBLISHED_AT + 60);
+
+        self::assertSame('Fortlet: Preview: published', $this->statusFor(self::EDITOR, 3)[3][0]->label, 'translation and other page');
+    }
+
     #[Test]
     public function editedAfterPublication(): void
     {
