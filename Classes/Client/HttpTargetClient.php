@@ -1,0 +1,228 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Client;
+
+use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use GuzzleHttp\Exception\GuzzleException;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
+use TYPO3\CMS\Core\Http\RequestFactory;
+
+/**
+ * Sends one page or item per request to the backend endpoints of the
+ * Fortlet API 1.0.0.
+ *
+ * - Page: PUT /api/v1/backend/pages/{id}; if the target answers 404 the page
+ *   is new and is created with POST /api/v1/backend/pages.
+ * - Item: POST /api/v1/backend/items creates or replaces.
+ * - Removal: DELETE; 404 counts as success.
+ *
+ * Requests use TYPO3's HTTP settings (proxy, TLS) and time out after
+ * TIMEOUT seconds. The API key is sent in the X-Api-Key header and is never
+ * part of an outcome message or a log entry.
+ */
+final readonly class HttpTargetClient implements TargetClient
+{
+    public const TIMEOUT = 10.0;
+    public const MAX_MESSAGE_LENGTH = 500;
+
+    private const PAGES = '/api/v1/backend/pages';
+    private const ITEMS = '/api/v1/backend/items';
+
+    public function __construct(
+        private RequestFactory $requestFactory,
+        private CanonicalJson $json,
+        private LoggerInterface $logger,
+    ) {}
+
+    public function publishPage(Target $target, string $id, array|\stdClass|\JsonSerializable $page): Outcome
+    {
+        $body = $this->encode($target, $page);
+        if ($body instanceof Outcome) {
+            return $body;
+        }
+
+        $response = $this->send($target, 'PUT', self::PAGES . '/' . rawurlencode($id), $body);
+        if ($response instanceof ResponseInterface && $response->getStatusCode() === 404) {
+            $response = $this->send($target, 'POST', self::PAGES, $body);
+        }
+
+        return $this->report($target, 'publish page ' . $id, $this->outcome($response));
+    }
+
+    public function publishItem(Target $target, string $id, array|\stdClass|\JsonSerializable $item): Outcome
+    {
+        $body = $this->encode($target, $item);
+        if ($body instanceof Outcome) {
+            return $body;
+        }
+
+        return $this->report($target, 'publish item ' . $id, $this->outcome($this->send($target, 'POST', self::ITEMS, $body)));
+    }
+
+    public function removePage(Target $target, string $id): Outcome
+    {
+        return $this->report($target, 'remove page ' . $id, $this->removal($this->send($target, 'DELETE', self::PAGES . '/' . rawurlencode($id))));
+    }
+
+    public function removeItem(Target $target, string $id): Outcome
+    {
+        return $this->report($target, 'remove item ' . $id, $this->removal($this->send($target, 'DELETE', self::ITEMS . '/' . rawurlencode($id))));
+    }
+
+    /**
+     * @param array<string, mixed>|\stdClass|\JsonSerializable $data
+     */
+    private function encode(Target $target, array|\stdClass|\JsonSerializable $data): string|Outcome
+    {
+        try {
+            return $this->json->encode($data);
+        } catch (\JsonException $exception) {
+            return Outcome::failed(null, $this->clean($target, 'The data could not be encoded as JSON: ' . $exception->getMessage()));
+        }
+    }
+
+    /**
+     * @return ResponseInterface|Outcome the answer, or a failed outcome if there was none
+     */
+    private function send(Target $target, string $method, string $path, ?string $body = null): ResponseInterface|Outcome
+    {
+        $options = [
+            'headers' => [
+                'X-Api-Key' => $target->apiKey(),
+                'Accept' => 'application/json',
+            ],
+            'http_errors' => false,
+            'timeout' => self::TIMEOUT,
+            'connect_timeout' => self::TIMEOUT,
+        ];
+        if ($body !== null) {
+            $options['headers']['Content-Type'] = 'application/json';
+            $options['body'] = $body;
+        }
+
+        try {
+            return $this->requestFactory->request($target->url($path), $method, $options);
+        } catch (GuzzleException $exception) {
+            return Outcome::failed(null, $this->clean(
+                $target,
+                sprintf('Target "%s" (%s) could not be reached: %s', $target->identifier, $target->baseUrl, $exception->getMessage()),
+            ));
+        }
+    }
+
+    private function outcome(ResponseInterface|Outcome $response): Outcome
+    {
+        if ($response instanceof Outcome) {
+            return $response;
+        }
+        $status = $response->getStatusCode();
+        $answer = $this->answer($response);
+
+        return match (true) {
+            $status >= 200 && $status < 300 => Outcome::success($status),
+            $status === 400 => Outcome::rejected($status, $answer['message'], $answer['violations']),
+            $status === 401, $status === 403 => Outcome::notAuthorised($status, $answer['message']),
+            $status === 409 => Outcome::conflict($status, $answer['message']),
+            default => Outcome::failed($status, $answer['message']),
+        };
+    }
+
+    private function removal(ResponseInterface|Outcome $response): Outcome
+    {
+        if ($response instanceof ResponseInterface && $response->getStatusCode() === 404) {
+            return Outcome::success(404);
+        }
+
+        return $this->outcome($response);
+    }
+
+    /**
+     * Message and violations of an error answer ({error, violations: [{location, message}]}).
+     * Not shortened here: the API key is removed first, see clean().
+     *
+     * @return array{message: string, violations: list<Violation>}
+     */
+    private function answer(ResponseInterface $response): array
+    {
+        $body = (string)$response->getBody();
+        $fallback = trim($body) !== '' ? $body : $response->getReasonPhrase();
+        try {
+            $data = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return ['message' => $fallback, 'violations' => []];
+        }
+        if (!is_array($data)) {
+            return ['message' => $fallback, 'violations' => []];
+        }
+
+        $message = $data['error'] ?? $data['message'] ?? $fallback;
+        $violations = [];
+        foreach (is_array($data['violations'] ?? null) ? $data['violations'] : [] as $violation) {
+            if (is_array($violation) && is_string($violation['location'] ?? null) && is_string($violation['message'] ?? null)) {
+                $violations[] = new Violation($violation['location'], $violation['message']);
+            }
+        }
+
+        return ['message' => is_string($message) ? $message : $fallback, 'violations' => $violations];
+    }
+
+    private function report(Target $target, string $action, Outcome $outcome): Outcome
+    {
+        $outcome = $this->withoutKey($target, $outcome);
+        $context = [
+            'site' => $target->siteIdentifier,
+            'target' => $target->identifier,
+            'action' => $action,
+            'outcome' => $outcome->kind->value,
+            'status' => $outcome->statusCode,
+            'message' => $outcome->message,
+        ];
+        if ($outcome->isSuccess()) {
+            $this->logger->info('Fortlet {action} on target {target}: {outcome}', $context);
+        } else {
+            $this->logger->warning('Fortlet {action} on target {target}: {outcome} ({status}) {message}', $context);
+        }
+
+        return $outcome;
+    }
+
+    private function withoutKey(Target $target, Outcome $outcome): Outcome
+    {
+        $message = $this->clean($target, $outcome->message);
+        $violations = array_map(
+            fn(Violation $violation): Violation => new Violation($this->clean($target, $violation->location), $this->clean($target, $violation->message)),
+            $outcome->violations,
+        );
+
+        return match ($outcome->kind) {
+            OutcomeKind::Success => $outcome,
+            OutcomeKind::Rejected => Outcome::rejected((int)$outcome->statusCode, $message, $violations),
+            OutcomeKind::NotAuthorised => Outcome::notAuthorised((int)$outcome->statusCode, $message),
+            OutcomeKind::Conflict => Outcome::conflict((int)$outcome->statusCode, $message),
+            OutcomeKind::Failed => Outcome::failed($outcome->statusCode, $message),
+        };
+    }
+
+    /**
+     * Removes the API key from a text and shortens it.
+     */
+    private function clean(Target $target, string $text): string
+    {
+        $key = $target->apiKey();
+
+        return $this->shorten($key === '' ? $text : str_replace($key, '***', $text));
+    }
+
+    private function shorten(string $text): string
+    {
+        $text = trim($text);
+
+        return mb_strlen($text) > self::MAX_MESSAGE_LENGTH
+            ? mb_substr($text, 0, self::MAX_MESSAGE_LENGTH - 1) . '…'
+            : $text;
+    }
+}

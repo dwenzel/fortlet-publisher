@@ -16,10 +16,32 @@
 		"php": "~8.3.0 || ~8.4.0 || ~8.5.0",
 		"typo3/cms-core": "^13.4 || ^14.0"
 	},
+	"require-dev": {
+		"phpstan/extension-installer": "^1.4",
+		"phpstan/phpstan": "^2.1",
+		"phpunit/phpunit": "^11.5",
+		"saschaegerer/phpstan-typo3": "^2.1 || ^3.0",
+		"typo3/testing-framework": "^8.2 || ^9.0"
+	},
 	"autoload": {
 		"psr-4": {
 			"Dwenzel\\FortletPublisher\\": "Classes/"
 		}
+	},
+	"autoload-dev": {
+		"psr-4": {
+			"Dwenzel\\FortletPublisher\\Tests\\": "Tests/"
+		}
+	},
+	"config": {
+		"allow-plugins": {
+			"phpstan/extension-installer": true,
+			"typo3/class-alias-loader": true,
+			"typo3/cms-composer-installers": true
+		},
+		"bin-dir": ".Build/bin",
+		"sort-packages": true,
+		"vendor-dir": ".Build/vendor"
 	},
 	"extra": {
 		"typo3/cms": {
@@ -27,13 +49,9 @@
 			"web-dir": ".Build/Web"
 		}
 	},
-	"config": {
-		"allow-plugins": {
-			"typo3/class-alias-loader": true,
-			"typo3/cms-composer-installers": true
-		},
-		"bin-dir": ".Build/bin",
-		"sort-packages": true,
-		"vendor-dir": ".Build/vendor"
+	"scripts": {
+		"phpstan": "phpstan analyse --no-progress",
+		"test:functional": "phpunit -c Tests/Build/FunctionalTests.xml",
+		"test:unit": "phpunit -c Tests/Build/UnitTests.xml"
 	}
 }

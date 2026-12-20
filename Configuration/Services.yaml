@@ -1,0 +1,30 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+    public: false
+
+  Dwenzel\FortletPublisher\:
+    resource: '../Classes/*'
+
+  Dwenzel\FortletPublisher\Configuration\TargetRegistry:
+    public: true
+
+  Dwenzel\FortletPublisher\Permission\PublishPermission:
+    public: true
+
+  Dwenzel\FortletPublisher\Client\TargetClient:
+    alias: Dwenzel\FortletPublisher\Client\HttpTargetClient
+    public: true
+
+  Dwenzel\FortletPublisher\Publication\Publisher:
+    public: true
+
+  Dwenzel\FortletPublisher\Publication\PublicationRepository:
+    public: true
+
+  Dwenzel\FortletPublisher\Publication\PublicationStatusService:
+    public: true
+
+  Dwenzel\FortletPublisher\Identity\FortletIdGenerator:
+    public: true

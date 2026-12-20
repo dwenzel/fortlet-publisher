@@ -1,0 +1,12 @@
+rootPageId: 5
+base: 'https://invalid-namespace.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: preview
+fortletTargets:
+  - identifier: preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-a

@@ -1,0 +1,15 @@
+rootPageId: 3
+base: 'https://duplicate.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 8d1e2f3a-4b5c-4d6e-8f70-1a2b3c4d5e6f
+fortletTargets:
+  - identifier: preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-a
+  - identifier: preview
+    baseUrl: 'https://other.example.org'
+    apiKey: key-b

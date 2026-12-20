@@ -1,0 +1,11 @@
+rootPageId: 3
+base: 'https://c.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletTargets:
+  - identifier: unusable
+    baseUrl: 'https://unusable.example.org'
+    apiKey: key-c

@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Client;
+
+use Dwenzel\FortletPublisher\Configuration\Target;
+
+/**
+ * Writes pages and independent items to a Fortlet target and removes them.
+ *
+ * The data is sent as given; a page carries its embedded items in its
+ * slots. Implementations do not throw for answers of the target or for
+ * transport errors: every request ends in an Outcome.
+ *
+ * The current implementation sends one request per page or item. A batch
+ * implementation can replace it without changing callers.
+ */
+interface TargetClient
+{
+    /**
+     * Creates the page or replaces it.
+     *
+     * @param array<string, mixed>|\stdClass|\JsonSerializable $page
+     */
+    public function publishPage(Target $target, string $id, array|\stdClass|\JsonSerializable $page): Outcome;
+
+    /**
+     * Creates the independent item or replaces it.
+     *
+     * @param array<string, mixed>|\stdClass|\JsonSerializable $item
+     */
+    public function publishItem(Target $target, string $id, array|\stdClass|\JsonSerializable $item): Outcome;
+
+    /**
+     * Removing a page the target does not store counts as success.
+     */
+    public function removePage(Target $target, string $id): Outcome;
+
+    /**
+     * Removing an item the target does not store counts as success.
+     */
+    public function removeItem(Target $target, string $id): Outcome;
+}
