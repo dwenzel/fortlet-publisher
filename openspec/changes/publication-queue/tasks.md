@@ -10,8 +10,8 @@
 
 ## 3. Sending in the scheduled run
 
-- [ ] 3.1 After the reached times, map the queued entries of the site and target batch by batch: record a wait for pages starting later, fail entries of pages no longer publishable with the reason, count unchanged pages as sent without a request; send the rest through `BatchPlan` and `Publisher::batch`, update the entries after each batch, keep entries queued and stop on a failed batch request, finish jobs without queued entries, delete old jobs; verify with functional tests using the test client: 120 entries in three batches, an unchanged page, a page hidden after enqueueing, a page starting later, a rejected entry, an unreachable target followed by a second run, a removal job deepest first
-- [ ] 3.2 Add the queued entries sent and failed to the run report and the command output, failures with page and reason; verify with functional tests of the command
+- [x] 3.1 After the reached times, map the queued entries of the site and target batch by batch: record a wait for pages starting later, fail entries of pages no longer publishable with the reason, count unchanged pages as sent without a request; send the rest through `BatchPlan` and `Publisher::batch`, update the entries after each batch, keep entries queued and stop on a failed batch request, finish jobs without queued entries, delete old jobs; verify with functional tests using the test client: 120 entries in three batches, an unchanged page, a page hidden after enqueueing, a page starting later, a rejected entry, an unreachable target followed by a second run, a removal job deepest first
+- [x] 3.2 Add the queued entries sent and failed to the run report and the command output, failures with page and reason; verify with functional tests of the command
 
 ## 4. Backend
 

@@ -18,10 +18,10 @@ use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
- * Acts on the start and end times reached since the previous run; meant to run every few
- * minutes from the scheduler or cron.
+ * Acts on the start and end times reached since the previous run and sends queued entries;
+ * meant to run every few minutes from the scheduler or cron.
  */
-#[AsCommand(name: 'fortlet:publish:scheduled', description: 'Publish and remove the pages whose start or end times were reached since the previous run')]
+#[AsCommand(name: 'fortlet:publish:scheduled', description: 'Publish and remove the pages whose start or end times were reached since the previous run, and send queued jobs')]
 final class PublishScheduledCommand extends Command
 {
     public function __construct(
@@ -100,7 +100,7 @@ final class PublishScheduledCommand extends Command
                 $skipped[] = sprintf('%s: another run is in progress, skipped.', $where);
                 continue;
             }
-            $rows[] = [$site->getIdentifier(), $report->target->label, $report->published, $report->removed, $report->republished, count($report->failures)];
+            $rows[] = [$site->getIdentifier(), $report->target->label, $report->published, $report->removed, $report->republished, $report->queueSent, $report->queueFailed, count($report->failures)];
             foreach ($report->failures as [$page, $reason]) {
                 $failures[] = sprintf('%s: %s: %s', $where, $page, $reason);
             }
@@ -109,7 +109,7 @@ final class PublishScheduledCommand extends Command
             }
         }
         if ($rows !== []) {
-            $io->table(['Site', 'Target', 'Published', 'Removed', 'Republished', 'Failed'], $rows);
+            $io->table(['Site', 'Target', 'Published', 'Removed', 'Republished', 'Queue sent', 'Queue failed', 'Failed'], $rows);
         }
         if ($skipped !== []) {
             $io->note($skipped);
