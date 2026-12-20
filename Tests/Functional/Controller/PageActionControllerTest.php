@@ -1,0 +1,233 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Tests\Functional\Controller;
+
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\Violation;
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Controller\PageActionController;
+use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
+use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Publication\PublicationRepository;
+use Dwenzel\FortletPublisher\Publication\Publisher;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
+use TYPO3\CMS\Core\Site\SiteFinder;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+
+final class PageActionControllerTest extends FunctionalTestCase
+{
+    private const NAMESPACE = '3f1c0d2a-6b7e-4c55-9a41-0d6f2b8e7c10';
+    private const ADMIN = 1;
+    private const EDITOR = 2;
+    private const EDITOR_WITHOUT_PERMISSION = 3;
+
+    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+
+    protected array $pathsToLinkInTestInstance = [
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
+    ];
+
+    private FakeTargetClient $client;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/be_users.csv');
+        $this->client = new FakeTargetClient();
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     * @return array{int, array{success: bool, title: string, message: string, violations: list<array{location: string, message: string}>}, string}
+     */
+    private function request(?int $user, array $body): array
+    {
+        if ($user === null) {
+            unset($GLOBALS['BE_USER']);
+        } else {
+            $this->setUpBackendUser($user);
+        }
+        $controller = new PageActionController(
+            $this->get(SiteFinder::class),
+            $this->get(TargetRegistry::class),
+            $this->get(PublishPermission::class),
+            $this->get(PageMapper::class),
+            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
+            $this->get(FortletIdGenerator::class),
+            $this->get(LanguageServiceFactory::class),
+        );
+        $response = $controller->handle(
+            (new ServerRequest('https://www.example.org/typo3/ajax/fortlet-publisher/page', 'POST'))->withParsedBody($body),
+        );
+        $raw = (string)$response->getBody();
+        /** @var array{success: bool, title: string, message: string, violations: list<array{location: string, message: string}>} $json */
+        $json = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
+
+        return [$response->getStatusCode(), $json, $raw];
+    }
+
+    private function id(int $uid): string
+    {
+        return $this->get(FortletIdGenerator::class)->forUid(self::NAMESPACE, 'pages', $uid);
+    }
+
+    private function recorded(int $uid, string $target): bool
+    {
+        return $this->get(PublicationRepository::class)->find(new RecordReference('pages', $uid), $target) !== null;
+    }
+
+    #[Test]
+    public function publishSendsTheMappedPageAndRecordsItForThatTargetOnly(): void
+    {
+        [$status, $json] = $this->request(self::EDITOR, ['page' => '3', 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertTrue($json['success']);
+        self::assertStringContainsString('"Team"', $json['message']);
+        self::assertStringContainsString('Preview', $json['message']);
+        self::assertSame('publishPage', $this->client->requests[0][0]);
+        self::assertSame('preview', $this->client->requests[0][1]);
+        self::assertSame($this->id(3), $this->client->requests[0][2]);
+        self::assertSame($this->get(PageMapper::class)->map(3)->document, $this->client->requests[0][3]);
+        self::assertTrue($this->recorded(3, 'preview'));
+        self::assertFalse($this->recorded(3, 'production'));
+    }
+
+    #[Test]
+    public function removeDeletesThePageOnTheTargetAndForgetsTheRecord(): void
+    {
+        $this->request(self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'publish']);
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'remove']);
+
+        self::assertSame(200, $status);
+        self::assertTrue($json['success']);
+        self::assertSame(['removePage', 'preview', $this->id(3), null], $this->client->requests[1]);
+        self::assertFalse($this->recorded(3, 'preview'));
+    }
+
+    #[Test]
+    public function pageThatIsNotPublishableIsNotSent(): void
+    {
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 4, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertFalse($json['success']);
+        self::assertStringContainsString('Only standard pages are published.', $json['message']);
+        self::assertSame([], $this->client->requests);
+        self::assertFalse($this->recorded(4, 'preview'));
+    }
+
+    #[Test]
+    public function rejectionShowsTheTargetsMessageAndViolations(): void
+    {
+        $this->client->willAnswer(Outcome::rejected(400, 'Invalid page', [new Violation('/parent', 'parent page is not stored')]));
+
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertFalse($json['success']);
+        self::assertStringContainsString('"Team"', $json['message']);
+        self::assertStringContainsString('Preview rejected the page: Invalid page', $json['message']);
+        self::assertSame([['location' => '/parent', 'message' => 'parent page is not stored']], $json['violations']);
+        $record = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 3), 'preview');
+        self::assertNotNull($record);
+        self::assertTrue($record->hasFailure());
+    }
+
+    /**
+     * @return array<string, array{Outcome, string}>
+     */
+    public static function failures(): array
+    {
+        return [
+            'API key refused' => [Outcome::notAuthorised(401, 'Unauthorized'), 'Preview refused the API key.'],
+            'not reachable' => [Outcome::failed(null, 'Target "preview" (https://preview.example.org) could not be reached: timeout'), 'Preview could not be reached.'],
+            'server error' => [Outcome::failed(500, 'Internal error'), 'Preview answered with an error: Internal error'],
+            'conflict' => [Outcome::conflict(409, 'Embedded elsewhere'), 'Preview reports a conflict: Embedded elsewhere'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('failures')]
+    public function failureSaysWhy(Outcome $outcome, string $expected): void
+    {
+        $this->client->willAnswer($outcome);
+
+        [$status, $json, $raw] = $this->request(self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertFalse($json['success']);
+        self::assertStringContainsString($expected, $json['message']);
+        self::assertStringNotContainsString('key-preview', $raw);
+    }
+
+    #[Test]
+    public function removalRefusedByTheTargetKeepsThePagePublished(): void
+    {
+        $this->request(self::EDITOR, ['page' => 2, 'target' => 'preview', 'action' => 'publish']);
+        $this->client->willAnswer(Outcome::rejected(400, 'Page has child pages'));
+
+        [, $json] = $this->request(self::EDITOR, ['page' => 2, 'target' => 'preview', 'action' => 'remove']);
+
+        self::assertFalse($json['success']);
+        self::assertStringContainsString('Page has child pages', $json['message']);
+        $record = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 2), 'preview');
+        self::assertNotNull($record);
+        self::assertTrue($record->isPublished());
+    }
+
+    #[Test]
+    public function adminMayPublishToEveryTarget(): void
+    {
+        [, $json] = $this->request(self::ADMIN, ['page' => 1, 'target' => 'production', 'action' => 'publish']);
+
+        self::assertTrue($json['success']);
+        self::assertTrue($this->recorded(1, 'production'));
+    }
+
+    /**
+     * @return array<string, array{?int, array<string, mixed>, int, string}>
+     */
+    public static function refusals(): array
+    {
+        return [
+            'no backend user' => [null, ['page' => 3, 'target' => 'preview', 'action' => 'publish'], 403, 'No backend user is logged in.'],
+            'no permission for the target' => [self::EDITOR, ['page' => 3, 'target' => 'production', 'action' => 'publish'], 403, 'You may not publish to Production.'],
+            'no permission for any target' => [self::EDITOR_WITHOUT_PERMISSION, ['page' => 3, 'target' => 'preview', 'action' => 'remove'], 403, 'You may not publish to Preview.'],
+            'unknown target' => [self::EDITOR, ['page' => 3, 'target' => 'staging', 'action' => 'publish'], 400, 'no usable target "staging"'],
+            'page outside the mounts' => [self::EDITOR, ['page' => 21, 'target' => 'preview', 'action' => 'publish'], 403, 'You may not access this page.'],
+            'unknown page' => [self::ADMIN, ['page' => 99, 'target' => 'preview', 'action' => 'publish'], 403, 'You may not access this page.'],
+            'missing action' => [self::EDITOR, ['page' => 3, 'target' => 'preview'], 400, 'The request is incomplete.'],
+            'unknown action' => [self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'delete'], 400, 'The request is incomplete.'],
+            'invalid page' => [self::EDITOR, ['page' => 'x', 'target' => 'preview', 'action' => 'publish'], 400, 'The request is incomplete.'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $body
+     */
+    #[Test]
+    #[DataProvider('refusals')]
+    public function requestIsRefusedWithoutContactingTheTarget(?int $user, array $body, int $expectedStatus, string $expected): void
+    {
+        [$status, $json] = $this->request($user, $body);
+
+        self::assertSame($expectedStatus, $status);
+        self::assertFalse($json['success']);
+        self::assertStringContainsString($expected, $json['message']);
+        self::assertSame([], $this->client->requests);
+        self::assertFalse($this->recorded(3, 'production'));
+        self::assertFalse($this->recorded(3, 'preview'));
+    }
+}

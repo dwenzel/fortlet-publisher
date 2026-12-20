@@ -8,8 +8,8 @@
 
 ## 2. Publish action
 
-- [ ] 2.1 Add `PublicationRepository::findForSources(table, uids)` returning the records of many sources for all targets in one query; verify with a functional test
-- [ ] 2.2 Add the AJAX route and `PageActionController` (publish and remove one page on one target): checks for backend user, target of the page's site, permission and page access; refusals without calling the client; JSON answer with title, message and violations from `locallang.xlf`; verify with functional tests using a fake target client for success, each outcome kind, not publishable, no permission, unknown target, page outside the mounts, and that no answer contains the API key
+- [x] 2.1 Add `PublicationRepository::findForSources(table, uids)` returning the records of many sources for all targets in one query; verify with a functional test
+- [x] 2.2 Add the AJAX route and `PageActionController` (publish and remove one page on one target): checks for backend user, target of the page's site, permission and page access; refusals without calling the client; JSON answer with title, message and violations from `locallang.xlf`; verify with functional tests using a fake target client for success, each outcome kind, not publishable, no permission, unknown target, page outside the mounts, and that no answer contains the API key
 
 ## 3. Context menu
 
