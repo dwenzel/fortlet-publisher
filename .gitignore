@@ -7,3 +7,4 @@
 # Generated agent skills (OpenSpec init)
 /.agents/
 /.claude/
+/var/

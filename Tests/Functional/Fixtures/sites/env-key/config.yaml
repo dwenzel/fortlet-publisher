@@ -1,0 +1,13 @@
+rootPageId: 6
+base: 'https://env-key.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 1c9b1f4e-2d3a-4e5b-9c6d-7e8f90a1b2c3
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: '%env(FORTLET_ENV_KEY_TEST)%'

@@ -40,3 +40,74 @@ jobs:
         run: composer update --no-progress --prefer-dist -W --with "typo3/cms-core:${{ matrix.typo3 }}"
       - name: Show installed TYPO3 version
         run: composer show typo3/cms-core | grep -E '^versions'
+
+  php-lint:
+    name: PHP lint ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: Lint PHP files
+        run: find . -name '*.php' -not -path './.Build/*' -print0 | xargs -0 -r -n1 -P4 php -l > /dev/null
+
+  phpstan:
+    name: PHPStan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - run: composer update --no-progress --prefer-dist
+      - run: composer phpstan
+
+  unit-tests:
+    name: Unit tests TYPO3 ${{ matrix.typo3 }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        typo3: ['^13.4', '^14.0']
+        php: ['8.3', '8.4', '8.5']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - name: Install dependencies for TYPO3 ${{ matrix.typo3 }}
+        run: composer update --no-progress --prefer-dist -W --with "typo3/cms-core:${{ matrix.typo3 }}"
+      - run: composer test:unit
+
+  functional-tests:
+    name: Functional tests TYPO3 ${{ matrix.typo3 }}, PHP ${{ matrix.php }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - typo3: '^13.4'
+            php: '8.3'
+          - typo3: '^14.0'
+            php: '8.5'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: pdo_sqlite
+          tools: composer:v2
+          coverage: none
+      - name: Install dependencies for TYPO3 ${{ matrix.typo3 }}
+        run: composer update --no-progress --prefer-dist -W --with "typo3/cms-core:${{ matrix.typo3 }}"
+      - name: Run functional tests (SQLite)
+        run: composer test:functional

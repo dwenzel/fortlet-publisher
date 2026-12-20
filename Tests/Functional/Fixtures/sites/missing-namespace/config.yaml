@@ -1,0 +1,11 @@
+rootPageId: 4
+base: 'https://missing-namespace.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletTargets:
+  - identifier: preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-a

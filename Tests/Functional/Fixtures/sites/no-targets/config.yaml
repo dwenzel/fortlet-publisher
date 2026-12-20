@@ -1,0 +1,7 @@
+rootPageId: 2
+base: 'https://no-targets.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /

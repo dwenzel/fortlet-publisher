@@ -2,15 +2,15 @@
 
 ## 1. Tooling
 
-- [ ] 1.1 Add dev dependencies (PHPUnit, typo3/testing-framework, PHPStan with the TYPO3 extension) and Composer scripts `test:unit`, `test:functional`, `phpstan`; verify `composer install` and each script run in a container (no tests yet: the runs end without errors)
-- [ ] 1.2 Add PHPUnit configurations for unit and functional tests (functional tests on SQLite) and a PHPStan configuration at a strict level; verify `composer phpstan` passes on the empty `Classes/`
+- [x] 1.1 Add dev dependencies (PHPUnit, typo3/testing-framework, PHPStan with the TYPO3 extension) and Composer scripts `test:unit`, `test:functional`, `phpstan`; verify `composer install` and each script run in a container (no tests yet: the runs end without errors)
+- [x] 1.2 Add PHPUnit configurations for unit and functional tests (functional tests on SQLite) and a PHPStan configuration at a strict level; verify `composer phpstan` passes on the empty `Classes/`
 - [ ] 1.3 Extend `.github/workflows/ci.yml` with PHP lint (8.3, 8.4, 8.5), PHPStan, unit tests (TYPO3 13.4 and 14 on PHP 8.3, 8.4, 8.5) and functional tests (one PHP version per TYPO3 version); verify all jobs pass on the pull request
 
 ## 2. Targets per site
 
-- [ ] 2.1 Add the target value object and the validation of target entries (identifier format and uniqueness, absolute http/https base URL, non-empty API key) and of the site's `fortletIdNamespace` (present and a valid UUID when targets exist); verify with unit tests for each rule in spec `publishing-targets`, including that error messages contain no API key
-- [ ] 2.2 Add the target registry that reads `fortletTargets` from a site's configuration and returns usable targets in order plus invalid entries with reasons; verify with functional tests using a site configuration with two targets, one without targets, a duplicate identifier, a missing and an invalid namespace, and an `%env()%` key with the variable set and unset
-- [ ] 2.3 Document the `fortletTargets` configuration and the environment variables in `README.md` (or `Documentation/`); verify the documented example is the one used in the functional test fixture
+- [x] 2.1 Add the target value object and the validation of target entries (identifier format and uniqueness, absolute http/https base URL, non-empty API key) and of the site's `fortletIdNamespace` (present and a valid UUID when targets exist); verify with unit tests for each rule in spec `publishing-targets`, including that error messages contain no API key
+- [x] 2.2 Add the target registry that reads `fortletTargets` from a site's configuration and returns usable targets in order plus invalid entries with reasons; verify with functional tests using a site configuration with two targets, one without targets, a duplicate identifier, a missing and an invalid namespace, and an `%env()%` key with the variable set and unset
+- [x] 2.3 Document the `fortletTargets` configuration and the environment variables in `README.md` (or `Documentation/`); verify the documented example is the one used in the functional test fixture
 
 ## 3. Fortlet ids
 
