@@ -13,7 +13,7 @@
 
 ## 3. Context menu
 
-- [ ] 3.1 Add the context menu item provider with a "Fortlet" submenu and "Publish to <label>" / "Remove from <label>" per permitted usable target; no publish entry for pages that are not publishable; verify with functional tests for the scenarios in spec `manual-publishing` (editor with one of two permissions, admin, site without targets, folder)
+- [x] 3.1 Add the context menu item provider with a "Fortlet" submenu and "Publish to <label>" / "Remove from <label>" per permitted usable target; no publish entry for pages that are not publishable; verify with functional tests for the scenarios in spec `manual-publishing` (editor with one of two permissions, admin, site without targets, folder)
 - [ ] 3.2 Add `Configuration/JavaScriptModules.php` and the ES module that posts to the route, shows the notification and refreshes the page tree; verify manually in the local TYPO3 13.4 installation
 
 ## 4. Page tree status

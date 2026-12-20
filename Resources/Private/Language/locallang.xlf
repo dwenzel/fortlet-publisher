@@ -81,6 +81,15 @@
 			<trans-unit id="refused.permission" resname="refused.permission">
 				<source>You may not publish to %s.</source>
 			</trans-unit>
+			<trans-unit id="contextMenu.submenu" resname="contextMenu.submenu">
+				<source>Fortlet</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.publish" resname="contextMenu.publish">
+				<source>Publish to %s</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.remove" resname="contextMenu.remove">
+				<source>Remove from %s</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>
