@@ -7,7 +7,7 @@ namespace Dwenzel\FortletPublisher\Tests\Functional\Mapping;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
-use Dwenzel\FortletPublisher\Mapping\StructurePageMapper;
+use Dwenzel\FortletPublisher\Mapping\ConfiguredPageMapper;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
@@ -39,9 +39,9 @@ final class StructurePageMapperTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function builtInMapperIsTheDefault(): void
+    public function configuredMapperIsTheDefault(): void
     {
-        self::assertInstanceOf(StructurePageMapper::class, $this->mapper());
+        self::assertInstanceOf(ConfiguredPageMapper::class, $this->mapper());
     }
 
     #[Test]

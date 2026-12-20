@@ -68,4 +68,27 @@ final class NotPublishable extends \RuntimeException
             [$slug],
         );
     }
+
+    public static function mappingInvalid(string $file, string $location, string $problem): self
+    {
+        return new self(
+            'mappingInvalid',
+            sprintf('The mapping file "%s" is invalid at "%s": %s', $file, $location, $problem),
+            [$file, $location, $problem],
+        );
+    }
+
+    public static function mappingNotFound(string $file): self
+    {
+        return new self('mappingNotFound', sprintf('The mapping file "%s" was not found', $file), [$file]);
+    }
+
+    public static function pageTypeNotMapped(string $file): self
+    {
+        return new self(
+            'pageTypeNotMapped',
+            sprintf('The mapping file "%s" has neither a mapping for this page type nor a default', $file),
+            [$file],
+        );
+    }
 }

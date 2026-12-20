@@ -30,7 +30,7 @@ services:
     public: true
 
   Dwenzel\FortletPublisher\Mapping\PageMapper:
-    alias: Dwenzel\FortletPublisher\Mapping\StructurePageMapper
+    alias: Dwenzel\FortletPublisher\Mapping\ConfiguredPageMapper
     public: true
 
   Dwenzel\FortletPublisher\Controller\PageActionController:

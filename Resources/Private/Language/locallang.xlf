@@ -123,6 +123,15 @@
 			<trans-unit id="button.saveFirst" resname="button.saveFirst">
 				<source>Please save the page before publishing it.</source>
 			</trans-unit>
+			<trans-unit id="notPublishable.mappingInvalid" resname="notPublishable.mappingInvalid">
+				<source>The mapping file %s is invalid at "%s": %s</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.mappingNotFound" resname="notPublishable.mappingNotFound">
+				<source>The mapping file %s was not found.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.pageTypeNotMapped" resname="notPublishable.pageTypeNotMapped">
+				<source>The mapping file %s has neither a mapping for this page type nor a default.</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>
