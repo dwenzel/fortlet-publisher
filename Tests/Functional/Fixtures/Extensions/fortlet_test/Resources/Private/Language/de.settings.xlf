@@ -6,6 +6,10 @@
 				<source>Example</source>
 				<target>Beispiel</target>
 			</trans-unit>
+			<trans-unit id="brand.short" resname="brand.short">
+				<source>Ex.</source>
+				<target>Bsp.</target>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>

@@ -343,8 +343,11 @@ The source `labels` reads TYPO3 translation files (XLIFF) for the language,
 using the source text where a translation is missing. With several files,
 a later file overrides labels of the same id. Ids are split at dots into
 nested objects, so `label.menu.open` becomes
-`{"label": {"menu": {"open": "..."}}}`; an id that is also the start of
-another id (`label.menu` and `label.menu.open`) is reported as a problem.
+`{"label": {"menu": {"open": "..."}}}`. An id that is also the start of
+another id (`label.menu` and `label.menu.open`) is resolved as TYPO3 resolves
+it: the later of the two replaces the earlier. The document is still
+published; the command, the backend message and `fortlet:mapping:check` show
+the conflict as a warning.
 An installation adds a source by implementing
 `Dwenzel\FortletPublisher\Shared\SharedSource` in an autoconfigured service;
 its `name()` is the value of `as`.

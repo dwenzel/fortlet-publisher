@@ -71,12 +71,19 @@ final class CheckMappingCommand extends Command
         }
 
         $sharedProblems = [];
+        $sharedWarnings = [];
         foreach ($mapping->shared as $document) {
             try {
-                $this->sharedSources->get($document->source)->document($site, $site->getDefaultLanguage(), $document->options);
+                $computed = $this->sharedSources->get($document->source)->document($site, $site->getDefaultLanguage(), $document->options);
+                foreach ($computed->warnings as $warning) {
+                    $sharedWarnings[] = $document->location . ': ' . $warning;
+                }
             } catch (SharedDocumentProblem $problem) {
                 $sharedProblems[] = new MappingProblem($document->location, $problem->getMessage());
             }
+        }
+        if ($sharedWarnings !== []) {
+            $io->warning($sharedWarnings);
         }
         if ($sharedProblems !== []) {
             return $this->report($io, $mapping->file, $sharedProblems);

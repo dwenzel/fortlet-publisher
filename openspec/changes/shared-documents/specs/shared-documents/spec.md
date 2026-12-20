@@ -13,7 +13,7 @@ The mapping file MAY list shared documents under `shared`, each with a name, a s
 - **THEN** the mapping file is reported as invalid at `shared.lang.as`, naming the available sources
 
 ### Requirement: Labels from translation files
-The source `labels` SHALL read the given translation files for a site language, using the translations of that language and the source texts where a translation is missing. It SHALL merge the files in the given order, a later file overriding labels with the same id. It SHALL nest the labels by the dotted parts of their ids. An id that is both a label and the start of longer ids SHALL be reported as a conflict, and the document SHALL NOT be published.
+The source `labels` SHALL read the given translation files for a site language, using the translations of that language and the source texts where a translation is missing. It SHALL merge the files in the given order, a later file overriding labels with the same id. It SHALL nest the labels by the dotted parts of their ids.
 
 #### Scenario: Nested labels
 - **GIVEN** a translation file with the units `label.menu.open` ("Open menu", German "Menü öffnen") and `label.menu.close` ("Close menu", no German translation)
@@ -25,10 +25,13 @@ The source `labels` SHALL read the given translation files for a site language, 
 - **WHEN** the labels are computed
 - **THEN** `label.search` holds the text from "site" and `label.close` the text from "components"
 
+### Requirement: Conflicting label ids
+An id that is both a label and the start of a longer id SHALL be resolved as TYPO3's `ArrayUtility::unflatten()` resolves it: in the order of the merged labels, the later one replaces the earlier. The conflict SHALL be reported as a warning naming both ids, and the document SHALL still be published.
+
 #### Scenario: Conflicting ids
-- **GIVEN** a translation file with the units `label.menu` and `label.menu.open`
-- **WHEN** the labels are computed
-- **THEN** the conflict is reported with both ids and the document is not published
+- **GIVEN** a translation file with the units `menu` ("Menu") and then `menu.title` ("Menu")
+- **WHEN** the labels are published
+- **THEN** the document holds `{ "menu": { "title": "Menu" } }`, as in TYPO3, the document is published, and the result carries a warning naming `menu` and `menu.title`
 
 ### Requirement: Sources of the installation
 An installation SHALL be able to register a source by name that computes a shared document for a site and a site language.

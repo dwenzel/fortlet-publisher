@@ -29,11 +29,10 @@ interface SharedSource
     public function validate(array $options): array;
 
     /**
-     * The document for a language of the site.
+     * The document for a language of the site, with warnings that do not stop it.
      *
      * @param array<array-key, mixed> $options
-     * @return array<string, mixed>
      * @throws SharedDocumentProblem when the document cannot be computed
      */
-    public function document(Site $site, SiteLanguage $language, array $options): array;
+    public function document(Site $site, SiteLanguage $language, array $options): SharedDocument;
 }

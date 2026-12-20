@@ -83,14 +83,21 @@ final class PublishSharedCommand extends Command
 
         $failed = 0;
         $rows = [];
+        $warnings = [];
         foreach ($targets as $target) {
             foreach ($this->publisher->publish($site, $mapping, $target) as $result) {
                 $success = $result->outcome->isSuccess();
                 $failed += $success ? 0 : 1;
                 $rows[] = [$target->label, $result->label(), $success ? 'published' : $result->outcome->kind->value . ': ' . $result->outcome->message];
+                foreach ($result->warnings as $warning) {
+                    $warnings[$result->label() . ': ' . $warning] = true;
+                }
             }
         }
         $io->table(['Target', 'Document', 'Result'], $rows);
+        if ($warnings !== []) {
+            $io->warning(array_keys($warnings));
+        }
         if ($failed > 0) {
             $io->error(sprintf('%d of %d shared document(s) could not be published.', $failed, count($rows)));
 
