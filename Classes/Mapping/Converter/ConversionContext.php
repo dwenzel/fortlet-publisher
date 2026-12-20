@@ -6,6 +6,7 @@ namespace Dwenzel\FortletPublisher\Mapping\Converter;
 
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\Image\CurrentImage;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
 /**
@@ -23,6 +24,7 @@ final readonly class ConversionContext
         public Site $site,
         private DataMapping $dataMapping,
         public ?Target $target = null,
+        public ?CurrentImage $image = null,
     ) {}
 
     /**
@@ -43,5 +45,32 @@ final readonly class ConversionContext
     public function mapData(string $table, array $record, array $properties): array
     {
         return $this->dataMapping->map($table, $record, $properties, $this->site, $this->target);
+    }
+
+    /**
+     * Maps further properties of the same record, keeping the image whose data is mapped,
+     * for example to shape data into objects.
+     *
+     * @param array<string, PropertyMapping> $properties
+     * @return array<string, mixed>
+     */
+    public function mapNested(array $properties): array
+    {
+        return $this->dataMapping->mapIn($this, $properties);
+    }
+
+    /**
+     * Maps the data of an image against its file reference (the reference's values over the
+     * file's metadata), with the image in the context.
+     *
+     * @param array<string, PropertyMapping> $properties
+     * @return array<string, mixed>
+     */
+    public function mapImage(CurrentImage $image, array $properties): array
+    {
+        return $this->dataMapping->mapIn(
+            new self('sys_file_reference', $image->reference->getProperties(), $this->site, $this->dataMapping, $this->target, $image),
+            $properties,
+        );
     }
 }

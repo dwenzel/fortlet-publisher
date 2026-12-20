@@ -38,6 +38,6 @@ final class ObjectConverter extends OptionsConverter implements ReadsNoField
             static fn(mixed $mapping): bool => $mapping instanceof PropertyMapping,
         );
         /** @var array<string, PropertyMapping> $properties */
-        return $properties === [] ? [] : $context->mapData($context->table, $context->record, $properties);
+        return $properties === [] ? [] : $context->mapNested($properties);
     }
 }

@@ -1,0 +1,22 @@
+# Images of content elements; the type names are made up.
+pages:
+  default:
+    type: page
+    slots:
+      main: { column: 0 }
+content:
+  types:
+    textpic:
+      type: text
+      data:
+        picture:
+          field: image
+          as: image
+          data:
+            file: name
+            alt: alternative
+            img: { as: object, data: { alt: alternative } }
+    image:
+      type: gallery
+      data:
+        pictures: { field: image, as: images, data: { file: name } }

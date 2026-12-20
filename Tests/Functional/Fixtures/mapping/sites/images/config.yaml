@@ -1,0 +1,15 @@
+rootPageId: 280
+base: 'https://images.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 5c8e1d37-2a4f-4b6e-8d19-3f7a0c2e9b54
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/images.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview
+    fileBaseUrl: 'https://cms.example.org'

@@ -20,5 +20,11 @@ interface DataMapping
      */
     public function map(string $table, array $record, array $properties, Site $site, ?Target $target = null): array;
 
+    /**
+     * @param array<string, PropertyMapping> $properties
+     * @return array<string, mixed> only properties with a value
+     */
+    public function mapIn(ConversionContext $context, array $properties): array;
+
     public function convert(string $converter, mixed $value, PropertyMapping $property, ConversionContext $context): mixed;
 }

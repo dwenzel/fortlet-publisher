@@ -1,0 +1,23 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping\Image;
+
+use TYPO3\CMS\Core\Resource\FileReference;
+
+/**
+ * The image whose data is being mapped: the file reference, the sizes the mapping
+ * defines for it and the crop variant they are cut from.
+ */
+final readonly class CurrentImage
+{
+    /**
+     * @param array<string, array<string, int>> $sizes dimensions by size name
+     */
+    public function __construct(
+        public FileReference $reference,
+        public array $sizes,
+        public string $cropVariant = 'default',
+    ) {}
+}

@@ -23,7 +23,12 @@ final readonly class DataMapper implements DataMapping
 
     public function map(string $table, array $record, array $properties, Site $site, ?Target $target = null): array
     {
-        $context = new ConversionContext($table, $record, $site, $this, $target);
+        return $this->mapIn(new ConversionContext($table, $record, $site, $this, $target), $properties);
+    }
+
+    public function mapIn(ConversionContext $context, array $properties): array
+    {
+        $record = $context->record;
         $data = [];
         foreach ($properties as $name => $property) {
             $value = $property->fixed
