@@ -23,6 +23,6 @@
 
 ## 5. Documentation and integration
 
-- [ ] 5.1 Document the mapping file, the converters, custom converters and the console command in the README, with an example that uses no installation-specific names
+- [x] 5.1 Document the mapping file, the converters, custom converters and the console command in the README, with an example that uses no installation-specific names
 - [ ] 5.2 In the local TYPO3 13.4 installation against the Fortlet test server, with a mapping file and type definitions written for the test: publish a page with columns, a container element and rich text with links, and read it back; verify the result and the check with a type missing on the target
 - [ ] 5.3 Run `openspec validate map-page-content --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
