@@ -87,7 +87,7 @@ final readonly class PublishButtons
             foreach ($targets as $target) {
                 $state = $states[$target->identifier] ?? null;
                 $text = $this->labels->state($language, $state->state ?? TargetState::NotPublished, $state);
-                $publish->addItem($this->item($pageUid, $target, 'publish', $target->label . ' (' . $text . ')'));
+                $publish->addItem($this->item($language, $pageUid, $target, 'publish', $target->label . ' (' . $text . ')'));
             }
             $buttons[] = $publish;
         }
@@ -99,7 +99,7 @@ final readonly class PublishButtons
         if ($published !== []) {
             $unpublish = $this->button($language, 'unpublish', 'actions-delete');
             foreach ($published as $target) {
-                $unpublish->addItem($this->item($pageUid, $target, 'remove', $target->label));
+                $unpublish->addItem($this->item($language, $pageUid, $target, 'remove', $target->label));
             }
             $buttons[] = $unpublish;
         }
@@ -160,7 +160,7 @@ final readonly class PublishButtons
         return $button;
     }
 
-    private function item(int $pageUid, Target $target, string $action, string $label): DropDownItem
+    private function item(LanguageService $language, int $pageUid, Target $target, string $action, string $label): DropDownItem
     {
         $item = GeneralUtility::makeInstance(DropDownItem::class);
         $item
@@ -171,6 +171,8 @@ final readonly class PublishButtons
                 'data-fortlet-action' => $action,
                 'data-fortlet-target' => $target->identifier,
                 'data-fortlet-page' => (string)$pageUid,
+                'data-fortlet-save-first-title' => $language->sL(StateLabels::LANGUAGE_FILE . ':button.saveFirst.title'),
+                'data-fortlet-save-first' => $language->sL(StateLabels::LANGUAGE_FILE . ':button.saveFirst'),
             ]);
 
         return $item;
