@@ -19,7 +19,7 @@
 
 ## 4. Edited state
 
-- [ ] 4.1 Take the modification times of the page's content elements, including deleted and nested ones, into account in `PageStateResolver`; verify with functional tests for an edited and a deleted element
+- [x] 4.1 Take the modification times of the page's content elements, including deleted and nested ones, into account in `PageStateResolver`; verify with functional tests for an edited and a deleted element
 
 ## 5. Documentation and integration
 
