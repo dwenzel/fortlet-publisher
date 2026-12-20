@@ -111,8 +111,13 @@ is refused by the target.
 Publishable are all page types except links, shortcuts, mount points, backend
 sections, spacers, folders and recycler pages, in the default language, not
 hidden. Page types added by the installation are publishable without
-configuration. Pages below a folder are rejected by the target, because the
-folder is not published.
+configuration.
+
+Folders and spacers do not appear in the URLs of the pages below them, as in
+TYPO3: such a page is published below the nearest page above that is not a
+folder or spacer, hidden or not. A page below a hidden page, or below a page of
+another type that is not published (for example a shortcut), cannot be
+published; the message names that page.
 
 ### From the header bar
 
