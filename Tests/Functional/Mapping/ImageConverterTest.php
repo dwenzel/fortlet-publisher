@@ -4,14 +4,20 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Functional\Mapping;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
+use TYPO3\CMS\Core\Http\ServerRequest;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 final class ImageConverterTest extends FunctionalTestCase
 {
     protected array $testExtensionsToLoad = [
         'dwenzel/fortlet-publisher',
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Extensions/fortlet_test',
     ];
 
     protected array $pathsToLinkInTestInstance = [
@@ -26,14 +32,54 @@ final class ImageConverterTest extends FunctionalTestCase
     {
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/images.csv');
+        // processed files of earlier tests would hide whether a size is produced
+        GeneralUtility::rmdir($this->instancePath . '/fileadmin/_processed_', true);
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['TYPO3_REQUEST']);
+        parent::tearDown();
+    }
+
+    private function preview(): Target
+    {
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('images')->get('preview');
+        self::assertNotNull($target);
+
+        return $target;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private static function array(mixed $value): array
+    {
+        self::assertIsArray($value);
+
+        return $value;
+    }
+
+    /**
+     * Asserts that the address is a processed file on the file host of the target that exists with the given dimensions.
+     */
+    private function assertProcessed(mixed $url, int $width, int $height): void
+    {
+        self::assertIsString($url);
+        self::assertStringStartsWith('https://cms.example.org/fileadmin/_processed_/', $url);
+        $path = $this->instancePath . parse_url($url, PHP_URL_PATH);
+        self::assertFileExists($path);
+        $dimensions = getimagesize($path);
+        self::assertIsArray($dimensions);
+        self::assertSame([$width, $height], [$dimensions[0], $dimensions[1]]);
     }
 
     /**
      * @return array<string, array<array-key, mixed>> the data of each element by its name
      */
-    private function elements(): array
+    private function elements(?Target $target = null): array
     {
-        $slots = $this->get(PageMapper::class)->map(280)->document['slots'] ?? [];
+        $slots = $this->get(PageMapper::class)->map(280, $target)->document['slots'] ?? [];
         self::assertIsArray($slots);
         $items = $slots['main'] ?? [];
         self::assertIsArray($items);
@@ -88,5 +134,82 @@ final class ImageConverterTest extends FunctionalTestCase
         $picture = $this->elements()['Missing']['picture'] ?? null;
         self::assertIsArray($picture);
         self::assertSame('hall.jpg', $picture['file'] ?? null);
+    }
+
+    #[Test]
+    public function sizesAreScaledFromTheImageOncePerSize(): void
+    {
+        $picture = self::array($this->elements($this->preview())['Sized']['picture'] ?? null);
+        $sources = self::array($picture['sources'] ?? null);
+        $img = self::array($picture['img'] ?? null);
+
+        $this->assertProcessed($sources['small'] ?? null, 320, 180);
+        $this->assertProcessed($sources['medium'] ?? null, 640, 360);
+        self::assertSame(['src' => $sources['medium'], 'width' => 640, 'height' => 360], $img, 'the same size gives the same file');
+        self::assertSame(
+            ['src' => 'https://cms.example.org/fileadmin/images/team.jpg', 'width' => 2400, 'height' => 1350],
+            $picture['full'] ?? null,
+            'a size without dimensions and without crop is the original',
+        );
+    }
+
+    #[Test]
+    public function sizesAreCutFromTheCropVariant(): void
+    {
+        $mobile = self::array($this->elements($this->preview())['Sized']['mobile'] ?? null);
+
+        $this->assertProcessed($mobile['src'] ?? null, 640, 720);
+        self::assertSame([640, 720], [$mobile['width'] ?? null, $mobile['height'] ?? null]);
+    }
+
+    #[Test]
+    public function svgIsPublishedAsTheOriginalForEverySize(): void
+    {
+        $picture = self::array($this->elements($this->preview())['Logo']['picture'] ?? null);
+
+        self::assertSame(
+            ['small' => 'https://cms.example.org/fileadmin/images/logo.svg', 'medium' => 'https://cms.example.org/fileadmin/images/logo.svg'],
+            $picture['sources'] ?? null,
+        );
+        self::assertSame(['src' => 'https://cms.example.org/fileadmin/images/logo.svg', 'width' => 200, 'height' => 50], $picture['img'] ?? null);
+    }
+
+    #[Test]
+    public function fileThatIsNoImageHasItsAddressAndNoDimensions(): void
+    {
+        $picture = self::array($this->elements($this->preview())['Report']['picture'] ?? null);
+
+        self::assertSame(['src' => 'https://cms.example.org/fileadmin/images/report.pdf'], $picture['img'] ?? null);
+    }
+
+    #[Test]
+    public function withoutTargetAddressesUseTheSiteHost(): void
+    {
+        $picture = self::array($this->elements()['Logo']['picture'] ?? null);
+
+        self::assertSame('https://images.example.org/fileadmin/images/logo.svg', self::array($picture['img'] ?? null)['src'] ?? null);
+    }
+
+    #[Test]
+    public function sizesExistAfterMappingInABackendRequestOfAnEditorWhoMayNotReadFiles(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/be_users_no_files.csv');
+        $this->setUpBackendUser(5);
+        $GLOBALS['TYPO3_REQUEST'] = (new ServerRequest('https://images.example.org/typo3/'))
+            ->withAttribute('applicationType', SystemEnvironmentBuilder::REQUESTTYPE_BE);
+
+        $picture = self::array($this->elements($this->preview())['Sized']['picture'] ?? null);
+
+        $this->assertProcessed(self::array($picture['img'] ?? null)['src'] ?? null, 640, 360);
+    }
+
+    #[Test]
+    public function imagesOfTheRootPageInAConverterThatMapsItsData(): void
+    {
+        $document = $this->get(PageMapper::class)->map(281, $this->preview())->document;
+        $logo = self::array(self::array(self::array($document['data'] ?? null)['header'] ?? null)['logo'] ?? null);
+
+        $this->assertProcessed($logo['src'] ?? null, 300, 225);
+        self::assertSame(300, $logo['width'] ?? null);
     }
 }

@@ -12,7 +12,8 @@ use TYPO3\CMS\Core\Resource\ResourceFactory;
 
 /**
  * The file references of a field that are published, in their order: not hidden,
- * not deleted, inside their time window, with a file that exists.
+ * not deleted, inside their time window, with a file that exists (whatever the backend
+ * user may read).
  */
 final readonly class ImageReferences
 {
@@ -52,7 +53,7 @@ final readonly class ImageReferences
         try {
             $reference = $this->resourceFactory->getFileReferenceObject(Tca::int($row['uid'] ?? null), $row);
             $file = $reference->getOriginalFile();
-            if ($file->isMissing() || $file->isDeleted() || !$file->exists()) {
+            if ($file->isMissing() || $file->isDeleted() || !Unrestricted::run($file->getStorage(), $file->exists(...))) {
                 return null;
             }
         } catch (\Throwable) {
