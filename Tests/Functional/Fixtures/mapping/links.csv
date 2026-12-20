@@ -1,0 +1,10 @@
+"tt_content"
+,"uid","pid","colPos","sorting","CType","header","header_link","bodytext","sys_language_uid","deleted"
+,451,45,0,100,"fortlet_rich","Links","t3://page?uid=41 _blank - ""News""","<p>See <a href=""t3://page?uid=41"">news</a>, <a href=""t3://page?uid=43#c431"">nested</a>, <a href=""t3://page?uid=43#top"">top</a>, <a href=""t3://page?uid=40"">home</a>, <a href=""t3://page?uid=3"">team</a>, <a href=""t3://file?uid=1"">doc</a>, <a href=""https://example.com/x?a=1&amp;b=2"" target=""_blank"">ext</a>, <a href=""mailto:a@example.org"">mail</a>, <a href=""tel:+491234"">call</a>, <a href=""t3://page?uid=44"">gone <b>page</b></a>, <a href=""t3://record?identifier=x&amp;uid=1"">rec</a> und Ümlaut.</p>",0,0
+,452,45,0,200,"fortlet_rich","Plain","","<p>No links here.</p>",0,0
+"sys_file_storage"
+,"uid","pid","name","driver","configuration","is_browsable","is_public","is_writable","is_online","is_default"
+,1,0,"fileadmin","Local","<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes"" ?><T3FlexForms><data><sheet index=""sDEF""><language index=""lDEF""><field index=""basePath""><value index=""vDEF"">fileadmin/</value></field><field index=""pathType""><value index=""vDEF"">relative</value></field><field index=""caseSensitive""><value index=""vDEF"">1</value></field></language></sheet></data></T3FlexForms>",1,1,1,1,1
+"sys_file"
+,"uid","pid","storage","identifier","identifier_hash","folder_hash","name","extension","mime_type","type"
+,1,0,1,"/doc.pdf","h","f","doc.pdf","pdf","application/pdf",5

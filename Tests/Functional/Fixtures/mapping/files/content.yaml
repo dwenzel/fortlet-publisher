@@ -47,5 +47,10 @@ content:
           data:
             name: name
             email: email
+    fortlet_rich:
+      type: rich
+      data:
+        body: { field: bodytext, as: richtext }
+        more: { field: header_link, as: link }
     shortcut:
       include: records

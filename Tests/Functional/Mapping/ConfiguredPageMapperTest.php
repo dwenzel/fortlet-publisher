@@ -32,6 +32,7 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-elements.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/nested-content.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/links.csv');
     }
 
     private function derivedId(string $chain): string
@@ -196,5 +197,26 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
             ]],
         ], is_array($result->document['slots'] ?? null) ? ($result->document['slots']['main'] ?? null) : null);
         self::assertSame(['hidden' => 3], $result->leftOut, 'one hidden element in each include of the columns, one hidden panel');
+    }
+
+    #[Test]
+    public function linksInRichTextAndLinkFields(): void
+    {
+        $slots = $this->get(PageMapper::class)->map(45)->document['slots'] ?? null;
+        self::assertIsArray($slots);
+        self::assertIsArray($slots['main']);
+        [$links, $plain] = $slots['main'];
+        self::assertIsArray($links);
+        self::assertIsArray($plain);
+
+        self::assertSame([
+            'body' => '<p>See <a href="/news">news</a>, <a href="/nested">nested</a>, <a href="/nested#top">top</a>, '
+                . '<a href="/">home</a>, <a href="https://www.example.org/about/team">team</a>, '
+                . '<a href="https://content.example.org/fileadmin/doc.pdf">doc</a>, '
+                . '<a href="https://example.com/x?a=1&amp;b=2" target="_blank">ext</a>, <a href="mailto:a@example.org">mail</a>, '
+                . '<a href="tel:+491234">call</a>, gone <b>page</b>, rec und Ümlaut.</p>',
+            'more' => '/news',
+        ], $links['data'] ?? null);
+        self::assertSame(['body' => '<p>No links here.</p>'], $plain['data'] ?? null);
     }
 }
