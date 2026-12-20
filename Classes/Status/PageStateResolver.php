@@ -144,6 +144,7 @@ final readonly class PageStateResolver
                 $expr->eq('r.fieldname', $queryBuilder->quoteIdentifier('u.ref_field')),
                 $expr->eq('r.t3ver_wsid', 0),
             ))
+            ->andWhere($expr->eq('u.file', 0), $expr->gt('u.ref_uid', 0))
             ->executeQuery()
             ->fetchAllAssociative());
 

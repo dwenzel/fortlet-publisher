@@ -228,6 +228,23 @@ final class FileChangesTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function aReferenceWithoutRecordDoesNotMarkThePage(): void
+    {
+        $this->publish();
+
+        $this->getConnectionPool()->getConnectionForTable('sys_file_reference')->insert('sys_file_reference', [
+            'pid' => 280,
+            'uid_local' => 1,
+            'uid_foreign' => 0,
+            'tablenames' => '',
+            'fieldname' => '',
+            'tstamp' => time(),
+        ]);
+
+        self::assertSame(TargetState::Published, $this->state());
+    }
+
+    #[Test]
     public function aPublicationWithoutRecordedFilesIsNotMarkedByThem(): void
     {
         $this->publish(new FileUsage());
