@@ -17,7 +17,7 @@
 
 - [x] 4.1 Add the AJAX route `fortlet_publisher_queue` with the actions `count`, `enqueue`, `cancel` and `jobs`, checking the target permission, and for `cancel` the job's editor or an admin; verify with functional tests of the controller for each action, a refused target and a refused cancel
 - [x] 4.2 Add the entries with subpages to the context menu (pages with subpages) and to the Publish and Unpublish buttons (Unpublish when the subtree has a page on the target), with the depth dialog (counts per depth, reasons, Queue and Cancel) and the notification after queueing; verify with functional tests of the context menu provider and the buttons, and by hand in the backend
-- [ ] 4.3 Add the toolbar item with the job list (own jobs, all for admins; not finished or finished within 24 hours; sent, failed and cancelled of all; failures with page and reason; cancel), the pending badge, and the JavaScript refresh while jobs are pending; verify with functional tests of the item's access and content, and by hand in the backend
+- [x] 4.3 Add the toolbar item with the job list (own jobs, all for admins; not finished or finished within 24 hours; sent, failed and cancelled of all; failures with page and reason; cancel), the pending badge, and the JavaScript refresh while jobs are pending; verify with functional tests of the item's access and content, and by hand in the backend
 
 ## 5. Page tree indicator
 
