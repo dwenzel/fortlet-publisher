@@ -343,6 +343,7 @@ final class PageActionControllerTest extends FunctionalTestCase
         self::assertFalse($json['success'], 'one document of the fixture has no translation file');
         self::assertStringContainsString('2 of 5 shared document(s) could not be published on Preview:', $json['message']);
         self::assertStringContainsString('missing (de-DE): The translation file', $json['message']);
+        self::assertStringContainsString('settings: The label "brand" is also the start of the label "brand.short"', $json['message']);
     }
 
     #[Test]

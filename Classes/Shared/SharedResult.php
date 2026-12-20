@@ -7,7 +7,8 @@ namespace Dwenzel\FortletPublisher\Shared;
 use Dwenzel\FortletPublisher\Client\Outcome;
 
 /**
- * What happened to one shared document for one locale (null: every locale) on a target.
+ * What happened to one shared document for one locale (null: every locale) on a target,
+ * with the warnings of its source.
  */
 final readonly class SharedResult
 {
@@ -16,6 +17,8 @@ final readonly class SharedResult
         public string $name,
         public ?string $locale,
         public Outcome $outcome,
+        /** @var list<string> */
+        public array $warnings = [],
     ) {}
 
     public function label(): string

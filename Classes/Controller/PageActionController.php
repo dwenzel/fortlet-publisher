@@ -105,11 +105,18 @@ final readonly class PageActionController
         [$site, $mapping] = $offer;
         $results = $this->sharedPublisher->publish($site, $mapping, $target);
         $failed = array_values(array_filter($results, static fn(SharedResult $result): bool => !$result->outcome->isSuccess()));
+        $warnings = [];
+        foreach ($results as $result) {
+            foreach ($result->warnings as $warning) {
+                $warnings[$result->label() . ': ' . $warning] = true;
+            }
+        }
+        $notes = $warnings === [] ? '' : "\n" . implode("\n", array_keys($warnings));
         if ($failed === []) {
             return $this->answer(
                 true,
                 $this->label($language, 'action.shared.success.title'),
-                $this->label($language, 'action.shared.success', [(string)count($results), $target->label]),
+                $this->label($language, 'action.shared.success', [(string)count($results), $target->label]) . $notes,
             );
         }
 
@@ -120,7 +127,7 @@ final readonly class PageActionController
                 . "\n" . implode("\n", array_map(
                     static fn(SharedResult $result): string => $result->label() . ': ' . $result->outcome->message,
                     $failed,
-                )),
+                )) . $notes,
         );
     }
 

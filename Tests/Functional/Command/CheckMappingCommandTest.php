@@ -149,5 +149,6 @@ final class CheckMappingCommandTest extends FunctionalTestCase
         self::assertSame(Command::FAILURE, $status);
         self::assertStringContainsString('shared.missing: The translation file "EXT:fortlet_test/Resources/Private/Language/missing.xlf" was not found', $display);
         self::assertStringNotContainsString('shared.lang', $display);
+        self::assertStringContainsString('[WARNING] shared.settings: The label "brand" is also the start', $display);
     }
 }

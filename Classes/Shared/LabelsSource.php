@@ -11,7 +11,8 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 /**
  * Interface labels from translation files. The files are merged in the given order, a
  * later file overriding labels with the same id, and nested by the dotted parts of the
- * ids: `label.menu.open` becomes `{label: {menu: {open: …}}}`.
+ * ids: `label.menu.open` becomes `{label: {menu: {open: …}}}`. Conflicting ids are
+ * resolved as in TYPO3 and reported as warnings.
  *
  * ```yaml
  * shared:
@@ -45,7 +46,7 @@ final readonly class LabelsSource implements SharedSource
         return $problems;
     }
 
-    public function document(Site $site, SiteLanguage $language, array $options): array
+    public function document(Site $site, SiteLanguage $language, array $options): SharedDocument
     {
         $labels = [];
         foreach (is_array($options['files'] ?? null) ? $options['files'] : [] as $file) {
@@ -58,49 +59,95 @@ final readonly class LabelsSource implements SharedSource
             }
             $labels = array_replace($labels, $this->reader->labels($file, $language));
         }
+        $warnings = [];
 
-        return self::nest($labels);
+        return new SharedDocument(self::nest($labels, $warnings), $warnings);
     }
 
     /**
-     * @param array<string, string> $labels by dotted id
+     * Nests labels by the dotted parts of their ids as TYPO3's `ArrayUtility::unflatten()`
+     * does: in the order of the labels, a later one replacing what is in its way. A label
+     * that is also the start of another id (`menu` and `menu.title`) thus loses to the later
+     * of the two; each such conflict is added to the warnings.
+     *
+     * @param array<array-key, string> $labels by dotted id
+     * @param list<string> $warnings
      * @return array<string, mixed>
-     * @throws SharedDocumentProblem
      */
-    public static function nest(array $labels, string $prefix = ''): array
+    public static function nest(array $labels, array &$warnings = []): array
     {
-        $leaves = [];
-        $groups = [];
+        /** @var array<string, array{string, string}> $conflicts by the losing id: [loser, winner] */
+        $conflicts = [];
+        $tree = [];
         foreach ($labels as $id => $text) {
             $id = (string)$id;
-            $dot = strpos($id, '.');
-            if ($dot === false) {
-                $leaves[$id] = $text;
-            } else {
-                $groups[substr($id, 0, $dot)][substr($id, $dot + 1)] = $text;
-            }
+            $tree = self::place($tree, explode('.', $id), $text, $id, '', $conflicts);
         }
-        $tree = [];
-        foreach ($leaves as $key => $text) {
-            if (isset($groups[$key])) {
-                throw self::conflict($prefix . $key, $prefix . $key . '.' . array_key_first($groups[$key]));
+        foreach ($conflicts as [$loser, $winner]) {
+            $warnings[] = sprintf(
+                'The label "%s" is also the start of the label "%s", or the other way round; "%s" is used, as in TYPO3',
+                strlen($loser) < strlen($winner) ? $loser : $winner,
+                strlen($loser) < strlen($winner) ? $winner : $loser,
+                $winner,
+            );
+        }
+
+        return self::sorted($tree);
+    }
+
+    /**
+     * @param array<string, mixed> $tree
+     * @param non-empty-list<string> $parts
+     * @param array<string, array{string, string}> $conflicts
+     * @return array<string, mixed>
+     */
+    private static function place(array $tree, array $parts, string $text, string $id, string $prefix, array &$conflicts): array
+    {
+        $key = array_shift($parts);
+        if ($parts === []) {
+            if (is_array($tree[$key] ?? null)) {
+                $loser = self::firstId($tree[$key], $prefix . $key);
+                $conflicts[$loser] = [$loser, $id];
             }
             $tree[$key] = $text;
+
+            return $tree;
         }
-        foreach ($groups as $key => $group) {
-            $tree[$key] = self::nest($group, $prefix . $key . '.');
+        $branch = $tree[$key] ?? [];
+        if (!is_array($branch)) {
+            $loser = $prefix . $key;
+            $conflicts[$loser] = [$loser, $id];
+            $branch = [];
         }
-        ksort($tree, SORT_STRING);
+        /** @var array<string, mixed> $branch */
+        $tree[$key] = self::place($branch, $parts, $text, $id, $prefix . $key . '.', $conflicts);
 
         return $tree;
     }
 
-    private static function conflict(string $label, string $longer): SharedDocumentProblem
+    /**
+     * @param array<array-key, mixed> $branch
+     */
+    private static function firstId(array $branch, string $prefix): string
     {
-        return new SharedDocumentProblem(sprintf(
-            'The label "%s" is also the start of the label "%s"; ids must not be both',
-            $label,
-            $longer,
-        ));
+        $key = (string)array_key_first($branch);
+        $value = $branch[$key] ?? null;
+
+        return is_array($value) && $value !== [] ? self::firstId($value, $prefix . '.' . $key) : $prefix . '.' . $key;
+    }
+
+    /**
+     * @param array<array-key, mixed> $tree
+     * @return array<string, mixed>
+     */
+    private static function sorted(array $tree): array
+    {
+        $result = [];
+        foreach ($tree as $key => $value) {
+            $result[(string)$key] = is_array($value) ? self::sorted($value) : $value;
+        }
+        ksort($result, SORT_STRING);
+
+        return $result;
     }
 }

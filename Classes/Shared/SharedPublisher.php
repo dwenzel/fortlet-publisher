@@ -34,13 +34,15 @@ final readonly class SharedPublisher
             $languages = $document->perLanguage ? $site->getLanguages() : [$site->getDefaultLanguage()];
             foreach ($languages as $language) {
                 $locale = $document->perLanguage ? LocaleFormat::of($language) : null;
+                $warnings = [];
                 try {
-                    $data = $source->document($site, $language, $document->options);
-                    $outcome = $this->client->publishShared($target, $document->name, $locale, $data);
+                    $computed = $source->document($site, $language, $document->options);
+                    $warnings = $computed->warnings;
+                    $outcome = $this->client->publishShared($target, $document->name, $locale, $computed->data);
                 } catch (SharedDocumentProblem $problem) {
                     $outcome = Outcome::failed(null, $problem->getMessage());
                 }
-                $results[] = new SharedResult($target->identifier, $document->name, $locale, $outcome);
+                $results[] = new SharedResult($target->identifier, $document->name, $locale, $outcome, $warnings);
             }
         }
 

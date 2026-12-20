@@ -96,7 +96,7 @@ final class SharedPublisherTest extends FunctionalTestCase
     {
         $this->publish();
 
-        self::assertSame(['brand' => 'Beispiel'], $this->sent('settings'), 'computed for the default language');
+        self::assertSame(['brand' => ['short' => 'Bsp.']], $this->sent('settings'), 'computed for the default language; "brand.short" wins as in TYPO3');
         $ids = array_column($this->client->requests, 2);
         self::assertSame(['lang@de-DE', 'lang@en-US', 'settings'], $ids);
     }
@@ -115,6 +115,18 @@ final class SharedPublisherTest extends FunctionalTestCase
             ['missing (de-DE)', OutcomeKind::Failed],
             ['missing (en-US)', OutcomeKind::Failed],
         ], $results);
+    }
+
+    #[Test]
+    public function conflictingIdsAreAWarningOfTheResult(): void
+    {
+        $results = $this->publish();
+
+        self::assertSame([[], [], ['The label "brand" is also the start of the label "brand.short", or the other way round; "brand.short" is used, as in TYPO3']], array_map(
+            static fn(SharedResult $result): array => $result->warnings,
+            array_slice($results, 0, 3),
+        ));
+        self::assertTrue($results[2]->outcome->isSuccess());
     }
 
     #[Test]

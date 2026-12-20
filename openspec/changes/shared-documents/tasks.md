@@ -4,7 +4,7 @@
 
 - [x] 1.1 Parse `shared` in `MappingParser` (names, `as`, `perLanguage`, options validated by the source) and keep it in `MappingConfiguration`; verify with unit tests for a valid section, an invalid name, an unknown source, an invalid `perLanguage` and invalid options
 - [x] 1.2 Add the `SharedSource` interface and registry (autoconfigured, like converters); verify with a unit test of the registry
-- [x] 1.3 Add the `labels` source: read the translation files for a site language with fallback to the source text, merge them in order, nest by dotted ids, report conflicting ids; verify with functional tests for nesting, a missing translation, two files overriding in order and a conflict
+- [x] 1.3 Add the `labels` source: read the translation files for a site language with fallback to the source text, merge them in order, nest by dotted ids, resolve conflicting ids as TYPO3 does and report them as warnings; verify with functional tests for nesting, a missing translation, two files overriding in order and a conflict (later id wins, warning)
 
 ## 2. Publishing
 
@@ -16,5 +16,5 @@
 ## 3. Checks, documentation and integration
 
 - [x] 3.1 Check the `shared` section in `fortlet:mapping:check`; describe shared documents, sources and the deployment step in the README
-- [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server with a template set that declares `lang`: publish labels from a site package's translation file and check a rendered label
+- [x] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server with a template set that declares `lang`: publish labels from a site package's translation file and check a rendered label
 - [ ] 3.3 Run `openspec validate shared-documents --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass

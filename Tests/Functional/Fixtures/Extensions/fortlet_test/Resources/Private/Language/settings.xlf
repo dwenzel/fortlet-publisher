@@ -5,6 +5,9 @@
 			<trans-unit id="brand" resname="brand">
 				<source>Example</source>
 			</trans-unit>
+			<trans-unit id="brand.short" resname="brand.short">
+				<source>Ex.</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>

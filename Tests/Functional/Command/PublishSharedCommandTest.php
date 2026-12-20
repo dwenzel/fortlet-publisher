@@ -64,6 +64,7 @@ final class PublishSharedCommandTest extends FunctionalTestCase
         self::assertStringContainsString('Live lang (en-US) published', $display);
         self::assertStringContainsString('missing.xlf" was not found', $display);
         self::assertStringContainsString('4 of 10 shared document(s) could not be published', $display);
+        self::assertStringContainsString('[WARNING] settings: The label "brand" is also the start of the label "brand.short"', $display);
     }
 
     #[Test]
