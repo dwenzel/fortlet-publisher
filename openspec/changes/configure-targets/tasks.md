@@ -30,8 +30,8 @@
 ## 6. Publication record and status
 
 - [x] 6.1 Add the canonical JSON encoder and the SHA-256 checksum; verify with unit tests for key order, list order, empty object vs. empty list, nested structures and Unicode
-- [ ] 6.2 Add `ext_tables.sql` with `tx_fortletpublisher_publication` and the repository to record successes, failures and removals; verify with functional tests for every scenario in spec `publication-status` that concerns recording, including that rows of deleted source records stay and the lookup of a record by its Fortlet id and target (spec `fortlet-ids`)
-- [ ] 6.3 Add the status service that derives not published / published / changed and reports a recorded failure; verify with unit tests for each status scenario in spec `publication-status`
+- [x] 6.2 Add `ext_tables.sql` with `tx_fortletpublisher_publication` and the repository to record successes, failures and removals; verify with functional tests for every scenario in spec `publication-status` that concerns recording, including that rows of deleted source records stay and the lookup of a record by its Fortlet id and target (spec `fortlet-ids`)
+- [x] 6.3 Add the status service that derives not published / published / changed and reports a recorded failure; verify with unit tests for each status scenario in spec `publication-status`
 
 ## 7. Integration
 

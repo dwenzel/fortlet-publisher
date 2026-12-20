@@ -16,3 +16,12 @@ services:
   Dwenzel\FortletPublisher\Client\TargetClient:
     alias: Dwenzel\FortletPublisher\Client\HttpTargetClient
     public: true
+
+  Dwenzel\FortletPublisher\Publication\Publisher:
+    public: true
+
+  Dwenzel\FortletPublisher\Publication\PublicationRepository:
+    public: true
+
+  Dwenzel\FortletPublisher\Publication\PublicationStatusService:
+    public: true

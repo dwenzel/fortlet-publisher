@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Publication;
+
+use Doctrine\DBAL\ParameterType;
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\OutcomeKind;
+use Dwenzel\FortletPublisher\Configuration\Target;
+use TYPO3\CMS\Core\Database\Connection;
+use TYPO3\CMS\Core\Database\ConnectionPool;
+
+/**
+ * Stores one row per source record and target in tx_fortletpublisher_publication.
+ *
+ * Rows are not removed when the source record is deleted in TYPO3, so that
+ * it stays known on which targets the record still has to be removed.
+ */
+final readonly class PublicationRepository
+{
+    public const TABLE = 'tx_fortletpublisher_publication';
+
+    public function __construct(
+        private ConnectionPool $connectionPool,
+    ) {}
+
+    /**
+     * Records a successful publication; replaces the previous one and clears a recorded failure.
+     */
+    public function recordSuccess(
+        RecordReference $source,
+        Target $target,
+        string $fortletId,
+        PublicationKind $kind,
+        string $checksum,
+        \DateTimeImmutable $at,
+    ): void {
+        $this->write($source, $target, [
+            'fortlet_id' => $fortletId,
+            'kind' => $kind->value,
+            'published_at' => $at->getTimestamp(),
+            'checksum' => $checksum,
+            'failed_at' => 0,
+            'failure_kind' => '',
+            'failure_message' => '',
+        ]);
+    }
+
+    /**
+     * Records a failed publication or removal; keeps time and checksum of the last success.
+     */
+    public function recordFailure(
+        RecordReference $source,
+        Target $target,
+        string $fortletId,
+        PublicationKind $kind,
+        Outcome $outcome,
+        \DateTimeImmutable $at,
+    ): void {
+        $this->write($source, $target, [
+            'fortlet_id' => $fortletId,
+            'kind' => $kind->value,
+            'failed_at' => $at->getTimestamp(),
+            'failure_kind' => $outcome->kind->value,
+            'failure_message' => $outcome->message,
+        ]);
+    }
+
+    /**
+     * Forgets the publication of a record on a target after it was removed there.
+     */
+    public function recordRemoval(RecordReference $source, Target $target): void
+    {
+        $this->connection()->delete(self::TABLE, [
+            'source_table' => $source->table,
+            'source_uid' => $source->uid,
+            'target' => $target->identifier,
+        ]);
+    }
+
+    public function find(RecordReference $source, string $targetIdentifier): ?Publication
+    {
+        $row = $this->connection()->select(['*'], self::TABLE, [
+            'source_table' => $source->table,
+            'source_uid' => $source->uid,
+            'target' => $targetIdentifier,
+        ])->fetchAssociative();
+
+        return is_array($row) ? $this->map($row) : null;
+    }
+
+    /**
+     * The record published to a target under a Fortlet id.
+     */
+    public function findByFortletId(string $fortletId, string $targetIdentifier): ?Publication
+    {
+        $row = $this->connection()->select(['*'], self::TABLE, [
+            'fortlet_id' => strtolower($fortletId),
+            'target' => $targetIdentifier,
+        ])->fetchAssociative();
+
+        return is_array($row) ? $this->map($row) : null;
+    }
+
+    /**
+     * Every publication of a site on a target, including those of deleted records.
+     *
+     * @return list<Publication>
+     */
+    public function findByTarget(string $site, string $targetIdentifier): array
+    {
+        $rows = $this->connection()->select(['*'], self::TABLE, [
+            'site' => $site,
+            'target' => $targetIdentifier,
+        ], [], ['uid' => 'ASC'])->fetchAllAssociative();
+
+        return array_map($this->map(...), $rows);
+    }
+
+    /**
+     * @param array<string, int|string> $values
+     */
+    private function write(RecordReference $source, Target $target, array $values): void
+    {
+        $connection = $this->connection();
+        $identity = [
+            'source_table' => $source->table,
+            'source_uid' => $source->uid,
+            'target' => $target->identifier,
+        ];
+        $values += ['source_language' => $source->language, 'site' => $target->siteIdentifier];
+
+        $exists = $connection->count('uid', self::TABLE, $identity) > 0;
+        if ($exists) {
+            $connection->update(self::TABLE, $values, $identity);
+            return;
+        }
+        $connection->insert(
+            self::TABLE,
+            $identity + $values,
+            [
+                'source_uid' => ParameterType::INTEGER,
+                'source_language' => ParameterType::INTEGER,
+            ],
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private function map(array $row): Publication
+    {
+        $publishedAt = (int)self::scalar($row['published_at'] ?? 0);
+        $failedAt = (int)self::scalar($row['failed_at'] ?? 0);
+        $failureKind = (string)self::scalar($row['failure_kind'] ?? '');
+
+        return new Publication(
+            new RecordReference(
+                (string)self::scalar($row['source_table'] ?? ''),
+                (int)self::scalar($row['source_uid'] ?? 0),
+                (int)self::scalar($row['source_language'] ?? 0),
+            ),
+            (string)self::scalar($row['site'] ?? ''),
+            (string)self::scalar($row['target'] ?? ''),
+            (string)self::scalar($row['fortlet_id'] ?? ''),
+            PublicationKind::from((string)self::scalar($row['kind'] ?? '')),
+            $publishedAt > 0 ? (new \DateTimeImmutable())->setTimestamp($publishedAt) : null,
+            (string)self::scalar($row['checksum'] ?? ''),
+            $failedAt > 0 ? (new \DateTimeImmutable())->setTimestamp($failedAt) : null,
+            $failedAt > 0 ? OutcomeKind::tryFrom($failureKind) : null,
+            $failedAt > 0 ? (string)self::scalar($row['failure_message'] ?? '') : '',
+        );
+    }
+
+    private static function scalar(mixed $value): int|float|string|bool
+    {
+        return is_scalar($value) ? $value : '';
+    }
+
+    private function connection(): Connection
+    {
+        return $this->connectionPool->getConnectionForTable(self::TABLE);
+    }
+}
