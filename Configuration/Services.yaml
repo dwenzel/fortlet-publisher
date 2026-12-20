@@ -38,3 +38,6 @@ services:
 
   Dwenzel\FortletPublisher\PageTree\PageTreeStatus:
     public: true
+
+  Dwenzel\FortletPublisher\Backend\PublishButtons:
+    public: true

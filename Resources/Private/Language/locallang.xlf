@@ -105,6 +105,24 @@
 			<trans-unit id="state.failed" resname="state.failed">
 				<source>last attempt failed (%s)</source>
 			</trans-unit>
+			<trans-unit id="button.publish" resname="button.publish">
+				<source>Publish</source>
+			</trans-unit>
+			<trans-unit id="button.publish.title" resname="button.publish.title">
+				<source>Publish this page to a Fortlet target</source>
+			</trans-unit>
+			<trans-unit id="button.unpublish" resname="button.unpublish">
+				<source>Unpublish</source>
+			</trans-unit>
+			<trans-unit id="button.unpublish.title" resname="button.unpublish.title">
+				<source>Remove this page from a Fortlet target</source>
+			</trans-unit>
+			<trans-unit id="button.saveFirst.title" resname="button.saveFirst.title">
+				<source>Unsaved changes</source>
+			</trans-unit>
+			<trans-unit id="button.saveFirst" resname="button.saveFirst">
+				<source>Please save the page before publishing it.</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>
