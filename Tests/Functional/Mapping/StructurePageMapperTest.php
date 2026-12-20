@@ -1,0 +1,126 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Tests\Functional\Mapping;
+
+use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\StructurePageMapper;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+
+final class StructurePageMapperTest extends FunctionalTestCase
+{
+    private const NAMESPACE = '3f1c0d2a-6b7e-4c55-9a41-0d6f2b8e7c10';
+
+    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+
+    protected array $pathsToLinkInTestInstance = [
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
+    }
+
+    private function mapper(): PageMapper
+    {
+        return $this->get(PageMapper::class);
+    }
+
+    private function id(int $uid): string
+    {
+        return $this->get(FortletIdGenerator::class)->forUid(self::NAMESPACE, 'pages', $uid);
+    }
+
+    #[Test]
+    public function builtInMapperIsTheDefault(): void
+    {
+        self::assertInstanceOf(StructurePageMapper::class, $this->mapper());
+    }
+
+    #[Test]
+    public function rootPage(): void
+    {
+        $page = $this->mapper()->map(1);
+
+        self::assertSame('main', $page->siteIdentifier);
+        self::assertSame($this->id(1), $page->fortletId);
+        self::assertSame('pages', $page->source->table);
+        self::assertSame(1, $page->source->uid);
+        self::assertSame([
+            'id' => $this->id(1),
+            'name' => 'Home',
+            'slug' => '',
+            'isRoot' => true,
+            'locale' => 'en-US',
+            'metadata' => ['title' => 'Home', 'description' => 'Welcome'],
+        ], $page->document);
+    }
+
+    #[Test]
+    public function subpage(): void
+    {
+        self::assertSame([
+            'id' => $this->id(3),
+            'name' => 'Team',
+            'slug' => 'team',
+            'parent' => $this->id(2),
+            'metadata' => ['title' => 'Team', 'description' => 'Our people'],
+        ], $this->mapper()->map(3)->document);
+    }
+
+    #[Test]
+    public function documentHasNoTypeDataSlotsOrTypo3Fields(): void
+    {
+        $document = $this->mapper()->map(2)->document;
+
+        self::assertSame(['id', 'name', 'slug', 'parent', 'metadata'], array_keys($document));
+        self::assertSame(['title' => 'About'], $document['metadata']);
+    }
+
+    /**
+     * @return array<string, array{int, string}>
+     */
+    public static function notPublishable(): array
+    {
+        return [
+            'folder' => [4, 'pageType'],
+            'shortcut' => [9, 'pageType'],
+            'hidden page' => [5, 'hidden'],
+            'slug with uppercase and umlaut' => [6, 'slug'],
+            'translation' => [7, 'notLive'],
+            'deleted page' => [8, 'pageNotFound'],
+            'unknown page' => [99, 'pageNotFound'],
+            'site without namespace' => [21, 'noNamespace'],
+            'page outside a site' => [30, 'noSite'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('notPublishable')]
+    public function pageIsNotPublishable(int $uid, string $reason): void
+    {
+        self::assertFalse($this->mapper()->isPublishable($uid));
+        try {
+            $this->mapper()->map($uid);
+            self::fail('NotPublishable expected');
+        } catch (NotPublishable $e) {
+            self::assertSame($reason, $e->reason);
+            self::assertStringStartsWith(NotPublishable::LANGUAGE_FILE . ':notPublishable.', $e->labelKey());
+        }
+    }
+
+    #[Test]
+    public function publishablePage(): void
+    {
+        self::assertTrue($this->mapper()->isPublishable(1));
+        self::assertTrue($this->mapper()->isPublishable(3));
+        self::assertTrue($this->mapper()->isPublishable(10), 'page type added by the installation');
+    }
+}

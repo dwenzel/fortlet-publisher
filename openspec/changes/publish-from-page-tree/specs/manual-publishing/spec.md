@@ -11,11 +11,11 @@ The context menu of a page in the page tree SHALL offer, for each usable target 
 
 #### Scenario: Editor with permission for one of two targets
 - **GIVEN** the site has the targets "Preview" and "Production" and the editor may publish only to "Preview"
-- **WHEN** the editor opens the context menu of a standard page
+- **WHEN** the editor opens the context menu of a publishable page
 - **THEN** the menu offers "Publish to Preview" and "Remove from Preview", and nothing for "Production"
 
 #### Scenario: Admin
-- **WHEN** an admin opens the context menu of a standard page of that site
+- **WHEN** an admin opens the context menu of a publishable page of that site
 - **THEN** the menu offers both entries for both targets
 
 #### Scenario: Site without targets

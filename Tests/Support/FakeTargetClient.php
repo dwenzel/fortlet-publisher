@@ -1,0 +1,54 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Tests\Support;
+
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\TargetClient;
+use Dwenzel\FortletPublisher\Configuration\Target;
+
+/**
+ * Records the requests it is asked to send and answers with queued outcomes
+ * (success when the queue is empty).
+ */
+final class FakeTargetClient implements TargetClient
+{
+    /** @var list<array{string, string, string, mixed}> operation, target, id, data */
+    public array $requests = [];
+
+    /** @var list<Outcome> */
+    private array $outcomes = [];
+
+    public function willAnswer(Outcome ...$outcomes): void
+    {
+        $this->outcomes = array_values([...$this->outcomes, ...$outcomes]);
+    }
+
+    public function publishPage(Target $target, string $id, array|\stdClass|\JsonSerializable $page): Outcome
+    {
+        return $this->answer('publishPage', $target, $id, $page);
+    }
+
+    public function publishItem(Target $target, string $id, array|\stdClass|\JsonSerializable $item): Outcome
+    {
+        return $this->answer('publishItem', $target, $id, $item);
+    }
+
+    public function removePage(Target $target, string $id): Outcome
+    {
+        return $this->answer('removePage', $target, $id, null);
+    }
+
+    public function removeItem(Target $target, string $id): Outcome
+    {
+        return $this->answer('removeItem', $target, $id, null);
+    }
+
+    private function answer(string $operation, Target $target, string $id, mixed $data): Outcome
+    {
+        $this->requests[] = [$operation, $target->identifier, $id, $data];
+
+        return array_shift($this->outcomes) ?? Outcome::success(200);
+    }
+}

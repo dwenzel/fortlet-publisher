@@ -1,0 +1,15 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","description","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,1,0,"Home","/",1,0,"Welcome",0,0,1,0,1
+,2,1,"About","/about",1,0,"",0,0,0,0,1
+,3,2,"Team","/about/team",1,0,"Our people",0,0,0,0,1
+,4,1,"Storage","/storage",254,0,"",0,0,0,0,1
+,5,1,"Secret","/secret",1,1,"",0,0,0,0,1
+,6,1,"Über uns","/Über-uns",1,0,"",0,0,0,0,1
+,7,0,"Über uns","/ueber-uns",1,0,"",1,2,0,0,1
+,8,1,"Gone","/gone",1,0,"",0,0,0,1,1
+,9,1,"Shortcut","/shortcut",4,0,"",0,0,0,0,1
+,10,1,"Event","/event",305,0,"",0,0,0,0,1
+,20,0,"Plain","/",1,0,"",0,0,1,0,1
+,21,20,"Plain child","/child",1,0,"",0,0,0,0,1
+,30,0,"Loose","/loose",1,0,"",0,0,0,0,1

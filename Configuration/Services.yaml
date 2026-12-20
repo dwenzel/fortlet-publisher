@@ -28,3 +28,13 @@ services:
 
   Dwenzel\FortletPublisher\Identity\FortletIdGenerator:
     public: true
+
+  Dwenzel\FortletPublisher\Mapping\PageMapper:
+    alias: Dwenzel\FortletPublisher\Mapping\StructurePageMapper
+    public: true
+
+  Dwenzel\FortletPublisher\Controller\PageActionController:
+    public: true
+
+  Dwenzel\FortletPublisher\PageTree\PageTreeStatus:
+    public: true

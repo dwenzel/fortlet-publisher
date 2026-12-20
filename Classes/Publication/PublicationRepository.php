@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Publication;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
@@ -114,6 +115,35 @@ final readonly class PublicationRepository
             'site' => $site,
             'target' => $targetIdentifier,
         ], [], ['uid' => 'ASC'])->fetchAllAssociative();
+
+        return array_map($this->map(...), $rows);
+    }
+
+    /**
+     * The publications of many records of one table on all targets, in one query.
+     *
+     * @param list<int> $uids
+     * @return list<Publication>
+     */
+    public function findForSources(string $table, array $uids): array
+    {
+        if ($uids === []) {
+            return [];
+        }
+        $queryBuilder = $this->connection()->createQueryBuilder();
+        $rows = $queryBuilder
+            ->select('*')
+            ->from(self::TABLE)
+            ->where(
+                $queryBuilder->expr()->eq('source_table', $queryBuilder->createNamedParameter($table)),
+                $queryBuilder->expr()->in(
+                    'source_uid',
+                    $queryBuilder->createNamedParameter(array_values(array_unique($uids)), ArrayParameterType::INTEGER),
+                ),
+            )
+            ->orderBy('uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
 
         return array_map($this->map(...), $rows);
     }

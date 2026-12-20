@@ -7,18 +7,26 @@ Defines how a TYPO3 page becomes the page document sent to a Fortlet target: whi
 ## ADDED Requirements
 
 ### Requirement: Publishable pages
-Only the live, default-language version of a page SHALL be published. A page SHALL be publishable only if it is a standard page, is not hidden and not deleted, and belongs to a site with an id namespace. For any other page the mapping SHALL report that the page is not publishable, with a reason an editor can understand, and nothing SHALL be sent.
+Only the live, default-language version of a page SHALL be published. A page SHALL be publishable only if it is not a link, shortcut, mount point, backend section, spacer, folder or recycler page, is not hidden and not deleted, and belongs to a site with an id namespace. For any other page the mapping SHALL report that the page is not publishable, with a reason an editor can understand, and nothing SHALL be sent.
 
 #### Scenario: Standard page
 - **WHEN** a visible standard page of a site with an id namespace is mapped
 - **THEN** a page document is produced
 
+#### Scenario: Page type added by the installation
+- **WHEN** a visible page of a page type the installation defines is mapped
+- **THEN** a page document is produced
+
+#### Scenario: Shortcut
+- **WHEN** a shortcut page is mapped
+- **THEN** the mapping reports that the page type is not published
+
 #### Scenario: Folder
 - **WHEN** a folder is mapped
-- **THEN** the mapping reports that folders are not published, and no document is produced
+- **THEN** the mapping reports that the page type is not published, and no document is produced
 
 #### Scenario: Hidden page
-- **WHEN** a hidden standard page is mapped
+- **WHEN** a hidden page is mapped
 - **THEN** the mapping reports that hidden pages are not published
 
 #### Scenario: Page outside a site

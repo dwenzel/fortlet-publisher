@@ -19,7 +19,7 @@ The extension has a `TargetRegistry` (targets per site), `FortletIdGenerator`, `
 ## Decisions
 
 ### Page mapper interface
-`PageMapper::map(int $pageUid): PageDocument` returns the document (array) plus the `RecordReference`, or throws `NotPublishable` with an editor-facing reason (a localisable label key plus arguments). The built-in `StructurePageMapper` reads the live default-language page row with the default restrictions removed except `deleted`, so that hidden pages can be recognised and reported. It resolves the site with `SiteFinder::getSiteByPageId`, takes the namespace from `TargetRegistry`, and derives ids with `FortletIdGenerator`. Root detection: the page uid equals the site's root page id. The slug is the last segment of the `slug` field. The locale is built from the default language's locale as `language-COUNTRY`.
+`PageMapper::map(int $pageUid): PageDocument` returns the document (array) plus the `RecordReference`, or throws `NotPublishable` with an editor-facing reason (a localisable label key plus arguments). Publishable page types are all except TYPO3's system and link types (3, 4, 6, 7, 199, 254, 255), so that page types added by an installation work without configuration (decided after the root page of a real installation turned out to have its own page type). The built-in `StructurePageMapper` reads the live default-language page row with the default restrictions removed except `deleted`, so that hidden pages can be recognised and reported. It resolves the site with `SiteFinder::getSiteByPageId`, takes the namespace from `TargetRegistry`, and derives ids with `FortletIdGenerator`. Root detection: the page uid equals the site's root page id. The slug is the last segment of the `slug` field. The locale is built from the default language's locale as `language-COUNTRY`.
 `Configuration/Services.yaml` aliases `PageMapper` to `StructurePageMapper`; an installation (or the mapping change) overrides the alias.
 *Alternative:* an event that lets listeners fill the document. Rejected for now: one replaceable service is simpler to reason about and to test, and the mapping change can still add events inside its mapper.
 
@@ -35,7 +35,7 @@ Route `fortlet_publisher_page` (POST, fields `page`, `target`, `action` = `publi
 *Alternative:* flat entries without submenu. Rejected: with two targets the menu would grow by four entries.
 
 ### Tree status from records and `tstamp`
-`PageTreeStatusListener` listens to `AfterPageTreeItemsPreparedEvent`, collects the uids of the items, loads their records for all targets in one query (`PublicationRepository::findForSources('pages', uids)`), and adds one `StatusInformation` per page with records. State per target: failure if `failed_at` is set and later than or equal to `published_at` (or no `published_at`); edited if the page's `tstamp` is later than `published_at`; otherwise published. Severity: error > warning > info. Targets the user may not publish to are left out.
+`PageTreeStatusListener` listens to `AfterPageTreeItemsPreparedEvent`, collects the uids of the items, loads their records for all targets in one query (`PublicationRepository::findForSources('pages', uids)`) and, only for pages with records, their modification time in a second query (the tree items do not carry `tstamp`), and adds one `StatusInformation` per page with records. State per target: failure if `failed_at` is set and later than or equal to `published_at` (or no `published_at`); edited if the page's `tstamp` is later than `published_at`; otherwise published. Severity: error > warning > info. Targets the user may not publish to are left out.
 *Alternative:* the exact "changed" state by checksum, which needs mapping every visible page on every tree request. Rejected for the tree; the checksum-based status stays available to the publish action and later UIs. With structure-only mapping, `tstamp` covers every field that is sent.
 
 ### Dependency on cms-backend
@@ -46,7 +46,7 @@ Route `fortlet_publisher_page` (POST, fields `page`, `target`, `action` = `publi
 - [`tstamp` also changes for edits that do not affect the sent data] → The tree may say "edited" without a real difference; republishing is harmless. The mapping change can move the tree to checksums if needed.
 - [Parent not on the target: the server rejects the page] → The editor sees the server's message; publishing subtrees comes with a later change.
 - [Pages below a folder have the folder as parent, which is never published] → Such pages are rejected by the target. Recorded as a known limit of the built-in mapping; the mapping change decides how folders are skipped.
-- [The tree event runs for every tree load] → One indexed query per load (`source_table, source_uid`), no mapping, no HTTP.
+- [The tree event runs for every tree load] → At most two indexed queries per load, no mapping, no HTTP; a failure is logged and the tree loads without status.
 - [Context menu JS differs between TYPO3 13 and 14] → Use only `@typo3/core/ajax/ajax-request.js`, `@typo3/backend/notification.js` and the `typo3:pagetree:refresh` event, which both versions provide; check manually in 13.4 and run the PHP tests on both.
 
 ## Migration Plan

@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Controller;
+
+use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\OutcomeKind;
+use Dwenzel\FortletPublisher\Client\Violation;
+use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Publication\Publisher;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
+use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Exception\SiteNotFoundException;
+use TYPO3\CMS\Core\Http\JsonResponse;
+use TYPO3\CMS\Core\Localization\LanguageService;
+use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
+use TYPO3\CMS\Core\Site\SiteFinder;
+use TYPO3\CMS\Core\Type\Bitmask\Permission;
+
+/**
+ * Publishes one page to one target, or removes it there, for the page tree.
+ *
+ * POST fields: page (uid), target (identifier), action (publish|remove).
+ * Answers JSON {success, title, message, violations}. Refused requests
+ * (400/403) never reach the target.
+ */
+final readonly class PageActionController
+{
+    private const LANGUAGE_FILE = 'LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf';
+    private const ACTIONS = ['publish', 'remove'];
+
+    public function __construct(
+        private SiteFinder $siteFinder,
+        private TargetRegistry $targetRegistry,
+        private PublishPermission $permission,
+        private PageMapper $pageMapper,
+        private Publisher $publisher,
+        private FortletIdGenerator $idGenerator,
+        private LanguageServiceFactory $languageServiceFactory,
+    ) {}
+
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $user = $GLOBALS['BE_USER'] ?? null;
+        if (!$user instanceof BackendUserAuthentication || !is_array($user->user)) {
+            return $this->refuse($this->languageServiceFactory->create('en'), 'noUser', 403);
+        }
+        $language = $this->languageServiceFactory->createFromUserPreferences($user);
+
+        $body = $request->getParsedBody();
+        $body = is_array($body) ? $body : [];
+        $pageUid = filter_var($body['page'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $targetIdentifier = $body['target'] ?? null;
+        $action = $body['action'] ?? null;
+        if (!is_int($pageUid) || !is_string($targetIdentifier) || !in_array($action, self::ACTIONS, true)) {
+            return $this->refuse($language, 'badRequest', 400);
+        }
+
+        $page = BackendUtility::readPageAccess($pageUid, $user->getPagePermsClause(Permission::PAGE_SHOW));
+        if (!is_array($page)) {
+            return $this->refuse($language, 'pageAccess', 403);
+        }
+        $target = $this->target($pageUid, $targetIdentifier);
+        if ($target === null) {
+            return $this->refuse($language, 'unknownTarget', 400, [$targetIdentifier]);
+        }
+        if (!$this->permission->mayPublish($user, $target)) {
+            return $this->refuse($language, 'permission', 403, [$target->label]);
+        }
+
+        $title = is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $pageUid;
+
+        return $action === 'publish'
+            ? $this->publish($language, $pageUid, $title, $target)
+            : $this->remove($language, $pageUid, $title, $target);
+    }
+
+    private function publish(LanguageService $language, int $pageUid, string $title, Target $target): ResponseInterface
+    {
+        try {
+            $document = $this->pageMapper->map($pageUid);
+        } catch (NotPublishable $e) {
+            return $this->answer(
+                false,
+                $this->label($language, 'action.publish.failure.title'),
+                $this->label($language, 'action.publish.failure', [$title, $target->label])
+                    . ' ' . $this->label($language, $e->labelKey(), $e->arguments, false),
+            );
+        }
+        $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document);
+
+        return $this->outcome($language, 'publish', $outcome, $title, $target);
+    }
+
+    private function remove(LanguageService $language, int $pageUid, string $title, Target $target): ResponseInterface
+    {
+        $namespace = $this->targetRegistry->forSiteIdentifier($target->siteIdentifier)->idNamespace;
+        if ($namespace === null) {
+            return $this->refuse($language, 'unknownTarget', 400, [$target->identifier]);
+        }
+        $outcome = $this->publisher->removePage(
+            $target,
+            new RecordReference('pages', $pageUid),
+            $this->idGenerator->forUid($namespace, 'pages', $pageUid),
+        );
+
+        return $this->outcome($language, 'remove', $outcome, $title, $target);
+    }
+
+    private function outcome(LanguageService $language, string $action, Outcome $outcome, string $title, Target $target): ResponseInterface
+    {
+        if ($outcome->isSuccess()) {
+            return $this->answer(
+                true,
+                $this->label($language, 'action.' . $action . '.success.title'),
+                $this->label($language, 'action.' . $action . '.success', [$title, $target->label]),
+            );
+        }
+        $reason = match ($outcome->kind) {
+            OutcomeKind::Rejected => 'rejected',
+            OutcomeKind::NotAuthorised => 'notAuthorised',
+            OutcomeKind::Conflict => 'conflict',
+            default => $outcome->statusCode === null ? 'unreachable' : 'failed',
+        };
+        $message = $this->label($language, 'action.' . $action . '.failure', [$title, $target->label])
+            . ' ' . $this->label($language, 'outcome.' . $reason, [$target->label]);
+        if ($outcome->message !== '' && $reason !== 'unreachable') {
+            $message .= ' ' . $outcome->message;
+        }
+
+        return $this->answer(
+            false,
+            $this->label($language, 'action.' . $action . '.failure.title'),
+            $message,
+            $outcome->violations,
+        );
+    }
+
+    /**
+     * @param list<string> $arguments
+     */
+    private function refuse(LanguageService $language, string $reason, int $status, array $arguments = []): ResponseInterface
+    {
+        return $this->answer(
+            false,
+            $this->label($language, 'refused.title'),
+            $this->label($language, 'refused.' . $reason, $arguments),
+            [],
+            $status,
+        );
+    }
+
+    /**
+     * @param list<Violation> $violations
+     */
+    private function answer(bool $success, string $title, string $message, array $violations = [], int $status = 200): ResponseInterface
+    {
+        return new JsonResponse([
+            'success' => $success,
+            'title' => $title,
+            'message' => $message,
+            'violations' => array_map(
+                static fn(Violation $violation): array => ['location' => $violation->location, 'message' => $violation->message],
+                $violations,
+            ),
+        ], $status);
+    }
+
+    private function target(int $pageUid, string $identifier): ?Target
+    {
+        try {
+            $site = $this->siteFinder->getSiteByPageId($pageUid);
+        } catch (SiteNotFoundException) {
+            return null;
+        }
+
+        return $this->targetRegistry->forSite($site)->get($identifier);
+    }
+
+    /**
+     * @param list<string> $arguments
+     */
+    private function label(LanguageService $language, string $key, array $arguments = [], bool $local = true): string
+    {
+        $text = $language->sL($local ? self::LANGUAGE_FILE . ':' . $key : $key);
+
+        return $arguments === [] ? $text : vsprintf($text, $arguments);
+    }
+}

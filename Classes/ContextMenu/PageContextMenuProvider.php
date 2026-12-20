@@ -1,0 +1,144 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\ContextMenu;
+
+use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use TYPO3\CMS\Backend\ContextMenu\ItemProviders\AbstractProvider;
+use TYPO3\CMS\Core\Exception\SiteNotFoundException;
+use TYPO3\CMS\Core\Site\SiteFinder;
+
+/**
+ * Adds a "Fortlet" submenu to the context menu of a page with
+ * "Publish to <target>" and "Remove from <target>" for every usable target
+ * of the page's site the user may publish to.
+ */
+final class PageContextMenuProvider extends AbstractProvider
+{
+    public const MODULE = '@dwenzel/fortlet-publisher/context-menu-actions';
+    private const LANGUAGE_FILE = 'LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf';
+    private const PUBLISH = 'fortletPublish_';
+    private const REMOVE = 'fortletRemove_';
+
+    /** @var list<Target>|null */
+    private ?array $targets = null;
+
+    public function __construct(
+        private readonly SiteFinder $siteFinder,
+        private readonly TargetRegistry $targetRegistry,
+        private readonly PublishPermission $permission,
+        private readonly PageMapper $pageMapper,
+    ) {
+        parent::__construct();
+    }
+
+    public function getPriority(): int
+    {
+        return 45;
+    }
+
+    public function canHandle(): bool
+    {
+        return $this->table === 'pages' && $this->permittedTargets() !== [];
+    }
+
+    /**
+     * @param array<string, mixed> $items
+     * @return array<string, mixed>
+     */
+    public function addItems(array $items): array
+    {
+        $this->initDisabledItems();
+        $publishable = $this->pageMapper->isPublishable($this->pageUid());
+        $children = [];
+        foreach ($this->permittedTargets() as $target) {
+            if ($publishable) {
+                $children[self::PUBLISH . $target->identifier] = [
+                    'label' => $this->label('contextMenu.publish', $target->label),
+                    'iconIdentifier' => 'actions-upload',
+                    'callbackAction' => 'publishPage',
+                ];
+            }
+            $children[self::REMOVE . $target->identifier] = [
+                'label' => $this->label('contextMenu.remove', $target->label),
+                'iconIdentifier' => 'actions-delete',
+                'callbackAction' => 'removePage',
+            ];
+        }
+
+        return $items + $this->prepareItems([
+            'fortletDivider' => ['type' => 'divider'],
+            'fortlet' => [
+                'type' => 'submenu',
+                'label' => self::LANGUAGE_FILE . ':contextMenu.submenu',
+                'iconIdentifier' => 'actions-upload',
+                'callbackAction' => 'openSubmenu',
+                'childItems' => $children,
+            ],
+        ]);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function getAdditionalAttributes(string $itemName): array
+    {
+        foreach ([self::PUBLISH => 'publish', self::REMOVE => 'remove'] as $prefix => $action) {
+            if (str_starts_with($itemName, $prefix)) {
+                return [
+                    'data-callback-module' => self::MODULE,
+                    'data-target' => substr($itemName, strlen($prefix)),
+                    'data-action' => $action,
+                ];
+            }
+        }
+
+        return [];
+    }
+
+    protected function canRender(string $itemName, string $type): bool
+    {
+        return !in_array($itemName, $this->disabledItems, true);
+    }
+
+    /**
+     * @return list<Target>
+     */
+    private function permittedTargets(): array
+    {
+        if ($this->targets !== null) {
+            return $this->targets;
+        }
+        $this->targets = [];
+        $uid = $this->pageUid();
+        if ($uid <= 0) {
+            return $this->targets;
+        }
+        try {
+            $site = $this->siteFinder->getSiteByPageId($uid);
+        } catch (SiteNotFoundException) {
+            return $this->targets;
+        }
+        foreach ($this->targetRegistry->forSite($site)->targets as $target) {
+            if ($this->permission->mayPublish($this->backendUser, $target)) {
+                $this->targets[] = $target;
+            }
+        }
+
+        return $this->targets;
+    }
+
+    private function pageUid(): int
+    {
+        return (int)$this->identifier;
+    }
+
+    private function label(string $key, string $target): string
+    {
+        return sprintf($this->languageService->sL(self::LANGUAGE_FILE . ':' . $key), $target);
+    }
+}

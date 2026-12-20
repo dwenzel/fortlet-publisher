@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+	<file source-language="en" datatype="plaintext" original="EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf" product-name="fortlet_publisher">
+		<header/>
+		<body>
+			<trans-unit id="notPublishable.pageNotFound" resname="notPublishable.pageNotFound">
+				<source>The page does not exist.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.pageType" resname="notPublishable.pageType">
+				<source>Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.hidden" resname="notPublishable.hidden">
+				<source>Hidden pages are not published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.notLive" resname="notPublishable.notLive">
+				<source>Only the live version in the default language is published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.noSite" resname="notPublishable.noSite">
+				<source>The page belongs to no site.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.noNamespace" resname="notPublishable.noNamespace">
+				<source>Site "%s" has no valid id namespace (fortletIdNamespace).</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.slug" resname="notPublishable.slug">
+				<source>The URL path "%s" cannot be published: its last segment may contain only lowercase letters, digits, "-" and "_".</source>
+			</trans-unit>
+			<trans-unit id="action.publish.success.title" resname="action.publish.success.title">
+				<source>Published</source>
+			</trans-unit>
+			<trans-unit id="action.publish.success" resname="action.publish.success">
+				<source>Page "%1$s" is published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.publish.failure.title" resname="action.publish.failure.title">
+				<source>Publishing failed</source>
+			</trans-unit>
+			<trans-unit id="action.publish.failure" resname="action.publish.failure">
+				<source>Page "%1$s" could not be published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.remove.success.title" resname="action.remove.success.title">
+				<source>Removed</source>
+			</trans-unit>
+			<trans-unit id="action.remove.success" resname="action.remove.success">
+				<source>Page "%1$s" was removed from %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.remove.failure.title" resname="action.remove.failure.title">
+				<source>Removal failed</source>
+			</trans-unit>
+			<trans-unit id="action.remove.failure" resname="action.remove.failure">
+				<source>Page "%1$s" could not be removed from %2$s.</source>
+			</trans-unit>
+			<trans-unit id="outcome.rejected" resname="outcome.rejected">
+				<source>%s rejected the page:</source>
+			</trans-unit>
+			<trans-unit id="outcome.notAuthorised" resname="outcome.notAuthorised">
+				<source>%s refused the API key.</source>
+			</trans-unit>
+			<trans-unit id="outcome.conflict" resname="outcome.conflict">
+				<source>%s reports a conflict:</source>
+			</trans-unit>
+			<trans-unit id="outcome.unreachable" resname="outcome.unreachable">
+				<source>%s could not be reached.</source>
+			</trans-unit>
+			<trans-unit id="outcome.failed" resname="outcome.failed">
+				<source>%s answered with an error:</source>
+			</trans-unit>
+			<trans-unit id="refused.title" resname="refused.title">
+				<source>Request refused</source>
+			</trans-unit>
+			<trans-unit id="refused.noUser" resname="refused.noUser">
+				<source>No backend user is logged in.</source>
+			</trans-unit>
+			<trans-unit id="refused.badRequest" resname="refused.badRequest">
+				<source>The request is incomplete.</source>
+			</trans-unit>
+			<trans-unit id="refused.pageAccess" resname="refused.pageAccess">
+				<source>You may not access this page.</source>
+			</trans-unit>
+			<trans-unit id="refused.unknownTarget" resname="refused.unknownTarget">
+				<source>The site of this page has no usable target "%s".</source>
+			</trans-unit>
+			<trans-unit id="refused.permission" resname="refused.permission">
+				<source>You may not publish to %s.</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.submenu" resname="contextMenu.submenu">
+				<source>Fortlet</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.publish" resname="contextMenu.publish">
+				<source>Publish to %s</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.remove" resname="contextMenu.remove">
+				<source>Remove from %s</source>
+			</trans-unit>
+			<trans-unit id="status.prefix" resname="status.prefix">
+				<source>Fortlet</source>
+			</trans-unit>
+			<trans-unit id="status.published" resname="status.published">
+				<source>published on %s</source>
+			</trans-unit>
+			<trans-unit id="status.edited" resname="status.edited">
+				<source>edited since its publication on %s</source>
+			</trans-unit>
+			<trans-unit id="status.failed" resname="status.failed">
+				<source>last attempt on %s failed (%s)</source>
+			</trans-unit>
+		</body>
+	</file>
+</xliff>
