@@ -1,0 +1,12 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","description","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,11,1,"Landing pages","/default-3b9f",254,1,"",0,0,0,0,1
+,12,11,"Campaign","/campaign",1,0,"",0,0,0,0,1
+,13,2,"Drafts","/about/drafts",254,0,"",0,0,0,0,1
+,14,13,"Campaigns","/about/campaigns",254,0,"",0,0,0,0,1
+,15,14,"Offer","/about/offer",1,0,"",0,0,0,0,1
+,16,1,"Spacer","/spacer",199,0,"",0,0,0,0,1
+,17,16,"Below spacer","/below-spacer",1,0,"",0,0,0,0,1
+,18,9,"Job offer","/shortcut/job-offer",1,0,"",0,0,0,0,1
+,19,5,"Archive 2020","/secret/archive-2020",1,0,"",0,0,0,0,1
+,22,19,"Q1","/secret/archive-2020/q1",1,0,"",0,0,0,0,1

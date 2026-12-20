@@ -14,18 +14,14 @@ use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
- * Maps only the structure of a page: id, parent, name, slug, root flag,
+ * Maps only the structure of a page: id, parent (the nearest page above that is not a
+ * folder or spacer), name, slug, root flag,
  * title and description, and the locale of the site's root page.
  *
  * No type, data or slots are sent; the target applies its default page type.
  */
 final readonly class StructurePageMapper implements PageMapper
 {
-    /**
-     * Link, shortcut, backend section, mount point, spacer, folder and recycler:
-     * page types that are not shown as pages. All others are published.
-     */
-    private const NOT_PUBLISHED_TYPES = [3, 4, 6, 7, 199, 254, 255];
     private const SLUG_SEGMENT = '/^[a-z0-9_-]+$/';
 
     public function __construct(
@@ -33,6 +29,7 @@ final readonly class StructurePageMapper implements PageMapper
         private SiteFinder $siteFinder,
         private TargetRegistry $targetRegistry,
         private FortletIdGenerator $idGenerator,
+        private PageChainReader $chainReader,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -52,7 +49,7 @@ final readonly class StructurePageMapper implements PageMapper
         if ((int)$page['sys_language_uid'] !== 0 || (int)$page['t3ver_wsid'] !== 0 || (int)$page['t3ver_oid'] !== 0) {
             throw NotPublishable::notLive();
         }
-        if (in_array((int)$page['doktype'], self::NOT_PUBLISHED_TYPES, true)) {
+        if (in_array((int)$page['doktype'], PageChain::NOT_PUBLISHED_TYPES, true)) {
             throw NotPublishable::pageType();
         }
         if ((int)$page['hidden'] !== 0) {
@@ -72,7 +69,7 @@ final readonly class StructurePageMapper implements PageMapper
             $document['locale'] = $this->locale($site);
         } else {
             $document['slug'] = $this->slugSegment((string)$page['slug']);
-            $document['parent'] = $this->idGenerator->forUid($namespace, 'pages', (int)$page['pid']);
+            $document['parent'] = $this->idGenerator->forUid($namespace, 'pages', $this->parent($pageUid, $site));
         }
         $metadata = ['title' => (string)$page['title']];
         if ((string)$page['description'] !== '') {
@@ -120,6 +117,27 @@ final readonly class StructurePageMapper implements PageMapper
         } catch (SiteNotFoundException) {
             throw NotPublishable::noSite();
         }
+    }
+
+    /**
+     * Uid of the nearest page above that is not a folder or spacer.
+     *
+     * @throws NotPublishable if a page above is hidden or of a type that is not published
+     */
+    private function parent(int $pageUid, Site $site): int
+    {
+        $chain = $this->chainReader->read($pageUid, $site->getRootPageId());
+        if ($chain === null) {
+            throw NotPublishable::noSite();
+        }
+        $blocking = $chain->blocking();
+        if ($blocking !== null) {
+            throw $blocking->hidden && !in_array($blocking->doktype, PageChain::NOT_PUBLISHED_TYPES, true)
+                ? NotPublishable::hiddenAncestor($blocking->title)
+                : NotPublishable::ancestorType($blocking->title);
+        }
+
+        return $chain->parent()->uid ?? $site->getRootPageId();
     }
 
     private function slugSegment(string $slug): string

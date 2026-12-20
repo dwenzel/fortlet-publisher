@@ -12,6 +12,12 @@
 			<trans-unit id="notPublishable.hidden" resname="notPublishable.hidden">
 				<source>Hidden pages are not published.</source>
 			</trans-unit>
+			<trans-unit id="notPublishable.hiddenAncestor" resname="notPublishable.hiddenAncestor">
+				<source>The page is below the hidden page "%s".</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.ancestorType" resname="notPublishable.ancestorType">
+				<source>The page is below "%s", whose page type is not published.</source>
+			</trans-unit>
 			<trans-unit id="notPublishable.notLive" resname="notPublishable.notLive">
 				<source>Only the live version in the default language is published.</source>
 			</trans-unit>

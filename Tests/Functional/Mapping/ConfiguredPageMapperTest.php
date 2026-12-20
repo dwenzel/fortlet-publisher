@@ -210,7 +210,7 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
         self::assertIsArray($plain);
 
         self::assertSame([
-            'body' => '<p>See <a href="/news">news</a>, <a href="/nested">nested</a>, <a href="/nested">element</a>, <a href="/nested#top">top</a>, '
+            'body' => '<p>See <a href="/news">news</a>, <a href="/nested">nested</a>, <a href="/nested">element</a>, <a href="/nested#top">top</a>, <a href="/landing">landing</a>, '
                 . '<a href="/">home</a>, <a href="https://www.example.org/about/team">team</a>, '
                 . '<a href="https://content.example.org/fileadmin/doc.pdf">doc</a>, '
                 . '<a href="https://example.com/x?a=1&amp;b=2" target="_blank">ext</a>, <a href="mailto:a@example.org">mail</a>, '

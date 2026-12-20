@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping;
+
+/**
+ * A page and the pages above it up to the site's root page, read from the live records.
+ *
+ * Folders and spacers do not appear in URLs, as in TYPO3's slugs: they are skipped for the
+ * parent and the path, and do not block publishing, whether hidden or not.
+ */
+final readonly class PageChain
+{
+    /** Spacer and folder */
+    public const SKIPPED_TYPES = [199, 254];
+
+    /** Link, shortcut, backend section, mount point, spacer, folder and recycler */
+    public const NOT_PUBLISHED_TYPES = [3, 4, 6, 7, 199, 254, 255];
+
+    /**
+     * @param non-empty-list<ChainPage> $pages the page first, the root page last
+     */
+    public function __construct(
+        public array $pages,
+    ) {}
+
+    /**
+     * The nearest page above that is not a folder or spacer; null for the root page.
+     */
+    public function parent(): ?ChainPage
+    {
+        foreach (array_slice($this->pages, 1) as $page) {
+            if (!$page->isSkipped()) {
+                return $page;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The nearest page above that keeps the page from being published: hidden, or of a type
+     * that is not published (other than folders and spacers).
+     */
+    public function blocking(): ?ChainPage
+    {
+        foreach (array_slice($this->pages, 1) as $page) {
+            if (!$page->isSkipped() && ($page->hidden || in_array($page->doktype, self::NOT_PUBLISHED_TYPES, true))) {
+                return $page;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The page's path on the Fortlet site: the last slug segments of the page and of the pages
+     * above it, without the root page, folders and spacers.
+     */
+    public function path(): string
+    {
+        $segments = [];
+        foreach (array_slice($this->pages, 0, -1) as $index => $page) {
+            if ($index > 0 && $page->isSkipped()) {
+                continue;
+            }
+            array_unshift($segments, $page->slugSegment());
+        }
+
+        return '/' . implode('/', $segments);
+    }
+}

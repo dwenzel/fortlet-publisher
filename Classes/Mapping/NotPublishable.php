@@ -40,6 +40,16 @@ final class NotPublishable extends \RuntimeException
         return new self('pageType', 'Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published');
     }
 
+    public static function hiddenAncestor(string $title): self
+    {
+        return new self('hiddenAncestor', sprintf('The page is below the hidden page "%s"', $title), [$title]);
+    }
+
+    public static function ancestorType(string $title): self
+    {
+        return new self('ancestorType', sprintf('The page is below "%s", whose page type is not published', $title), [$title]);
+    }
+
     public static function hidden(): self
     {
         return new self('hidden', 'Hidden pages are not published');
