@@ -17,4 +17,4 @@
 
 - [x] 3.1 Check the `shared` section in `fortlet:mapping:check`; describe shared documents, sources and the deployment step in the README
 - [x] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server with a template set that declares `lang`: publish labels from a site package's translation file and check a rendered label
-- [ ] 3.3 Run `openspec validate shared-documents --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
+- [x] 3.3 Run `openspec validate shared-documents --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
