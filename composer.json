@@ -23,7 +23,17 @@
 	},
 	"extra": {
 		"typo3/cms": {
-			"extension-key": "fortlet_publisher"
+			"extension-key": "fortlet_publisher",
+			"web-dir": ".Build/Web"
 		}
+	},
+	"config": {
+		"allow-plugins": {
+			"typo3/class-alias-loader": true,
+			"typo3/cms-composer-installers": true
+		},
+		"bin-dir": ".Build/bin",
+		"sort-packages": true,
+		"vendor-dir": ".Build/vendor"
 	}
 }
