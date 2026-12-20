@@ -1,6 +1,6 @@
 {
 	"name": "dwenzel/fortlet-publisher",
-	"description": "Publishes TYPO3 content as pure data to Fortlet targets",
+	"description": "Fortlet Publisher - Publishes TYPO3 content as pure data to Fortlet targets",
 	"license": "GPL-2.0-or-later",
 	"type": "typo3-cms-extension",
 	"keywords": [
