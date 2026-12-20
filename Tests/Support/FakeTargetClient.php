@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Support;
 
+use Dwenzel\FortletPublisher\Client\BatchResult;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Client\TypeList;
@@ -71,7 +72,7 @@ final class FakeTargetClient implements TargetClient
      * Recorded as one request per entry ("batch:publishPage", "batch:removePage", ...), answered
      * from the queued outcomes in turn; a queued batch failure answers every entry.
      */
-    public function batch(Target $target, array $entries): array
+    public function batch(Target $target, array $entries): BatchResult
     {
         $this->batches++;
         $failure = $this->batchFailures === [] ? null : array_shift($this->batchFailures);
@@ -86,7 +87,7 @@ final class FakeTargetClient implements TargetClient
             $outcomes[] = $this->answer($operation, $target, $entry->id, $entry->data);
         }
 
-        return $outcomes;
+        return new BatchResult($outcomes, $failure);
     }
 
     /** Number of batch requests. */

@@ -441,7 +441,8 @@ final class HttpTargetClientTest extends UnitTestCase
             ],
         ])];
 
-        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+        $result = $this->subject()->batch($this->target, self::batchEntries());
+        $outcomes = $result->outcomes;
 
         self::assertSame('POST', $this->requests[0]['method']);
         self::assertSame('https://preview.example.org/api/v1/backend/batch', $this->requests[0]['uri']);
@@ -459,6 +460,7 @@ final class HttpTargetClientTest extends UnitTestCase
         self::assertSame('/parent', $outcomes[0]->violations[0]->location);
         self::assertTrue($outcomes[1]->isSuccess());
         self::assertTrue($outcomes[2]->isSuccess(), 'removing what the target does not store counts as success');
+        self::assertNull($result->requestFailure);
     }
 
     #[Test]
@@ -466,9 +468,11 @@ final class HttpTargetClientTest extends UnitTestCase
     {
         $this->answers = [self::json(401, ['error' => 'Unauthorized'])];
 
-        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+        $result = $this->subject()->batch($this->target, self::batchEntries());
+        $outcomes = $result->outcomes;
 
         self::assertCount(3, $outcomes);
+        self::assertSame(OutcomeKind::NotAuthorised, $result->requestFailure?->kind);
         foreach ($outcomes as $outcome) {
             self::assertSame(OutcomeKind::NotAuthorised, $outcome->kind);
         }
@@ -479,7 +483,8 @@ final class HttpTargetClientTest extends UnitTestCase
     {
         $this->answers = [self::json(413, ['error' => 'Payload too large'])];
 
-        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+        $result = $this->subject()->batch($this->target, self::batchEntries());
+        $outcomes = $result->outcomes;
 
         self::assertSame([413, 413, 413], array_map(static fn(Outcome $outcome): ?int => $outcome->statusCode, $outcomes));
         self::assertSame(OutcomeKind::Failed, $outcomes[0]->kind);
@@ -490,7 +495,8 @@ final class HttpTargetClientTest extends UnitTestCase
     {
         $this->answers = [new ConnectException('Failed with header X-Api-Key: ' . self::KEY, new Request('POST', 'https://preview.example.org'))];
 
-        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+        $result = $this->subject()->batch($this->target, self::batchEntries());
+        $outcomes = $result->outcomes;
 
         self::assertCount(3, $outcomes);
         self::assertNull($outcomes[2]->statusCode);
@@ -502,7 +508,8 @@ final class HttpTargetClientTest extends UnitTestCase
     {
         $this->answers = [self::json(200, ['applied' => 1, 'rejected' => 0, 'results' => [['index' => 0, 'status' => 'created']]])];
 
-        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+        $result = $this->subject()->batch($this->target, self::batchEntries());
+        $outcomes = $result->outcomes;
 
         self::assertTrue($outcomes[0]->isSuccess());
         self::assertSame(OutcomeKind::Failed, $outcomes[1]->kind);
@@ -511,7 +518,7 @@ final class HttpTargetClientTest extends UnitTestCase
     #[Test]
     public function emptyBatchSendsNothing(): void
     {
-        self::assertSame([], $this->subject()->batch($this->target, []));
+        self::assertSame([], $this->subject()->batch($this->target, [])->outcomes);
         self::assertSame([], $this->requests);
     }
 }

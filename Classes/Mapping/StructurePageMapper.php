@@ -38,8 +38,9 @@ final readonly class StructurePageMapper implements PageMapper
     {
         try {
             $this->map($pageUid);
-        } catch (NotPublishable) {
-            return false;
+        } catch (NotPublishable $e) {
+            // the start time is checked last: everything else allows publishing
+            return $e->reason === 'startsLater';
         }
 
         return true;

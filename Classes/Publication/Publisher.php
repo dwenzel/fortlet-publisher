@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Publication;
 
+use Dwenzel\FortletPublisher\Client\BatchEntry;
+use Dwenzel\FortletPublisher\Client\BatchResult;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Configuration\Target;
@@ -50,6 +52,30 @@ final readonly class Publisher
     public function removeItem(Target $target, RecordReference $source, string $fortletId): Outcome
     {
         return $this->remove($target, $source, $fortletId, PublicationKind::Item);
+    }
+
+    /**
+     * Sends the entries in one batch request and records each result as the single request's
+     * result would be recorded.
+     *
+     * @param list<SourcedEntry> $entries
+     */
+    public function batch(Target $target, array $entries): BatchResult
+    {
+        $result = $this->client->batch($target, array_map(static fn(SourcedEntry $entry): BatchEntry => $entry->entry, $entries));
+        foreach ($entries as $index => $sourced) {
+            $outcome = $result->outcomes[$index] ?? $result->requestFailure ?? Outcome::failed(null, 'No result for this entry');
+            $entry = $sourced->entry;
+            if (!$outcome->isSuccess()) {
+                $this->repository->recordFailure($sourced->source, $target, $entry->id, $sourced->kind(), $outcome, $this->now());
+            } elseif ($entry->isRemoval()) {
+                $this->repository->recordRemoval($sourced->source, $target);
+            } elseif ($entry->data !== null) {
+                $this->repository->recordSuccess($sourced->source, $target, $entry->id, $sourced->kind(), $this->json->checksum($entry->data), $this->now());
+            }
+        }
+
+        return $result;
     }
 
     /**

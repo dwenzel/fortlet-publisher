@@ -139,7 +139,7 @@ final readonly class PageActionController
         try {
             $document = $this->pageMapper->map($pageUid);
         } catch (NotPublishable $e) {
-            if ($e->reason === 'startsLater') {
+            if ($e->reason === 'startsLater' && $this->pageMapper->isPublishable($pageUid)) {
                 return $this->wait($language, $pageUid, $title, $target, $e->time);
             }
 

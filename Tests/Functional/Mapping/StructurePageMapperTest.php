@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\DateTimeAspect;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 final class StructurePageMapperTest extends FunctionalTestCase
@@ -121,7 +122,7 @@ final class StructurePageMapperTest extends FunctionalTestCase
     #[DataProvider('notPublishable')]
     public function pageIsNotPublishable(int $uid, string $reason): void
     {
-        self::assertFalse($this->mapper()->isPublishable($uid));
+        self::assertSame($reason === 'startsLater', $this->mapper()->isPublishable($uid), 'offered for publishing only to wait for its start time');
         try {
             $this->mapper()->map($uid);
             self::fail('NotPublishable expected');
@@ -139,6 +140,14 @@ final class StructurePageMapperTest extends FunctionalTestCase
         self::assertTrue($this->mapper()->isPublishable(10), 'page type added by the installation');
         self::assertTrue($this->mapper()->isPublishable(302), 'within its time window');
         self::assertTrue($this->mapper()->isPublishable(308), 'below an ended folder');
+    }
+
+    #[Test]
+    public function hiddenPageBeforeItsStartTimeIsNotOffered(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['hidden' => 1], ['uid' => 300]);
+
+        self::assertFalse($this->mapper()->isPublishable(300));
     }
 
     #[Test]

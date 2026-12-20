@@ -93,19 +93,19 @@ final readonly class HttpTargetClient implements TargetClient
         );
     }
 
-    public function batch(Target $target, array $entries): array
+    public function batch(Target $target, array $entries): BatchResult
     {
         if ($entries === []) {
-            return [];
+            return new BatchResult([]);
         }
         $body = $this->encode($target, ['entries' => array_map(static fn(BatchEntry $entry): array => $entry->toArray(), $entries)]);
         if ($body instanceof Outcome) {
-            return array_fill(0, count($entries), $body);
+            return BatchResult::failed(count($entries), $body);
         }
         $action = sprintf('batch of %d entries', count($entries));
         $response = $this->send($target, 'POST', self::BATCH, $body);
         if (!$response instanceof ResponseInterface || $response->getStatusCode() !== 200) {
-            return array_fill(0, count($entries), $this->report($target, $action, $this->outcome($response)));
+            return BatchResult::failed(count($entries), $this->report($target, $action, $this->outcome($response)));
         }
         try {
             $data = json_decode((string)$response->getBody(), true, 64, JSON_THROW_ON_ERROR);
@@ -114,7 +114,7 @@ final readonly class HttpTargetClient implements TargetClient
         }
         $results = is_array($data) && is_array($data['results'] ?? null) ? $data['results'] : null;
         if ($results === null) {
-            return array_fill(0, count($entries), $this->report($target, $action, Outcome::failed(200, 'The batch answer is not a list of results')));
+            return BatchResult::failed(count($entries), $this->report($target, $action, Outcome::failed(200, 'The batch answer is not a list of results')));
         }
         $byIndex = [];
         foreach ($results as $result) {
@@ -131,7 +131,7 @@ final readonly class HttpTargetClient implements TargetClient
             $outcomes[] = $this->report($target, $entry->action . ' ' . $entry->kind . ' ' . $entry->id . ' (batch)', $outcome);
         }
 
-        return $outcomes;
+        return new BatchResult($outcomes);
     }
 
     /**

@@ -1,0 +1,2 @@
+# cat=scheduled publishing; type=int+; label=Batch size: the most entries the scheduled run sends in one batch request
+batchSize = 50

@@ -17,13 +17,13 @@
 
 ## 4. Scheduled run
 
-- [ ] 4.1 Select what is due for a site and target in a time window: waiting records due, published pages at or below pages whose start or end time lies in the window, pages of content elements whose start or end time lies in the window; each page once; verify with functional tests over a fixture tree with set times
-- [ ] 4.2 Decide per selected page: publish, remove (with its published subpages, deepest first) or republish when the checksum differs; build ordered batches of at most `batchSize` entries (new extension configuration, default 50); verify with unit tests of the ordering and cutting and functional tests of the decisions
-- [ ] 4.3 Record each entry's result through the existing recording, end waits, and keep the last-run time per site and target in the registry, not advancing it when a batch request failed as a whole; verify with functional tests using a test client for success, a rejected entry and an unreachable target followed by a second run
-- [ ] 4.4 Add the command `fortlet:publish:scheduled [site] [target]` with a lock per site and target and a report (counts per target, failures with page and reason, error exit code on failures, no API key); verify with functional tests of the command and its exit codes
+- [x] 4.1 Select what is due for a site and target in a time window: waiting records due, published pages at or below pages whose start or end time lies in the window, pages of content elements whose start or end time lies in the window; each page once; verify with functional tests over a fixture tree with set times
+- [x] 4.2 Decide per selected page: publish, remove (with its published subpages, deepest first) or republish when the checksum differs; build ordered batches of at most `batchSize` entries (new extension configuration, default 50); verify with unit tests of the ordering and cutting and functional tests of the decisions
+- [x] 4.3 Record each entry's result through the existing recording, end waits, and keep the last-run time per site and target in the registry, not advancing it when a batch request failed as a whole; verify with functional tests using a test client for success, a rejected entry and an unreachable target followed by a second run
+- [x] 4.4 Add the command `fortlet:publish:scheduled [site] [target]` with a lock per site and target and a report (counts per target, failures with page and reason, error exit code on failures, no API key); verify with functional tests of the command and its exit codes
 
 ## 5. Documentation and integration
 
-- [ ] 5.1 Describe time windows, waiting pages and the command (scheduler or cron, recommended interval, `batchSize`) in the README; verify by reading it against the specs
-- [ ] 5.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish a page before its start time and let the command publish it; set an end time on a published page with a published subpage and let the command remove both; end a content element on a published page and let the command republish it; check the target after each run
+- [x] 5.1 Describe time windows, waiting pages and the command (scheduler or cron, recommended interval, `batchSize`) in the README; verify by reading it against the specs
+- [x] 5.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish a page before its start time and let the command publish it; set an end time on a published page with a published subpage and let the command remove both; end a content element on a published page and let the command republish it; check the target after each run
 - [ ] 5.3 Run `openspec validate publication-time-windows --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass

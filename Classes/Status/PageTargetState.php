@@ -24,4 +24,12 @@ final readonly class PageTargetState
     {
         return $this->publication->isPublished();
     }
+
+    /**
+     * Whether "remove" does something: the page is on the target, or waits there for its start time.
+     */
+    public function canBeRemoved(): bool
+    {
+        return $this->isOnTarget() || $this->publication->isWaiting();
+    }
 }
