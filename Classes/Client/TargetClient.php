@@ -41,4 +41,9 @@ interface TargetClient
      * Removing an item the target does not store counts as success.
      */
     public function removeItem(Target $target, string $id): Outcome;
+
+    /**
+     * The page and item types the target defines, or the outcome of a failed request.
+     */
+    public function types(Target $target): TypeList|Outcome;
 }

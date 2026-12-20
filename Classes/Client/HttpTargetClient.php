@@ -31,6 +31,7 @@ final readonly class HttpTargetClient implements TargetClient
 
     private const PAGES = '/api/v1/backend/pages';
     private const ITEMS = '/api/v1/backend/items';
+    private const TYPES = '/api/v1/types';
 
     public function __construct(
         private RequestFactory $requestFactory,
@@ -71,6 +72,19 @@ final readonly class HttpTargetClient implements TargetClient
     public function removeItem(Target $target, string $id): Outcome
     {
         return $this->report($target, 'remove item ' . $id, $this->removal($this->send($target, 'DELETE', self::ITEMS . '/' . rawurlencode($id))));
+    }
+
+    public function types(Target $target): TypeList|Outcome
+    {
+        $response = $this->send($target, 'GET', self::TYPES);
+        if (!$response instanceof ResponseInterface || $response->getStatusCode() !== 200) {
+            return $this->report($target, 'read types', $this->outcome($response));
+        }
+        try {
+            return TypeList::fromSummaries(json_decode((string)$response->getBody(), true, 64, JSON_THROW_ON_ERROR));
+        } catch (\JsonException $exception) {
+            return $this->report($target, 'read types', Outcome::failed(200, 'The type list is not valid JSON: ' . $exception->getMessage()));
+        }
     }
 
     /**

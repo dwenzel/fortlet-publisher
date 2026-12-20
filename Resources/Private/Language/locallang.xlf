@@ -132,6 +132,36 @@
 			<trans-unit id="notPublishable.pageTypeNotMapped" resname="notPublishable.pageTypeNotMapped">
 				<source>The mapping file %s has neither a mapping for this page type nor a default.</source>
 			</trans-unit>
+			<trans-unit id="check.missing" resname="check.missing">
+				<source>%s does not define: %s.</source>
+			</trans-unit>
+			<trans-unit id="check.pageType" resname="check.pageType">
+				<source>the page type "%s"</source>
+			</trans-unit>
+			<trans-unit id="check.itemType" resname="check.itemType">
+				<source>the item type "%s"</source>
+			</trans-unit>
+			<trans-unit id="check.slot" resname="check.slot">
+				<source>the slot "%s" of the type "%s"</source>
+			</trans-unit>
+			<trans-unit id="leftOut" resname="leftOut">
+				<source>%s content elements were not published: %s.</source>
+			</trans-unit>
+			<trans-unit id="leftOut.hidden" resname="leftOut.hidden">
+				<source>%s hidden</source>
+			</trans-unit>
+			<trans-unit id="leftOut.scheduled" resname="leftOut.scheduled">
+				<source>%s outside their start and end time</source>
+			</trans-unit>
+			<trans-unit id="leftOut.restricted" resname="leftOut.restricted">
+				<source>%s restricted to user groups</source>
+			</trans-unit>
+			<trans-unit id="leftOut.unmapped" resname="leftOut.unmapped">
+				<source>%s of a type without mapping</source>
+			</trans-unit>
+			<trans-unit id="leftOut.noSlot" resname="leftOut.noSlot">
+				<source>%s in a column without slot</source>
+			</trans-unit>
 		</body>
 	</file>
 </xliff>

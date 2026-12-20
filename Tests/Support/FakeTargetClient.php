@@ -6,6 +6,7 @@ namespace Dwenzel\FortletPublisher\Tests\Support;
 
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
+use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Configuration\Target;
 
 /**
@@ -19,6 +20,19 @@ final class FakeTargetClient implements TargetClient
 
     /** @var list<Outcome> */
     private array $outcomes = [];
+
+    /** The answer to types(); an empty list unless a test sets it. */
+    public TypeList|Outcome|null $types = null;
+
+    /** Number of times the types were read. */
+    public int $typeRequests = 0;
+
+    public function types(Target $target): TypeList|Outcome
+    {
+        $this->typeRequests++;
+
+        return $this->types ?? new TypeList([]);
+    }
 
     public function willAnswer(Outcome ...$outcomes): void
     {

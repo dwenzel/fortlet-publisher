@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Controller;
 
 use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
 use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\Target;
@@ -12,6 +13,7 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
@@ -46,6 +48,8 @@ final readonly class PageActionController
         private Publisher $publisher,
         private FortletIdGenerator $idGenerator,
         private LanguageServiceFactory $languageServiceFactory,
+        private TargetClient $client,
+        private TypeCheck $typeCheck,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -96,9 +100,55 @@ final readonly class PageActionController
                     . ' ' . $this->label($language, $e->labelKey(), $e->arguments, false),
             );
         }
+        if (isset($document->document['type'])) {
+            $types = $this->client->types($target);
+            if ($types instanceof Outcome) {
+                return $this->outcome($language, 'publish', $types, $title, $target);
+            }
+            $problems = $this->typeCheck->problems($document->document, $types);
+            if ($problems !== []) {
+                return $this->answer(
+                    false,
+                    $this->label($language, 'action.publish.failure.title'),
+                    $this->label($language, 'action.publish.failure', [$title, $target->label])
+                        . ' ' . $this->label($language, 'check.missing', [$target->label, $this->missing($language, $problems)]),
+                );
+            }
+        }
         $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document);
 
-        return $this->outcome($language, 'publish', $outcome, $title, $target);
+        return $this->outcome($language, 'publish', $outcome, $title, $target, $this->leftOut($language, $document->leftOut));
+    }
+
+    /**
+     * @param list<array{string, string, ?string}> $problems
+     */
+    private function missing(LanguageService $language, array $problems): string
+    {
+        return implode(', ', array_map(
+            fn(array $problem): string => $this->label(
+                $language,
+                'check.' . $problem[0],
+                $problem[2] === null ? [$problem[1]] : [$problem[1], $problem[2]],
+            ),
+            $problems,
+        ));
+    }
+
+    /**
+     * @param array<string, int> $leftOut
+     */
+    private function leftOut(LanguageService $language, array $leftOut): string
+    {
+        if ($leftOut === []) {
+            return '';
+        }
+        $parts = [];
+        foreach ($leftOut as $reason => $count) {
+            $parts[] = $this->label($language, 'leftOut.' . $reason, [(string)$count]);
+        }
+
+        return $this->label($language, 'leftOut', [(string)array_sum($leftOut), implode(', ', $parts)]);
     }
 
     private function remove(LanguageService $language, int $pageUid, string $title, Target $target): ResponseInterface
@@ -116,13 +166,13 @@ final readonly class PageActionController
         return $this->outcome($language, 'remove', $outcome, $title, $target);
     }
 
-    private function outcome(LanguageService $language, string $action, Outcome $outcome, string $title, Target $target): ResponseInterface
+    private function outcome(LanguageService $language, string $action, Outcome $outcome, string $title, Target $target, string $note = ''): ResponseInterface
     {
         if ($outcome->isSuccess()) {
             return $this->answer(
                 true,
                 $this->label($language, 'action.' . $action . '.success.title'),
-                $this->label($language, 'action.' . $action . '.success', [$title, $target->label]),
+                trim($this->label($language, 'action.' . $action . '.success', [$title, $target->label]) . ' ' . $note),
             );
         }
         $reason = match ($outcome->kind) {
