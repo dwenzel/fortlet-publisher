@@ -21,7 +21,11 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  */
 final readonly class StructurePageMapper implements PageMapper
 {
-    private const STANDARD_PAGE = 1;
+    /**
+     * Link, shortcut, backend section, mount point, spacer, folder and recycler:
+     * page types that are not shown as pages. All others are published.
+     */
+    private const NOT_PUBLISHED_TYPES = [3, 4, 6, 7, 199, 254, 255];
     private const SLUG_SEGMENT = '/^[a-z0-9_-]+$/';
 
     public function __construct(
@@ -48,8 +52,8 @@ final readonly class StructurePageMapper implements PageMapper
         if ((int)$page['sys_language_uid'] !== 0 || (int)$page['t3ver_wsid'] !== 0 || (int)$page['t3ver_oid'] !== 0) {
             throw NotPublishable::notLive();
         }
-        if ((int)$page['doktype'] !== self::STANDARD_PAGE) {
-            throw NotPublishable::notStandardPage();
+        if (in_array((int)$page['doktype'], self::NOT_PUBLISHED_TYPES, true)) {
+            throw NotPublishable::pageType();
         }
         if ((int)$page['hidden'] !== 0) {
             throw NotPublishable::hidden();

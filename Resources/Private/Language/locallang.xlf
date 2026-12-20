@@ -6,8 +6,8 @@
 			<trans-unit id="notPublishable.pageNotFound" resname="notPublishable.pageNotFound">
 				<source>The page does not exist.</source>
 			</trans-unit>
-			<trans-unit id="notPublishable.notStandardPage" resname="notPublishable.notStandardPage">
-				<source>Only standard pages are published.</source>
+			<trans-unit id="notPublishable.pageType" resname="notPublishable.pageType">
+				<source>Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published.</source>
 			</trans-unit>
 			<trans-unit id="notPublishable.hidden" resname="notPublishable.hidden">
 				<source>Hidden pages are not published.</source>

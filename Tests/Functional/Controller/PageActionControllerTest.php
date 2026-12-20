@@ -123,7 +123,7 @@ final class PageActionControllerTest extends FunctionalTestCase
 
         self::assertSame(200, $status);
         self::assertFalse($json['success']);
-        self::assertStringContainsString('Only standard pages are published.', $json['message']);
+        self::assertStringContainsString('Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published.', $json['message']);
         self::assertSame([], $this->client->requests);
         self::assertFalse($this->recorded(4, 'preview'));
     }

@@ -4,7 +4,7 @@
 
 - [x] 1.1 Require `typo3/cms-backend` with the same constraint as `typo3/cms-core`; verify `composer validate`, the install matrix in CI and PHPStan
 - [x] 1.2 Add the `PageMapper` interface (map a page uid to a document and its record reference, check publishability) and `NotPublishable` with a label key and arguments; alias the interface to the built-in mapper in `Services.yaml` and make it public
-- [x] 1.3 Implement the built-in structure mapper: live default-language row, publishability (standard page, not hidden, not deleted, site with namespace), id, parent id, name, slug from the last path segment (rejected if outside `[a-z0-9-_]`), root flag and empty slug for the site root, metadata title and description, locale `language-COUNTRY` on the root only, no type, data or slots; verify with functional tests on a page fixture for every scenario in spec `page-mapping`
+- [x] 1.3 Implement the built-in structure mapper: live default-language row, publishability (not a link, shortcut, mount point, backend section, spacer, folder or recycler page; not hidden, not deleted, site with namespace), id, parent id, name, slug from the last path segment (rejected if outside `[a-z0-9-_]`), root flag and empty slug for the site root, metadata title and description, locale `language-COUNTRY` on the root only, no type, data or slots; verify with functional tests on a page fixture for every scenario in spec `page-mapping`
 
 ## 2. Publish action
 

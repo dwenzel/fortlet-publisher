@@ -90,7 +90,8 @@ final class StructurePageMapperTest extends FunctionalTestCase
     public static function notPublishable(): array
     {
         return [
-            'folder' => [4, 'notStandardPage'],
+            'folder' => [4, 'pageType'],
+            'shortcut' => [9, 'pageType'],
             'hidden page' => [5, 'hidden'],
             'slug with uppercase and umlaut' => [6, 'slug'],
             'translation' => [7, 'notLive'],
@@ -120,5 +121,6 @@ final class StructurePageMapperTest extends FunctionalTestCase
     {
         self::assertTrue($this->mapper()->isPublishable(1));
         self::assertTrue($this->mapper()->isPublishable(3));
+        self::assertTrue($this->mapper()->isPublishable(10), 'page type added by the installation');
     }
 }

@@ -35,9 +35,9 @@ final class NotPublishable extends \RuntimeException
         return new self('pageNotFound', sprintf('Page %d does not exist', $uid));
     }
 
-    public static function notStandardPage(): self
+    public static function pageType(): self
     {
-        return new self('notStandardPage', 'Only standard pages are published');
+        return new self('pageType', 'Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published');
     }
 
     public static function hidden(): self

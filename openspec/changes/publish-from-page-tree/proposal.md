@@ -10,7 +10,7 @@ Targets, ids, the client and the publication record exist, but an editor cannot 
 - Choosing an entry publishes or removes this one page (no subpages) on that target, through the existing client and publication record, and shows the outcome as a notification. Validation errors from the target are shown with their messages.
 - The page tree shows per page and target whether the page is published there, edited since its last publication, or whether the last attempt failed.
 - Page data comes from a page mapper behind an interface. This change brings a built-in mapper that sends only the page structure: id, parent, name, slug, root flag, title and description as metadata, and the site's locale on the root page. The page type is left to the target's default; no content is sent. The mapping change replaces the built-in mapper.
-- Only pages that can be shown as pages are published (standard pages in the default language, not hidden, not deleted). Other pages get no publish entry.
+- Only pages that can be shown as pages are published: every page type except links, shortcuts, mount points, backend sections, spacers, folders and recycler pages, in the default language, not hidden, not deleted. Page types an installation adds are publishable without configuration. Other pages get no publish entry.
 
 ## Capabilities
 
