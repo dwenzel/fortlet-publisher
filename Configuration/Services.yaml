@@ -25,3 +25,6 @@ services:
 
   Dwenzel\FortletPublisher\Publication\PublicationStatusService:
     public: true
+
+  Dwenzel\FortletPublisher\Identity\FortletIdGenerator:
+    public: true

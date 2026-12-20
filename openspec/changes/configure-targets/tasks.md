@@ -35,7 +35,7 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Install the branch in a local TYPO3 13.4 installation, configure a target pointing to a locally running Fortlet server, and publish one hand-written page and one item through the client with the publication record updated; verify by reading them back from the server's public API and by the status reported for both
+- [x] 7.1 Install the branch in a local TYPO3 13.4 installation, configure a target pointing to a locally running Fortlet server, and publish one hand-written page and one item through the client with the publication record updated; verify by reading them back from the server's public API and by the status reported for both
 - [ ] 7.2 Run `openspec validate configure-targets --strict` and the full CI workflow; verify both pass
 
 ## Workflow follow-up
