@@ -14,7 +14,7 @@
 ## 3. Context menu
 
 - [x] 3.1 Add the context menu item provider with a "Fortlet" submenu and "Publish to <label>" / "Remove from <label>" per permitted usable target; no publish entry for pages that are not publishable; verify with functional tests for the scenarios in spec `manual-publishing` (editor with one of two permissions, admin, site without targets, folder)
-- [ ] 3.2 Add `Configuration/JavaScriptModules.php` and the ES module that posts to the route, shows the notification and refreshes the page tree; verify manually in the local TYPO3 13.4 installation
+- [x] 3.2 Add `Configuration/JavaScriptModules.php` and the ES module that posts to the route, shows the notification and refreshes the page tree; verify manually in the local TYPO3 13.4 installation
 
 ## 4. Page tree status
 
@@ -23,5 +23,5 @@
 ## 5. Documentation and integration
 
 - [x] 5.1 Document publishing from the page tree in the README (entries, permissions, status, the structure-only built-in mapping and how to replace it)
-- [ ] 5.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish the site root and a subpage from the context menu, read both from the server, see the status in the tree, edit a page and see "edited", trigger a rejection (subpage below an unpublished parent) and a removal; verify the notifications
-- [ ] 5.3 Run `openspec validate publish-from-page-tree --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
+- [x] 5.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish the site root and a subpage from the context menu, read both from the server, see the status in the tree, edit a page and see "edited", trigger a rejection (subpage below an unpublished parent) and a removal; verify the notifications
+- [x] 5.3 Run `openspec validate publish-from-page-tree --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
