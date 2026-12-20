@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Status;
 
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Localization\LanguageService;
 
 /**
@@ -19,15 +20,24 @@ final readonly class StateLabels
     ) {}
 
     /**
-     * "published", "edited since publication", "last attempt failed (rejected)", ...
+     * "published", "edited since publication", "last attempt failed (rejected)", ..., followed by
+     * "will be published on <time>" for a page waiting for its start time
      */
     public function state(LanguageService $language, TargetState $state, ?PageTargetState $detail = null): string
     {
         $text = $language->sL(self::LANGUAGE_FILE . ':state.' . $state->value);
-
-        return $state === TargetState::Failed
+        $text = $state === TargetState::Failed
             ? sprintf($text, $detail?->publication->failureKind->value ?? '')
             : $text;
+        $waitsUntil = $detail?->publication->waitsUntil;
+        if ($waitsUntil !== null) {
+            $text .= ', ' . sprintf(
+                $language->sL(self::LANGUAGE_FILE . ':state.waiting'),
+                BackendUtility::datetime($waitsUntil->getTimestamp()),
+            );
+        }
+
+        return $text;
     }
 
     public function targetLabel(PageTargetState $state): string

@@ -2,18 +2,18 @@
 
 ## 1. Time windows in the page checks
 
-- [ ] 1.1 Read `starttime` and `endtime` into the page chain and stop at pages above that are outside their window (folders and spacers still skipped); verify with unit tests of `PageChain::blocking()` for a page above before its start, after its end, within its window, and an ended folder
-- [ ] 1.2 Refuse pages outside their own window and pages below such a page, with reasons naming the time (new `NotPublishable` reasons and language labels, date and time in the backend format); verify with functional tests of the page mapping for a page before its start, after its end, within its window and below an ended page, with the time set through the context
+- [x] 1.1 Read `starttime` and `endtime` into the page chain and stop at pages above that are outside their window (folders and spacers still skipped); verify with unit tests of `PageChain::blocking()` for a page above before its start, after its end, within its window, and an ended folder
+- [x] 1.2 Refuse pages outside their own window and pages below such a page, with reasons naming the time (new `NotPublishable` reasons and language labels, date and time in the backend format); verify with functional tests of the page mapping for a page before its start, after its end, within its window and below an ended page, with the time set through the context
 
 ## 2. Waiting pages
 
-- [ ] 2.1 Add `waits_until` to the publication record and the repository (set, end, list due records of a target, delete a record left empty); verify with functional tests of the repository
-- [ ] 2.2 Report the wait in the status and in the page tree indicator (information severity, text with target and time); verify with functional tests of the status service and the page tree status provider
-- [ ] 2.3 In the publish action, record the wait instead of sending when only the page's own start time is ahead, and tell the editor; the remove action ends a wait and removes the page if it is published; verify with functional tests of the page action controller for publishing before the start time, cancelling a wait, cancelling with a publication, and a page below a page not yet started
+- [x] 2.1 Add `waits_until` to the publication record and the repository (set, end, list due records of a target, delete a record left empty); verify with functional tests of the repository
+- [x] 2.2 Report the wait in the status and in the page tree indicator (information severity, text with target and time); verify with functional tests of the status service and the page tree status provider
+- [x] 2.3 In the publish action, record the wait instead of sending when only the page's own start time is ahead, and tell the editor; the remove action ends a wait and removes the page if it is published; verify with functional tests of the page action controller for publishing before the start time, cancelling a wait, cancelling with a publication, and a page below a page not yet started
 
 ## 3. Batches in the target client
 
-- [ ] 3.1 Add `TargetClient::batch()` and its HTTP implementation: entries for publishing and removing pages and items, one outcome per entry from `results`, the whole-request failure for every entry; verify with unit tests against recorded responses (mixed results, rejected entry with violations, 401, 413, not reachable)
+- [x] 3.1 Add `TargetClient::batch()` and its HTTP implementation: entries for publishing and removing pages and items, one outcome per entry from `results`, the whole-request failure for every entry; verify with unit tests against recorded responses (mixed results, rejected entry with violations, 401, 413, not reachable)
 
 ## 4. Scheduled run
 

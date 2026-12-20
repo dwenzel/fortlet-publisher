@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use TYPO3\CMS\Backend\Utility\BackendUtility;
+
 /**
  * A page that cannot be published, with a reason editors can understand.
  *
@@ -16,11 +18,13 @@ final class NotPublishable extends \RuntimeException
 
     /**
      * @param list<string> $arguments
+     * @param int $time the start or end time a reason names, as a timestamp; 0 for other reasons
      */
     public function __construct(
         public readonly string $reason,
         string $message,
         public readonly array $arguments = [],
+        public readonly int $time = 0,
     ) {
         parent::__construct($message, 1797763001);
     }
@@ -48,6 +52,44 @@ final class NotPublishable extends \RuntimeException
     public static function ancestorType(string $title): self
     {
         return new self('ancestorType', sprintf('The page is below "%s", whose page type is not published', $title), [$title]);
+    }
+
+    public static function startsLater(int $at): self
+    {
+        return new self('startsLater', sprintf('The page starts on %s', self::time($at)), [self::time($at)], $at);
+    }
+
+    public static function ended(int $at): self
+    {
+        return new self('ended', sprintf('The page ended on %s', self::time($at)), [self::time($at)], $at);
+    }
+
+    public static function ancestorStartsLater(string $title, int $at): self
+    {
+        return new self(
+            'ancestorStartsLater',
+            sprintf('The page is below "%s", which starts on %s', $title, self::time($at)),
+            [$title, self::time($at)],
+            $at,
+        );
+    }
+
+    public static function ancestorEnded(string $title, int $at): self
+    {
+        return new self(
+            'ancestorEnded',
+            sprintf('The page is below "%s", which ended on %s', $title, self::time($at)),
+            [$title, self::time($at)],
+            $at,
+        );
+    }
+
+    /**
+     * A start or end time in the date and time format of the backend.
+     */
+    private static function time(int $timestamp): string
+    {
+        return BackendUtility::datetime($timestamp);
     }
 
     public static function hidden(): self

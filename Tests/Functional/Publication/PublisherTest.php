@@ -88,6 +88,11 @@ final class PublisherTest extends FunctionalTestCase
             {
                 return new TypeList([]);
             }
+
+            public function batch(Target $target, array $entries): array
+            {
+                return array_map(fn(): Outcome => $this->test->nextOutcome(), $entries);
+            }
         };
 
         return new Publisher($client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->context);

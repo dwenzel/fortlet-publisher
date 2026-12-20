@@ -27,7 +27,8 @@ final readonly class PublicationRepository
     ) {}
 
     /**
-     * Records a successful publication; replaces the previous one and clears a recorded failure.
+     * Records a successful publication; replaces the previous one and clears a recorded failure
+     * and a wait.
      */
     public function recordSuccess(
         RecordReference $source,
@@ -45,7 +46,69 @@ final readonly class PublicationRepository
             'failed_at' => 0,
             'failure_kind' => '',
             'failure_message' => '',
+            'waits_until' => 0,
         ]);
+    }
+
+    /**
+     * Records that a record waits for its start time to be published on a target; replaces an
+     * earlier wait and clears a recorded failure, keeps the last success.
+     */
+    public function recordWait(
+        RecordReference $source,
+        Target $target,
+        string $fortletId,
+        PublicationKind $kind,
+        \DateTimeImmutable $until,
+    ): void {
+        $this->write($source, $target, [
+            'fortlet_id' => $fortletId,
+            'kind' => $kind->value,
+            'waits_until' => $until->getTimestamp(),
+            'failed_at' => 0,
+            'failure_kind' => '',
+            'failure_message' => '',
+        ]);
+    }
+
+    /**
+     * Ends the wait of a record on a target; a record left without publication and failure is
+     * deleted.
+     */
+    public function endWait(RecordReference $source, string $targetIdentifier): void
+    {
+        $identity = [
+            'source_table' => $source->table,
+            'source_uid' => $source->uid,
+            'target' => $targetIdentifier,
+        ];
+        $connection = $this->connection();
+        $connection->delete(self::TABLE, $identity + ['published_at' => 0, 'failed_at' => 0]);
+        $connection->update(self::TABLE, ['waits_until' => 0], $identity);
+    }
+
+    /**
+     * The records of a site waiting on a target whose start time is reached.
+     *
+     * @return list<Publication>
+     */
+    public function findDue(string $site, string $targetIdentifier, \DateTimeImmutable $now): array
+    {
+        $queryBuilder = $this->connection()->createQueryBuilder();
+        $rows = $queryBuilder
+            ->select('*')
+            ->from(self::TABLE)
+            ->where(
+                $queryBuilder->expr()->eq('site', $queryBuilder->createNamedParameter($site)),
+                $queryBuilder->expr()->eq('target', $queryBuilder->createNamedParameter($targetIdentifier)),
+                $queryBuilder->expr()->gt('waits_until', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
+                $queryBuilder->expr()->lte('waits_until', $queryBuilder->createNamedParameter($now->getTimestamp(), ParameterType::INTEGER)),
+            )
+            ->orderBy('uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        return array_map($this->map(...), $rows);
     }
 
     /**
@@ -184,6 +247,7 @@ final readonly class PublicationRepository
         $publishedAt = (int)self::scalar($row['published_at'] ?? 0);
         $failedAt = (int)self::scalar($row['failed_at'] ?? 0);
         $failureKind = (string)self::scalar($row['failure_kind'] ?? '');
+        $waitsUntil = (int)self::scalar($row['waits_until'] ?? 0);
 
         return new Publication(
             new RecordReference(
@@ -200,6 +264,7 @@ final readonly class PublicationRepository
             $failedAt > 0 ? (new \DateTimeImmutable())->setTimestamp($failedAt) : null,
             $failedAt > 0 ? OutcomeKind::tryFrom($failureKind) : null,
             $failedAt > 0 ? (string)self::scalar($row['failure_message'] ?? '') : '',
+            $waitsUntil > 0 ? (new \DateTimeImmutable())->setTimestamp($waitsUntil) : null,
         );
     }
 

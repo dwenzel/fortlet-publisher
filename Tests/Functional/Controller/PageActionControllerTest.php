@@ -24,7 +24,10 @@ use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use Dwenzel\FortletPublisher\Shared\SharedPublisher;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Context\Context;
+use TYPO3\CMS\Core\Context\DateTimeAspect;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Http\ServerRequest;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Site\SiteFinder;
@@ -33,6 +36,10 @@ use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 final class PageActionControllerTest extends FunctionalTestCase
 {
     private const NAMESPACE = '3f1c0d2a-6b7e-4c55-9a41-0d6f2b8e7c10';
+    /** 15 April 2026, 12:00 UTC */
+    private const NOW = 1776254400;
+    /** start time of "Campaign" and "Teaser" in the time windows fixture */
+    private const STARTS_AT = 1776672000;
     private const ADMIN = 1;
     private const EDITOR = 2;
     private const EDITOR_WITHOUT_PERMISSION = 3;
@@ -57,6 +64,7 @@ final class PageActionControllerTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/content-elements.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/ancestors.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/shared.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/time-windows.csv');
         $this->client = new FakeTargetClient();
     }
 
@@ -83,6 +91,7 @@ final class PageActionControllerTest extends FunctionalTestCase
             new TypeCheck(),
             new SharedOffer($this->get(SiteFinder::class), $this->get(MappingRegistry::class)),
             new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client),
+            $this->get(PublicationRepository::class),
         );
         $response = $controller->handle(
             (new ServerRequest('https://www.example.org/typo3/ajax/fortlet-publisher/page', 'POST'))->withParsedBody($body),
@@ -131,6 +140,75 @@ final class PageActionControllerTest extends FunctionalTestCase
         self::assertTrue($json['success']);
         self::assertSame(['removePage', 'preview', $this->id(3), null], $this->client->requests[1]);
         self::assertFalse($this->recorded(3, 'preview'));
+    }
+
+    private function at(int $timestamp): void
+    {
+        $this->get(Context::class)->setAspect('date', new DateTimeAspect(new \DateTimeImmutable('@' . $timestamp)));
+    }
+
+    #[Test]
+    public function publishingBeforeTheStartTimeRecordsAWait(): void
+    {
+        $this->at(self::NOW);
+
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 300, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertTrue($json['success']);
+        self::assertStringContainsString('"Campaign"', $json['message']);
+        self::assertStringContainsString('Preview', $json['message']);
+        self::assertStringContainsString(BackendUtility::datetime(self::STARTS_AT), $json['message']);
+        self::assertSame([], $this->client->requests);
+        $record = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 300), 'preview');
+        self::assertNotNull($record);
+        self::assertSame(self::STARTS_AT, $record->waitsUntil?->getTimestamp());
+        self::assertFalse($record->isPublished());
+    }
+
+    #[Test]
+    public function removingAWaitingPageEndsTheWait(): void
+    {
+        $this->at(self::NOW);
+        $this->request(self::EDITOR, ['page' => 300, 'target' => 'preview', 'action' => 'publish']);
+
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 300, 'target' => 'preview', 'action' => 'remove']);
+
+        self::assertSame(200, $status);
+        self::assertTrue($json['success']);
+        self::assertSame([], $this->client->requests);
+        self::assertFalse($this->recorded(300, 'preview'));
+    }
+
+    #[Test]
+    public function removingAPublishedWaitingPageRemovesIt(): void
+    {
+        $this->at(self::NOW);
+        $this->request(self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'publish']);
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['starttime' => self::STARTS_AT], ['uid' => 3]);
+        $this->request(self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'publish']);
+        self::assertTrue($this->get(PublicationRepository::class)->find(new RecordReference('pages', 3), 'preview')?->isWaiting());
+
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 3, 'target' => 'preview', 'action' => 'remove']);
+
+        self::assertSame(200, $status);
+        self::assertTrue($json['success']);
+        self::assertSame(['removePage', 'preview', $this->id(3), null], $this->client->requests[1]);
+        self::assertFalse($this->recorded(3, 'preview'));
+    }
+
+    #[Test]
+    public function pageBelowAPageNotYetStartedDoesNotWait(): void
+    {
+        $this->at(self::NOW);
+
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 306, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertFalse($json['success']);
+        self::assertStringContainsString('"Teaser"', $json['message']);
+        self::assertSame([], $this->client->requests);
+        self::assertFalse($this->recorded(306, 'preview'));
     }
 
     #[Test]

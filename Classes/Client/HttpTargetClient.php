@@ -34,6 +34,8 @@ final readonly class HttpTargetClient implements TargetClient
     private const ITEMS = '/api/v1/backend/items';
     private const TYPES = '/api/v1/types';
     private const SHARED = '/api/v1/backend/shared';
+    private const BATCH = '/api/v1/backend/batch';
+    private const BATCH_STATUS = ['created' => 201, 'replaced' => 200, 'removed' => 204];
 
     public function __construct(
         private RequestFactory $requestFactory,
@@ -89,6 +91,78 @@ final readonly class HttpTargetClient implements TargetClient
             'publish shared ' . $name . ($locale !== null ? ' (' . $locale . ')' : ''),
             $this->outcome($this->send($target, 'PUT', $path, $body)),
         );
+    }
+
+    public function batch(Target $target, array $entries): array
+    {
+        if ($entries === []) {
+            return [];
+        }
+        $body = $this->encode($target, ['entries' => array_map(static fn(BatchEntry $entry): array => $entry->toArray(), $entries)]);
+        if ($body instanceof Outcome) {
+            return array_fill(0, count($entries), $body);
+        }
+        $action = sprintf('batch of %d entries', count($entries));
+        $response = $this->send($target, 'POST', self::BATCH, $body);
+        if (!$response instanceof ResponseInterface || $response->getStatusCode() !== 200) {
+            return array_fill(0, count($entries), $this->report($target, $action, $this->outcome($response)));
+        }
+        try {
+            $data = json_decode((string)$response->getBody(), true, 64, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            $data = null;
+        }
+        $results = is_array($data) && is_array($data['results'] ?? null) ? $data['results'] : null;
+        if ($results === null) {
+            return array_fill(0, count($entries), $this->report($target, $action, Outcome::failed(200, 'The batch answer is not a list of results')));
+        }
+        $byIndex = [];
+        foreach ($results as $result) {
+            if (is_array($result) && is_int($result['index'] ?? null)) {
+                $byIndex[$result['index']] = $result;
+            }
+        }
+        $outcomes = [];
+        foreach ($entries as $index => $entry) {
+            $result = $byIndex[$index] ?? null;
+            $outcome = $result === null
+                ? Outcome::failed(200, 'The batch answer has no result for this entry')
+                : $this->batchOutcome($entry, $result);
+            $outcomes[] = $this->report($target, $entry->action . ' ' . $entry->kind . ' ' . $entry->id . ' (batch)', $outcome);
+        }
+
+        return $outcomes;
+    }
+
+    /**
+     * The outcome of one entry, as the single request's answer would give it.
+     *
+     * @param array<array-key, mixed> $result
+     */
+    private function batchOutcome(BatchEntry $entry, array $result): Outcome
+    {
+        $status = $result['status'] ?? null;
+        if (is_string($status) && isset(self::BATCH_STATUS[$status])) {
+            return Outcome::success(self::BATCH_STATUS[$status]);
+        }
+        $code = is_int($result['statusCode'] ?? null) ? $result['statusCode'] : 400;
+        if ($entry->isRemoval() && $code === 404) {
+            return Outcome::success(404);
+        }
+        $message = is_string($result['error'] ?? null) ? $result['error'] : 'Rejected in the batch';
+        $violations = [];
+        foreach (is_array($result['violations'] ?? null) ? $result['violations'] : [] as $violation) {
+            if (is_array($violation) && is_string($violation['location'] ?? null) && is_string($violation['message'] ?? null)) {
+                $violations[] = new Violation($violation['location'], $violation['message']);
+            }
+        }
+
+        return match (true) {
+            $code === 400 => Outcome::rejected($code, $message, $violations),
+            $code === 401, $code === 403 => Outcome::notAuthorised($code, $message),
+            $code === 409 => Outcome::conflict($code, $message),
+            default => Outcome::failed($code, $message),
+        };
     }
 
     public function types(Target $target): TypeList|Outcome

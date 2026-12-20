@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Unit\Client;
 
+use Dwenzel\FortletPublisher\Client\BatchEntry;
 use Dwenzel\FortletPublisher\Client\HttpTargetClient;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TypeList;
@@ -413,5 +414,104 @@ final class HttpTargetClientTest extends UnitTestCase
 
         self::assertInstanceOf(Outcome::class, $types);
         self::assertNull($types->statusCode);
+    }
+
+    /**
+     * @return list<BatchEntry>
+     */
+    private static function batchEntries(): array
+    {
+        return [
+            BatchEntry::publishPage(self::PAGE_ID, ['id' => self::PAGE_ID, 'name' => 'Team', 'slug' => 'team']),
+            BatchEntry::removePage('0b7c6e1d-2a4f-4e8b-9c3d-5f6a7b8c9d01'),
+            BatchEntry::removeItem(self::ITEM_ID),
+        ];
+    }
+
+    #[Test]
+    public function batchSendsTheEntriesAndReportsEachResult(): void
+    {
+        $this->answers = [self::json(200, [
+            'applied' => 2,
+            'rejected' => 1,
+            'results' => [
+                ['index' => 1, 'action' => 'remove', 'kind' => 'page', 'status' => 'removed'],
+                ['index' => 0, 'action' => 'publish', 'kind' => 'page', 'status' => 'rejected', 'statusCode' => 400, 'error' => 'Invalid page', 'violations' => [['location' => '/parent', 'message' => 'parent page is not stored']]],
+                ['index' => 2, 'action' => 'remove', 'kind' => 'item', 'status' => 'rejected', 'statusCode' => 404, 'error' => 'Item not found'],
+            ],
+        ])];
+
+        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+
+        self::assertSame('POST', $this->requests[0]['method']);
+        self::assertSame('https://preview.example.org/api/v1/backend/batch', $this->requests[0]['uri']);
+        self::assertIsString($this->requests[0]['options']['body'] ?? null);
+        self::assertSame([
+            'entries' => [
+                ['action' => 'publish', 'page' => ['id' => self::PAGE_ID, 'name' => 'Team', 'slug' => 'team']],
+                ['action' => 'remove', 'page' => '0b7c6e1d-2a4f-4e8b-9c3d-5f6a7b8c9d01'],
+                ['action' => 'remove', 'item' => self::ITEM_ID],
+            ],
+        ], json_decode($this->requests[0]['options']['body'], true));
+        self::assertCount(3, $outcomes);
+        self::assertSame(OutcomeKind::Rejected, $outcomes[0]->kind);
+        self::assertSame('Invalid page', $outcomes[0]->message);
+        self::assertSame('/parent', $outcomes[0]->violations[0]->location);
+        self::assertTrue($outcomes[1]->isSuccess());
+        self::assertTrue($outcomes[2]->isSuccess(), 'removing what the target does not store counts as success');
+    }
+
+    #[Test]
+    public function refusedApiKeyAppliesToEveryEntry(): void
+    {
+        $this->answers = [self::json(401, ['error' => 'Unauthorized'])];
+
+        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+
+        self::assertCount(3, $outcomes);
+        foreach ($outcomes as $outcome) {
+            self::assertSame(OutcomeKind::NotAuthorised, $outcome->kind);
+        }
+    }
+
+    #[Test]
+    public function tooLargeBatchFailsForEveryEntry(): void
+    {
+        $this->answers = [self::json(413, ['error' => 'Payload too large'])];
+
+        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+
+        self::assertSame([413, 413, 413], array_map(static fn(Outcome $outcome): ?int => $outcome->statusCode, $outcomes));
+        self::assertSame(OutcomeKind::Failed, $outcomes[0]->kind);
+    }
+
+    #[Test]
+    public function unreachableTargetFailsForEveryEntryWithoutTheKey(): void
+    {
+        $this->answers = [new ConnectException('Failed with header X-Api-Key: ' . self::KEY, new Request('POST', 'https://preview.example.org'))];
+
+        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+
+        self::assertCount(3, $outcomes);
+        self::assertNull($outcomes[2]->statusCode);
+        self::assertStringNotContainsString(self::KEY, $outcomes[2]->message);
+    }
+
+    #[Test]
+    public function missingResultIsAFailure(): void
+    {
+        $this->answers = [self::json(200, ['applied' => 1, 'rejected' => 0, 'results' => [['index' => 0, 'status' => 'created']]])];
+
+        $outcomes = $this->subject()->batch($this->target, self::batchEntries());
+
+        self::assertTrue($outcomes[0]->isSuccess());
+        self::assertSame(OutcomeKind::Failed, $outcomes[1]->kind);
+    }
+
+    #[Test]
+    public function emptyBatchSendsNothing(): void
+    {
+        self::assertSame([], $this->subject()->batch($this->target, []));
+        self::assertSame([], $this->requests);
     }
 }

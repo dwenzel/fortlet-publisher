@@ -49,13 +49,17 @@ final readonly class PageChain
     }
 
     /**
-     * The nearest page above that keeps the page from being published: hidden, or of a type
-     * that is not published (other than folders and spacers).
+     * The nearest page above that keeps the page from being published: hidden, outside its start
+     * and end time at the given time, or of a type that is not published (other than folders and
+     * spacers).
      */
-    public function blocking(): ?ChainPage
+    public function blocking(int $now): ?ChainPage
     {
         foreach (array_slice($this->pages, 1) as $page) {
-            if (!$page->isSkipped() && ($page->hidden || in_array($page->doktype, self::NOT_PUBLISHED_TYPES, true))) {
+            if ($page->isSkipped()) {
+                continue;
+            }
+            if ($page->hidden || $page->isOutsideWindow($now) || in_array($page->doktype, self::NOT_PUBLISHED_TYPES, true)) {
                 return $page;
             }
         }

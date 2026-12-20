@@ -12,6 +12,18 @@
 			<trans-unit id="notPublishable.hidden" resname="notPublishable.hidden">
 				<source>Hidden pages are not published.</source>
 			</trans-unit>
+			<trans-unit id="notPublishable.startsLater" resname="notPublishable.startsLater">
+				<source>The page starts on %s.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.ended" resname="notPublishable.ended">
+				<source>The page ended on %s.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.ancestorStartsLater" resname="notPublishable.ancestorStartsLater">
+				<source>The page is below "%s", which starts on %s.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.ancestorEnded" resname="notPublishable.ancestorEnded">
+				<source>The page is below "%s", which ended on %s.</source>
+			</trans-unit>
 			<trans-unit id="notPublishable.hiddenAncestor" resname="notPublishable.hiddenAncestor">
 				<source>The page is below the hidden page "%s".</source>
 			</trans-unit>
@@ -47,6 +59,18 @@
 			</trans-unit>
 			<trans-unit id="action.publish.failure" resname="action.publish.failure">
 				<source>Page "%1$s" could not be published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.publish.waiting.title" resname="action.publish.waiting.title">
+				<source>Waiting for the start time</source>
+			</trans-unit>
+			<trans-unit id="action.publish.waiting" resname="action.publish.waiting">
+				<source>Page "%1$s" will be published on %2$s at its start time, %3$s.</source>
+			</trans-unit>
+			<trans-unit id="action.remove.waitEnded.title" resname="action.remove.waitEnded.title">
+				<source>No longer waiting</source>
+			</trans-unit>
+			<trans-unit id="action.remove.waitEnded" resname="action.remove.waitEnded">
+				<source>Page "%1$s" will not be published on %2$s at its start time.</source>
 			</trans-unit>
 			<trans-unit id="action.remove.success.title" resname="action.remove.success.title">
 				<source>Removed</source>
@@ -137,6 +161,9 @@
 			</trans-unit>
 			<trans-unit id="state.edited" resname="state.edited">
 				<source>edited since publication</source>
+			</trans-unit>
+			<trans-unit id="state.waiting" resname="state.waiting">
+				<source>will be published on %s</source>
 			</trans-unit>
 			<trans-unit id="state.failed" resname="state.failed">
 				<source>last attempt failed (%s)</source>

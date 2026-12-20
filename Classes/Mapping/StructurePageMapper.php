@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Mapping;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
@@ -30,6 +31,7 @@ final readonly class StructurePageMapper implements PageMapper
         private TargetRegistry $targetRegistry,
         private FortletIdGenerator $idGenerator,
         private PageChainReader $chainReader,
+        private Context $context,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -77,18 +79,35 @@ final readonly class StructurePageMapper implements PageMapper
         }
         $document['metadata'] = $metadata;
 
+        // last, so that a page refused for its start time is publishable in every other respect
+        $starttime = (int)$page['starttime'];
+        $endtime = (int)$page['endtime'];
+        if ($starttime > $this->now()) {
+            throw NotPublishable::startsLater($starttime);
+        }
+        if ($endtime > 0 && $endtime <= $this->now()) {
+            throw NotPublishable::ended($endtime);
+        }
+
         return new PageDocument(new RecordReference('pages', $pageUid), $site->getIdentifier(), $id, $document);
     }
 
+    private function now(): int
+    {
+        $now = $this->context->getPropertyFromAspect('date', 'timestamp');
+
+        return is_int($now) ? $now : time();
+    }
+
     /**
-     * @return array{pid: int|string, sys_language_uid: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string}
+     * @return array{pid: int|string, sys_language_uid: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string}
      */
     private function page(int $uid): array
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
         $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
         $row = $queryBuilder
-            ->select('pid', 'sys_language_uid', 't3ver_wsid', 't3ver_oid', 'doktype', 'hidden', 'title', 'slug', 'description')
+            ->select('pid', 'sys_language_uid', 't3ver_wsid', 't3ver_oid', 'doktype', 'hidden', 'title', 'slug', 'description', 'starttime', 'endtime')
             ->from('pages')
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \Doctrine\DBAL\ParameterType::INTEGER)))
             ->executeQuery()
@@ -107,6 +126,8 @@ final readonly class StructurePageMapper implements PageMapper
             'title' => self::string($row['title'] ?? ''),
             'slug' => self::string($row['slug'] ?? ''),
             'description' => self::string($row['description'] ?? ''),
+            'starttime' => self::intOrString($row['starttime'] ?? 0),
+            'endtime' => self::intOrString($row['endtime'] ?? 0),
         ];
     }
 
@@ -122,7 +143,8 @@ final readonly class StructurePageMapper implements PageMapper
     /**
      * Uid of the nearest page above that is not a folder or spacer.
      *
-     * @throws NotPublishable if a page above is hidden or of a type that is not published
+     * @throws NotPublishable if a page above is hidden, outside its start and end time, or of a
+     *     type that is not published
      */
     private function parent(int $pageUid, Site $site): int
     {
@@ -130,11 +152,14 @@ final readonly class StructurePageMapper implements PageMapper
         if ($chain === null) {
             throw NotPublishable::noSite();
         }
-        $blocking = $chain->blocking();
+        $blocking = $chain->blocking($this->now());
         if ($blocking !== null) {
-            throw $blocking->hidden && !in_array($blocking->doktype, PageChain::NOT_PUBLISHED_TYPES, true)
-                ? NotPublishable::hiddenAncestor($blocking->title)
-                : NotPublishable::ancestorType($blocking->title);
+            throw match (true) {
+                in_array($blocking->doktype, PageChain::NOT_PUBLISHED_TYPES, true) => NotPublishable::ancestorType($blocking->title),
+                $blocking->hidden => NotPublishable::hiddenAncestor($blocking->title),
+                $blocking->starttime > $this->now() => NotPublishable::ancestorStartsLater($blocking->title, $blocking->starttime),
+                default => NotPublishable::ancestorEnded($blocking->title, $blocking->endtime),
+            };
         }
 
         return $chain->parent()->uid ?? $site->getRootPageId();
