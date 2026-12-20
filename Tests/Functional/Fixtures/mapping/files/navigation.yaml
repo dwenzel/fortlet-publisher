@@ -1,0 +1,8 @@
+pages:
+  default:
+    type: page
+  navigation:
+    title: nav_title
+    hidden: { field: nav_hide, as: boolean }
+    position: { field: sorting, as: integer }
+    section: { as: subSite }

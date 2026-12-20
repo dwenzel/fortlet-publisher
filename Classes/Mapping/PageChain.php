@@ -40,6 +40,15 @@ final readonly class PageChain
     }
 
     /**
+     * Whether folders or spacers lie between the page and its parent on the target,
+     * so that TYPO3's menus of the page above do not reach it.
+     */
+    public function isLifted(): bool
+    {
+        return isset($this->pages[1]) && $this->pages[1]->isSkipped();
+    }
+
+    /**
      * The nearest page above that keeps the page from being published: hidden, or of a type
      * that is not published (other than folders and spacers).
      */

@@ -1,0 +1,5 @@
+pages:
+  default:
+    type: page
+  navigation:
+    position: { field: nav_title }

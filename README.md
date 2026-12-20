@@ -284,6 +284,38 @@ without a field of its own also implements
 `Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField`; properties using it
 then name no field.
 
+### Navigation
+
+Fortlet servers that render menus read a page's navigation: its menu title,
+whether it is hidden from menus, its position among its siblings, and whether
+it starts a section of the site (menus can start there). The mapping file
+configures it under `pages.navigation`, with the same property syntax as data:
+
+```yaml
+pages:
+  navigation:
+    title: nav_title
+    hidden: { field: nav_hide, as: boolean }
+    position: { field: sorting, as: integer }
+    section: { as: subSite }   # a converter of the installation
+```
+
+Only the configured properties are sent, and without `pages.navigation` no
+navigation is sent at all, so targets without menu support keep working.
+Sending it needs a Fortlet server that accepts `navigation` on pages. An
+empty title is left out, and the target then uses the page title. `hidden`
+and `section` must be booleans and `position` an integer; another value stops
+the publication with a message naming the property.
+
+A page in a folder or spacer is sent as hidden from menus, whatever `hidden`
+computes: its parent on the target is the page above the folder, and TYPO3's
+menus of that page do not reach it either. Menus that start at such a page
+(for example as a section) still list its children.
+
+Which pages start a section depends on the site, so the extension leaves it to
+a converter the installation registers. After a page is moved, TYPO3 may
+renumber its siblings; republish them if the order on the target is wrong.
+
 ### Checking a mapping
 
 Before a page is sent, its page type, item types and slots are checked

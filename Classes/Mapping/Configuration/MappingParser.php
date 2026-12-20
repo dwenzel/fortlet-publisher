@@ -14,6 +14,7 @@ use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
  * ```yaml
  * pages:
  *   default: { type: page, slots: { main: { column: 0 } } }
+ *   navigation: { title: nav_title, hidden: { field: nav_hide, as: boolean } }
  *   types:
  *     '120': { type: event, data: { start: { field: starttime, as: date } } }
  * content:
@@ -34,6 +35,7 @@ final class MappingParser
 {
     private const TYPE_NAME = '/^[a-z0-9][a-z0-9-]*$/';
     private const DEFAULT_CONVERTER = 'text';
+    public const NAVIGATION_PROPERTIES = ['title', 'hidden', 'position', 'section'];
 
     /** @var list<MappingProblem> */
     private array $problems = [];
@@ -52,11 +54,15 @@ final class MappingParser
         $this->unknownKeys($root, ['pages', 'content'], '');
 
         $pages = $this->map($root['pages'] ?? [], 'pages');
-        $this->unknownKeys($pages, ['default', 'types'], 'pages');
+        $this->unknownKeys($pages, ['default', 'types', 'navigation'], 'pages');
         $default = isset($pages['default']) ? $this->typeMapping($pages['default'], 'pages.default', true) : null;
         $pageTypes = [];
         foreach ($this->map($pages['types'] ?? [], 'pages.types') as $key => $mapping) {
             $pageTypes[(string)$key] = $this->typeMapping($mapping, 'pages.types.' . $key, true);
+        }
+        $navigation = null;
+        if (array_key_exists('navigation', $pages)) {
+            $navigation = $this->navigation($pages['navigation']);
         }
 
         $content = $this->map($root['content'] ?? [], 'content');
@@ -70,7 +76,21 @@ final class MappingParser
             throw new InvalidMappingFile($file, $this->problems);
         }
 
-        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes);
+        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation);
+    }
+
+    /**
+     * @return array<string, PropertyMapping>
+     */
+    private function navigation(mixed $value): array
+    {
+        $navigation = $this->map($value, 'pages.navigation');
+        $this->unknownKeys($navigation, self::NAVIGATION_PROPERTIES, 'pages.navigation');
+
+        return $this->properties(
+            array_intersect_key($navigation, array_flip(self::NAVIGATION_PROPERTIES)),
+            'pages.navigation',
+        );
     }
 
     private function typeMapping(mixed $value, string $location, bool $page): TypeMapping

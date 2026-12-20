@@ -12,12 +12,14 @@ final readonly class MappingConfiguration
     /**
      * @param array<string, TypeMapping> $pageTypes by page type (doktype)
      * @param array<string, TypeMapping> $contentTypes by content type (CType)
+     * @param array<string, PropertyMapping>|null $navigation by navigation property; null when not configured
      */
     public function __construct(
         public string $file,
         public ?TypeMapping $defaultPage,
         public array $pageTypes,
         public array $contentTypes,
+        public ?array $navigation = null,
     ) {}
 
     public function forPageType(int|string $pageType): ?TypeMapping

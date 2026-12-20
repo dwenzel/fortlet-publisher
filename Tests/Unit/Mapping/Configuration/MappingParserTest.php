@@ -110,6 +110,41 @@ final class MappingParserTest extends TestCase
         $mapping = self::parse('');
 
         self::assertNull($mapping->forPageType(1));
+        self::assertNull($mapping->navigation);
+    }
+
+    #[Test]
+    public function readsTheNavigation(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            pages:
+              navigation:
+                title: nav_title
+                hidden: { field: nav_hide, as: boolean }
+                position: { field: sorting, as: integer }
+                section: { value: false }
+            YAML);
+
+        self::assertNotNull($mapping->navigation);
+        self::assertSame(['title', 'hidden', 'position', 'section'], array_keys($mapping->navigation));
+        self::assertEquals(new PropertyMapping('pages.navigation.title', 'nav_title', 'text'), $mapping->navigation['title']);
+        self::assertEquals(new PropertyMapping('pages.navigation.hidden', 'nav_hide', 'boolean'), $mapping->navigation['hidden']);
+        self::assertSame('integer', $mapping->navigation['position']->converter);
+        self::assertTrue($mapping->navigation['section']->fixed);
+    }
+
+    #[Test]
+    public function navigationKnowsFourPropertiesAndNeedsFields(): void
+    {
+        self::assertSame([
+            'pages.navigation.order: unknown key; allowed: title, hidden, position, section',
+            'pages.navigation.hidden.field: a field name is required',
+        ], self::problems(<<<'YAML'
+            pages:
+              navigation:
+                order: sorting
+                hidden: { as: boolean }
+            YAML));
     }
 
     #[Test]

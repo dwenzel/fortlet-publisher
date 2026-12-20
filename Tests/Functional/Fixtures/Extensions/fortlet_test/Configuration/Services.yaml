@@ -1,0 +1,8 @@
+services:
+  _defaults:
+    autowire: true
+    autoconfigure: true
+    public: false
+
+  Dwenzel\FortletPublisher\Tests\Functional\Fixtures\Extensions\fortlet_test\Classes\:
+    resource: '../Classes/*'

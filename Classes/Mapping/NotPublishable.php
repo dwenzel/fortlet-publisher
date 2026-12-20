@@ -101,4 +101,13 @@ final class NotPublishable extends \RuntimeException
             [$file],
         );
     }
+
+    public static function navigationValue(string $property, string $expected, string $got): self
+    {
+        return new self(
+            'navigationValue',
+            sprintf('The navigation value "%s" must be %s, but the mapping gives %s', $property, $expected, $got),
+            [$property, $expected, $got],
+        );
+    }
 }
