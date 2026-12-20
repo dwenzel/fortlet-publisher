@@ -15,7 +15,7 @@
 ## 3. Target check and feedback
 
 - [x] 3.1 Add reading the target's types to `TargetClient` and the check of page type, item types and slots before sending; report missing types and slots and the left-out elements in the action's message; verify with functional tests using the fake client and in the controller tests
-- [ ] 3.2 Add the console command `fortlet:mapping:check`; verify with functional tests for a valid mapping, an invalid file and a slot missing on the target
+- [x] 3.2 Add the console command `fortlet:mapping:check`; verify with functional tests for a valid mapping, an invalid file and a slot missing on the target
 
 ## 4. Edited state
 

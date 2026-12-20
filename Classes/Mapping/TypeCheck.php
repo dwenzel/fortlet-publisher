@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping;
 
 use Dwenzel\FortletPublisher\Client\TypeList;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
+use Dwenzel\FortletPublisher\Mapping\Configuration\SlotMapping;
+use Dwenzel\FortletPublisher\Mapping\Configuration\TypeMapping;
 
 /**
  * Compares the types and slots a page document uses with those a target defines.
@@ -67,6 +71,59 @@ final class TypeCheck
                     $this->slots('item', $type, $item, $types, $problems);
                 }
                 $this->items($item, $types, $problems);
+            }
+        }
+    }
+
+    /**
+     * Every page type, item type and slot of a mapping the target does not define.
+     *
+     * @return list<MappingProblem>
+     */
+    public function mappingProblems(MappingConfiguration $mapping, TypeList $types): array
+    {
+        $problems = [];
+        $pageMappings = $mapping->pageTypes;
+        if ($mapping->defaultPage !== null) {
+            $pageMappings = ['default' => $mapping->defaultPage, ...$pageMappings];
+        }
+        foreach ($pageMappings as $typeMapping) {
+            $this->checkType('page', $typeMapping, $types, $problems);
+        }
+        foreach ($mapping->contentTypes as $typeMapping) {
+            if ($typeMapping->include === null) {
+                $this->checkType('item', $typeMapping, $types, $problems);
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param list<MappingProblem> $problems
+     */
+    private function checkType(string $kind, TypeMapping $typeMapping, TypeList $types, array &$problems): void
+    {
+        $this->checkSlots($kind, (string)$typeMapping->type, $typeMapping->location . '.type', $typeMapping->slots, $types, $problems);
+    }
+
+    /**
+     * @param array<string, SlotMapping> $slots
+     * @param list<MappingProblem> $problems
+     */
+    private function checkSlots(string $kind, string $type, string $location, array $slots, TypeList $types, array &$problems): void
+    {
+        if (!$types->has($kind, $type)) {
+            $problems[] = new MappingProblem($location, sprintf('the target defines no %s type "%s"', $kind, $type));
+
+            return;
+        }
+        foreach ($slots as $name => $slot) {
+            if (!$types->hasSlot($kind, $type, $name)) {
+                $problems[] = new MappingProblem($slot->location, sprintf('the %s type "%s" has no slot "%s"', $kind, $type, $name));
+            }
+            if ($slot->relation !== null) {
+                $this->checkSlots('item', (string)$slot->itemType, $slot->location . '.type', $slot->slots, $types, $problems);
             }
         }
     }
