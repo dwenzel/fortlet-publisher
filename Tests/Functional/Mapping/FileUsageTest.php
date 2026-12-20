@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Tests\Functional\Mapping;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\StructurePageMapper;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
@@ -82,5 +83,19 @@ final class FileUsageTest extends FunctionalTestCase
 
         self::assertSame([['pages', 280, 'media']], $usage->fields);
         self::assertSame([3], $usage->files);
+    }
+
+    #[Test]
+    public function theMappedDocumentCarriesItsFiles(): void
+    {
+        $document = $this->get(PageMapper::class)->map(281);
+
+        self::assertEquals(new FileUsage([3], [['pages', 280, 'media']]), $document->files);
+    }
+
+    #[Test]
+    public function theStructureOnlyMapperUsesNoFiles(): void
+    {
+        self::assertTrue($this->get(StructurePageMapper::class)->map(281)->files->isEmpty());
     }
 }

@@ -116,7 +116,7 @@ final readonly class QueueSender
             return null;
         }
 
-        return new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document));
+        return new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files);
     }
 
     /**
