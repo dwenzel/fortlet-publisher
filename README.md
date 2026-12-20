@@ -82,6 +82,15 @@ item on every target. Generate it once per site, for example with
 - Changing it gives every record a new id; what was published under the old ids
   stays on the targets until it is removed.
 
+### Permissions
+
+Admins may publish to every target. Other backend users need the permission
+for the target's identifier, granted through a backend user group (Access
+Lists, section "Fortlet Publisher: publish to target"). The permission applies
+to every site with a target of that identifier; which pages a user can reach
+still follows from the user's page mounts. Only usable targets are offered in
+the list.
+
 ## Development
 
 The tests and static analysis run with Composer:

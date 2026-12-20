@@ -1,0 +1,17 @@
+rootPageId: 1
+base: 'https://a.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 3f1c0d2a-6b7e-4c55-9a41-0d6f2b8e7c10
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-a-preview
+  - identifier: production
+    label: Production
+    baseUrl: 'https://fortlet.example.org'
+    apiKey: key-a-production

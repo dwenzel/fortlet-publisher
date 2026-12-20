@@ -9,3 +9,6 @@ services:
 
   Dwenzel\FortletPublisher\Configuration\TargetRegistry:
     public: true
+
+  Dwenzel\FortletPublisher\Permission\PublishPermission:
+    public: true

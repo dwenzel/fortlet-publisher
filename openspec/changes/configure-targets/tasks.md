@@ -18,8 +18,8 @@
 
 ## 4. Permissions
 
-- [ ] 4.1 Add the permission service (admins always allowed, others need `tx_fortletpublisher:<identifier>` in `custom_options`); verify with unit tests for admin, editor with and without the permission
-- [ ] 4.2 Register one custom permission option per target identifier of all sites in a `BootCompletedEvent` listener, labelled with the target label; verify with a functional test that `$GLOBALS['TYPO3_CONF_VARS']['BE']['customPermOptions']['tx_fortletpublisher']` lists exactly the configured identifiers and that a group with the option passes the check
+- [x] 4.1 Add the permission service (admins always allowed, others need `tx_fortletpublisher:<identifier>` in `custom_options`); verify with unit tests for admin, editor with and without the permission
+- [x] 4.2 Register one custom permission option per target identifier of all sites in a `BootCompletedEvent` listener, labelled with the target label; verify with a functional test that `$GLOBALS['TYPO3_CONF_VARS']['BE']['customPermOptions']['tx_fortletpublisher']` lists exactly the configured identifiers and that a group with the option passes the check
 
 ## 5. Target client
 
