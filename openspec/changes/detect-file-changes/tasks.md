@@ -17,4 +17,4 @@
 
 - [x] 3.1 README: what counts as edited, recorded files, confirmation by jobs, older publications, own page mappers
 - [x] 3.2 In the local TYPO3 13.4 installation: publish a page with images, then change a crop, an alternative text in the file list, a German metadata translation and replace a linked file in the backend; check the page tree after each step; publish with a job and check that an unchanged page returns to published
-- [ ] 3.3 `openspec validate --strict`, PHPStan, unit and functional tests, CI
+- [x] 3.3 `openspec validate --strict`, PHPStan, unit and functional tests, CI
