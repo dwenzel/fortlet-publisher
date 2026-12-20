@@ -4,7 +4,7 @@
 
 - [x] 1.1 Add dev dependencies (PHPUnit, typo3/testing-framework, PHPStan with the TYPO3 extension) and Composer scripts `test:unit`, `test:functional`, `phpstan`; verify `composer install` and each script run in a container (no tests yet: the runs end without errors)
 - [x] 1.2 Add PHPUnit configurations for unit and functional tests (functional tests on SQLite) and a PHPStan configuration at a strict level; verify `composer phpstan` passes on the empty `Classes/`
-- [ ] 1.3 Extend `.github/workflows/ci.yml` with PHP lint (8.3, 8.4, 8.5), PHPStan, unit tests (TYPO3 13.4 and 14 on PHP 8.3, 8.4, 8.5) and functional tests (one PHP version per TYPO3 version); verify all jobs pass on the pull request
+- [x] 1.3 Extend `.github/workflows/ci.yml` with PHP lint (8.3, 8.4, 8.5), PHPStan, unit tests (TYPO3 13.4 and 14 on PHP 8.3, 8.4, 8.5) and functional tests (one PHP version per TYPO3 version); verify all jobs pass on the pull request
 
 ## 2. Targets per site
 
@@ -14,7 +14,7 @@
 
 ## 3. Fortlet ids
 
-- [ ] 3.1 Add the UUID version 5 derivation from the site namespace and `<table>:<live uid>`, using the live uid for workspace versions; verify with unit tests for each scenario in spec `fortlet-ids`, including known values from RFC 9562 test vectors
+- [x] 3.1 Add the UUID version 5 derivation from the site namespace and `<table>:<live uid>`, using the live uid for workspace versions; verify with unit tests for each scenario in spec `fortlet-ids`, including known values from RFC 9562 test vectors
 
 ## 4. Permissions
 
