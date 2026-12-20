@@ -1,0 +1,26 @@
+# Example mapping used by the functional tests; the type names are made up.
+pages:
+  default:
+    type: page
+    data:
+      teaser: abstract
+    slots:
+      main: { column: 0 }
+      aside: { column: 2 }
+  types:
+    '1':
+      type: article
+      data:
+        teaser: abstract
+        updated: { field: lastUpdated, as: date, format: date }
+        kind: { value: standard }
+      slots:
+        main: { column: 0 }
+        aside: { column: 2 }
+content:
+  types:
+    text:
+      type: text
+      data:
+        headline: header
+        body: { field: bodytext, as: text }

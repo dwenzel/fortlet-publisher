@@ -1,0 +1,273 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping\Configuration;
+
+use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
+
+/**
+ * Reads the content of a mapping file into a MappingConfiguration and
+ * reports every problem with its location.
+ *
+ * ```yaml
+ * pages:
+ *   default: { type: page, slots: { main: { column: 0 } } }
+ *   types:
+ *     '120': { type: event, data: { start: { field: starttime, as: date } } }
+ * content:
+ *   types:
+ *     text: { type: text, data: { headline: header, body: { field: bodytext, as: richtext } } }
+ *     two_columns:
+ *       type: columns
+ *       slots:
+ *         left: { parentField: tx_container_parent, column: 201 }
+ *     accordion:
+ *       type: accordion
+ *       slots:
+ *         panels: { relation: panels, type: panel, data: { title: title } }
+ *     shortcut: { include: records }
+ * ```
+ */
+final class MappingParser
+{
+    private const TYPE_NAME = '/^[a-z0-9][a-z0-9-]*$/';
+    private const DEFAULT_CONVERTER = 'text';
+
+    /** @var list<MappingProblem> */
+    private array $problems = [];
+
+    public function __construct(
+        private readonly ConverterRegistry $converters,
+    ) {}
+
+    /**
+     * @throws InvalidMappingFile
+     */
+    public function parse(string $file, mixed $content): MappingConfiguration
+    {
+        $this->problems = [];
+        $root = $this->map($content, '');
+        $this->unknownKeys($root, ['pages', 'content'], '');
+
+        $pages = $this->map($root['pages'] ?? [], 'pages');
+        $this->unknownKeys($pages, ['default', 'types'], 'pages');
+        $default = isset($pages['default']) ? $this->typeMapping($pages['default'], 'pages.default', true) : null;
+        $pageTypes = [];
+        foreach ($this->map($pages['types'] ?? [], 'pages.types') as $key => $mapping) {
+            $pageTypes[(string)$key] = $this->typeMapping($mapping, 'pages.types.' . $key, true);
+        }
+
+        $content = $this->map($root['content'] ?? [], 'content');
+        $this->unknownKeys($content, ['types'], 'content');
+        $contentTypes = [];
+        foreach ($this->map($content['types'] ?? [], 'content.types') as $key => $mapping) {
+            $contentTypes[(string)$key] = $this->typeMapping($mapping, 'content.types.' . $key, false);
+        }
+
+        if ($this->problems !== []) {
+            throw new InvalidMappingFile($file, $this->problems);
+        }
+
+        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes);
+    }
+
+    private function typeMapping(mixed $value, string $location, bool $page): TypeMapping
+    {
+        $mapping = $this->map($value, $location);
+        $include = null;
+        if ($page) {
+            $this->unknownKeys($mapping, ['type', 'data', 'slots'], $location);
+        } else {
+            $this->unknownKeys($mapping, ['type', 'data', 'slots', 'include'], $location);
+            if (array_key_exists('include', $mapping)) {
+                $include = $this->fieldName($mapping['include'], $location . '.include');
+                if (count($mapping) > 1) {
+                    $this->problem($location, 'an element that includes others has no type, data or slots of its own');
+                }
+
+                return new TypeMapping($location, null, [], [], $include);
+            }
+        }
+
+        return new TypeMapping(
+            $location,
+            $this->typeName($mapping['type'] ?? null, $location . '.type'),
+            $this->properties($mapping['data'] ?? [], $location . '.data'),
+            $this->slots($mapping['slots'] ?? [], $location . '.slots', $page ? 'page' : 'content'),
+        );
+    }
+
+    /**
+     * @param 'page'|'content'|'relation' $holder
+     * @return array<string, SlotMapping>
+     */
+    private function slots(mixed $value, string $location, string $holder): array
+    {
+        $slots = [];
+        foreach ($this->map($value, $location) as $name => $slot) {
+            $slots[(string)$name] = $this->slot($slot, $location . '.' . $name, $holder);
+        }
+
+        return $slots;
+    }
+
+    /**
+     * @param 'page'|'content'|'relation' $holder
+     */
+    private function slot(mixed $value, string $location, string $holder): SlotMapping
+    {
+        $slot = $this->map($value, $location);
+        if (isset($slot['relation'])) {
+            $this->unknownKeys($slot, ['relation', 'type', 'data', 'slots'], $location);
+
+            return new SlotMapping(
+                $location,
+                relation: $this->fieldName($slot['relation'], $location . '.relation'),
+                itemType: $this->typeName($slot['type'] ?? null, $location . '.type'),
+                data: $this->properties($slot['data'] ?? [], $location . '.data'),
+                slots: $this->slots($slot['slots'] ?? [], $location . '.slots', 'relation'),
+            );
+        }
+        if ($holder === 'relation') {
+            $this->problem($location, 'a slot of related records is fed from a relation');
+
+            return new SlotMapping($location);
+        }
+        if ($holder === 'page') {
+            $this->unknownKeys($slot, ['column', 'relation', 'type', 'data', 'slots'], $location);
+
+            return new SlotMapping($location, column: $this->column($slot['column'] ?? null, $location . '.column', true));
+        }
+        $this->unknownKeys($slot, ['parentField', 'column', 'relation', 'type', 'data', 'slots'], $location);
+        if (!isset($slot['parentField'])) {
+            $this->problem($location, 'a slot of a content element is fed from a parent field or a relation');
+
+            return new SlotMapping($location);
+        }
+
+        return new SlotMapping(
+            $location,
+            column: $this->column($slot['column'] ?? null, $location . '.column', false),
+            parentField: $this->fieldName($slot['parentField'], $location . '.parentField'),
+        );
+    }
+
+    /**
+     * @return array<string, PropertyMapping>
+     */
+    private function properties(mixed $value, string $location): array
+    {
+        $properties = [];
+        foreach ($this->map($value, $location) as $name => $property) {
+            $properties[(string)$name] = $this->property($property, $location . '.' . $name);
+        }
+
+        return $properties;
+    }
+
+    private function property(mixed $value, string $location): PropertyMapping
+    {
+        if (is_string($value)) {
+            $value = ['field' => $value];
+        }
+        $property = $this->map($value, $location);
+        if (array_key_exists('value', $property)) {
+            $this->unknownKeys($property, ['value'], $location);
+
+            return new PropertyMapping($location, null, self::DEFAULT_CONVERTER, [], true, $property['value']);
+        }
+        $field = $this->fieldName($property['field'] ?? null, $location . '.field');
+        $converter = $property['as'] ?? self::DEFAULT_CONVERTER;
+        unset($property['field'], $property['as']);
+        if (!is_string($converter) || !$this->converters->has($converter)) {
+            $this->problem($location . '.as', sprintf(
+                'there is no converter "%s"; available: %s',
+                is_scalar($converter) ? (string)$converter : get_debug_type($converter),
+                implode(', ', $this->converters->names()),
+            ));
+
+            return new PropertyMapping($location, $field, self::DEFAULT_CONVERTER);
+        }
+        $mapping = new PropertyMapping($location, $field, $converter, $property);
+        foreach ($this->converters->get($converter)->validate($mapping, $this->converters) as $problem) {
+            $this->problem($location, $problem);
+        }
+
+        return $mapping;
+    }
+
+    private function typeName(mixed $value, string $location): string
+    {
+        if (!is_string($value) || preg_match(self::TYPE_NAME, $value) !== 1) {
+            $this->problem($location, 'a type name of lowercase letters, digits and "-" is required');
+
+            return '';
+        }
+
+        return $value;
+    }
+
+    private function fieldName(mixed $value, string $location): string
+    {
+        if (!is_string($value) || $value === '') {
+            $this->problem($location, 'a field name is required');
+
+            return '';
+        }
+
+        return $value;
+    }
+
+    private function column(mixed $value, string $location, bool $required): ?int
+    {
+        if ($value === null && !$required) {
+            return null;
+        }
+        if (!is_int($value)) {
+            $this->problem($location, 'a column number is required');
+
+            return null;
+        }
+
+        return $value;
+    }
+
+    /**
+     * @return array<array-key, mixed>
+     */
+    private function map(mixed $value, string $location): array
+    {
+        if ($value === null) {
+            return [];
+        }
+        if (!is_array($value) || ($value !== [] && array_is_list($value))) {
+            $this->problem($location, 'a map of keys and values is expected');
+
+            return [];
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param array<array-key, mixed> $map
+     * @param list<string> $allowed
+     */
+    private function unknownKeys(array $map, array $allowed, string $location): void
+    {
+        foreach (array_keys($map) as $key) {
+            if (!in_array((string)$key, $allowed, true)) {
+                $this->problem(
+                    ($location === '' ? '' : $location . '.') . $key,
+                    sprintf('unknown key; allowed: %s', implode(', ', $allowed)),
+                );
+            }
+        }
+    }
+
+    private function problem(string $location, string $message): void
+    {
+        $this->problems[] = new MappingProblem($location, $message);
+    }
+}

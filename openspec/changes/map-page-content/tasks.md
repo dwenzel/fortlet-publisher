@@ -2,8 +2,8 @@
 
 ## 1. Mapping file
 
-- [ ] 1.1 Add the site configuration key `fortletMapping`, loading of the YAML file (`EXT:` or project-relative path) and validation of the format with the location of every problem; verify with unit tests for valid files, unknown keys, unknown converters and missing files
-- [ ] 1.2 Add the `Converter` interface, the tagged registry and the built-in converters `text`, `integer`, `number`, `boolean`, `date`, `lines`, `flexform` and fixed values; verify with unit tests per converter
+- [x] 1.1 Add the site configuration key `fortletMapping`, loading of the YAML file (`EXT:` or project-relative path) and validation of the format with the location of every problem; verify with unit tests for valid files, unknown keys, unknown converters and missing files
+- [x] 1.2 Add the `Converter` interface, the tagged registry and the built-in converters `text`, `integer`, `number`, `boolean`, `date`, `lines`, `flexform` and fixed values; verify with unit tests per converter
 
 ## 2. Page and content
 

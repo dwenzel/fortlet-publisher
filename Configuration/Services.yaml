@@ -41,3 +41,10 @@ services:
 
   Dwenzel\FortletPublisher\Backend\PublishButtons:
     public: true
+
+  Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry:
+    arguments:
+      $converters: !tagged_iterator fortlet.converter
+
+  Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry:
+    public: true

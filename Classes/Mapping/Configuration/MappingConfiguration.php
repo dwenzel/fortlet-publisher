@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Mapping\Configuration;
+
+/**
+ * The content mapping of one site, read from its mapping file.
+ */
+final readonly class MappingConfiguration
+{
+    /**
+     * @param array<string, TypeMapping> $pageTypes by page type (doktype)
+     * @param array<string, TypeMapping> $contentTypes by content type (CType)
+     */
+    public function __construct(
+        public string $file,
+        public ?TypeMapping $defaultPage,
+        public array $pageTypes,
+        public array $contentTypes,
+    ) {}
+
+    public function forPageType(int|string $pageType): ?TypeMapping
+    {
+        return $this->pageTypes[(string)$pageType] ?? $this->defaultPage;
+    }
+
+    public function forContentType(string $contentType): ?TypeMapping
+    {
+        return $this->contentTypes[$contentType] ?? null;
+    }
+
+    /**
+     * Fields through which content elements name their parent element. Elements
+     * with a parent are not placed in the page's columns.
+     *
+     * @return list<string>
+     */
+    public function parentFields(): array
+    {
+        $fields = [];
+        foreach ($this->contentTypes as $mapping) {
+            foreach ($mapping->slots as $slot) {
+                if ($slot->parentField !== null) {
+                    $fields[$slot->parentField] = true;
+                }
+            }
+        }
+
+        return array_keys($fields);
+    }
+}
