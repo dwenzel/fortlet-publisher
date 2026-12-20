@@ -7,7 +7,8 @@ Fortlet is a frontend server that stores pages and items and renders them with
 a template set. This extension maps TYPO3 content to the page and item types of
 that template set and sends the data, without HTML, to the Fortlet backend API.
 
-Status: early development. Nothing is usable yet.
+Status: early development. Pages can be published one at a time from the page
+tree; only their structure is sent so far, not their content.
 
 ## Planned features
 
@@ -90,6 +91,48 @@ Lists, section "Fortlet Publisher: publish to target"). The permission applies
 to every site with a target of that identifier; which pages a user can reach
 still follows from the user's page mounts. Only usable targets are offered in
 the list.
+
+## Publishing from the page tree
+
+The context menu of a page offers a submenu "Fortlet" with "Publish to
+<target>" and "Remove from <target>" for every usable target of the page's site
+the user may publish to. Each entry affects only this page, not its subpages or
+content. A notification reports the outcome; if the target rejects the page,
+its validation messages are shown. The API key never appears in a message.
+
+A page can be published once its parent page is on the target; the root page
+of the site comes first. Removing a page that still has subpages on the target
+is refused by the target.
+
+Publishable are all page types except links, shortcuts, mount points, backend
+sections, spacers, folders and recycler pages, in the default language, not
+hidden. Page types added by the installation are publishable without
+configuration. Pages below a folder are rejected by the target, because the
+folder is not published.
+
+The page tree shows for each page with a publication record, per target the
+user may publish to: published, edited since its publication (the page was
+saved after it was published), or the last attempt failed. The status is read
+from the local records only; loading the tree sends no requests to targets.
+
+### Page data
+
+Until the content mapping is available, the extension sends only the
+structure of a page: id, parent, name, slug (the last segment of the URL
+path), the root flag, title and description as metadata, and on the root page
+the locale of the site's default language. No page type, data or slots are
+sent, so the target uses its default page type.
+
+The page data comes from the service
+`Dwenzel\FortletPublisher\Mapping\PageMapper`. An installation can provide
+its own implementation by aliasing the interface in its `Services.yaml`:
+
+```yaml
+services:
+  Dwenzel\FortletPublisher\Mapping\PageMapper:
+    alias: MyVendor\MySitepackage\Fortlet\MyPageMapper
+    public: true
+```
 
 ## Development
 

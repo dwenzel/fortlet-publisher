@@ -130,7 +130,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
 
         $status = $this->statusFor(self::ADMIN, 3)[3][0];
 
-        self::assertSame('Fortlet: publishing to Production failed (rejected)', $status->label);
+        self::assertSame('Fortlet: last attempt on Production failed (rejected)', $status->label);
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
     }
 
@@ -168,7 +168,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
         $status = $this->statusFor(self::ADMIN, 3)[3][0];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
-        self::assertSame('Fortlet: published on Preview; publishing to Production failed (rejected)', $status->label);
+        self::assertSame('Fortlet: published on Preview; last attempt on Production failed (rejected)', $status->label);
     }
 
     #[Test]

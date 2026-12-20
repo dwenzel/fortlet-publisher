@@ -100,7 +100,7 @@
 				<source>edited since its publication on %s</source>
 			</trans-unit>
 			<trans-unit id="status.failed" resname="status.failed">
-				<source>publishing to %s failed (%s)</source>
+				<source>last attempt on %s failed (%s)</source>
 			</trans-unit>
 		</body>
 	</file>
