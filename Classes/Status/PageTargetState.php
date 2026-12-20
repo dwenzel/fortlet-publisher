@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Status;
+
+use Dwenzel\FortletPublisher\Publication\Publication;
+
+/**
+ * The state of one page on one target, with the record it is derived from.
+ */
+final readonly class PageTargetState
+{
+    public function __construct(
+        public Publication $publication,
+        public TargetState $state,
+    ) {}
+
+    /**
+     * Whether the page is on the target: it was published and not removed since,
+     * even if a later attempt failed.
+     */
+    public function isOnTarget(): bool
+    {
+        return $this->publication->isPublished();
+    }
+}

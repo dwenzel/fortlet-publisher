@@ -1,0 +1,42 @@
+/**
+ * Publishes or removes one page on one target through the backend route,
+ * shows the outcome and refreshes the page tree.
+ */
+import AjaxRequest from '@typo3/core/ajax/ajax-request.js';
+import Notification from '@typo3/backend/notification.js';
+
+const route = () => TYPO3.settings.ajaxUrls.fortlet_publisher_page;
+
+const describe = (answer) => {
+  const violations = (answer.violations || [])
+    .map((violation) => (violation.location ? violation.location + ': ' : '') + violation.message);
+  return [answer.message, ...violations].join('\n');
+};
+
+/**
+ * @param {number|string} page uid of the page
+ * @param {string} target identifier of the target
+ * @param {string} action "publish" or "remove"
+ * @returns {Promise<boolean>} whether the action succeeded
+ */
+export const sendPageAction = async (page, target, action) => {
+  let answer;
+  try {
+    const response = await new AjaxRequest(route()).post({ page, target, action });
+    answer = await response.resolve();
+  } catch (error) {
+    try {
+      answer = await error.response.json();
+    } catch {
+      answer = { success: false, title: 'Fortlet', message: String(error) };
+    }
+  }
+  if (answer.success) {
+    Notification.success(answer.title, describe(answer));
+  } else {
+    Notification.error(answer.title, describe(answer), 0);
+  }
+  top.document.dispatchEvent(new CustomEvent('typo3:pagetree:refresh'));
+
+  return answer.success === true;
+};

@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Backend;
+
+use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Status\PageStateResolver;
+use Dwenzel\FortletPublisher\Status\PageTargetState;
+use Dwenzel\FortletPublisher\Status\StateLabels;
+use Dwenzel\FortletPublisher\Status\TargetState;
+use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Backend\Module\ModuleInterface;
+use TYPO3\CMS\Backend\Routing\Route;
+use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownItem;
+use TYPO3\CMS\Backend\Template\Components\Buttons\DropDownButton;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
+use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
+use TYPO3\CMS\Core\Exception\SiteNotFoundException;
+use TYPO3\CMS\Core\Imaging\IconFactory;
+use TYPO3\CMS\Core\Imaging\IconSize;
+use TYPO3\CMS\Core\Localization\LanguageService;
+use TYPO3\CMS\Core\Site\SiteFinder;
+use TYPO3\CMS\Core\Utility\GeneralUtility;
+
+/**
+ * Builds the Publish and Unpublish buttons for the header bar of the edit
+ * form of a page, the page module and the list module.
+ */
+final readonly class PublishButtons
+{
+    /** Page module, and the list module in TYPO3 13 ("web_list") and 14 ("records"). */
+    public const MODULES = ['web_layout', 'web_list', 'records'];
+    public const JAVASCRIPT_MODULE = '@dwenzel/fortlet-publisher/publish-buttons.js';
+
+    public function __construct(
+        private SiteFinder $siteFinder,
+        private TargetRegistry $targetRegistry,
+        private PublishPermission $permission,
+        private PageMapper $pageMapper,
+        private PageStateResolver $resolver,
+        private StateLabels $labels,
+        private IconFactory $iconFactory,
+    ) {}
+
+    /**
+     * The page the buttons act on, or null if the request is not one of the three views.
+     */
+    public function pageUid(ServerRequestInterface $request): ?int
+    {
+        $route = $request->getAttribute('route');
+        if ($route instanceof Route && $route->getOption('_identifier') === 'record_edit') {
+            return $this->editedPage($request);
+        }
+        $module = $request->getAttribute('module');
+        if ($module instanceof ModuleInterface && in_array($module->getIdentifier(), self::MODULES, true)) {
+            $body = $request->getParsedBody();
+            $id = $request->getQueryParams()['id'] ?? (is_array($body) ? ($body['id'] ?? null) : null);
+            $uid = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+
+            return is_int($uid) && $this->isLiveDefaultLanguagePage($uid) ? $uid : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<DropDownButton>
+     */
+    public function buttons(int $pageUid, BackendUserAuthentication $user, LanguageService $language): array
+    {
+        $targets = $this->permittedTargets($pageUid, $user);
+        if ($targets === []) {
+            return [];
+        }
+        $states = [];
+        foreach ($this->resolver->forPages([$pageUid])[$pageUid] ?? [] as $state) {
+            $states[$state->publication->target] = $state;
+        }
+
+        $buttons = [];
+        if ($this->pageMapper->isPublishable($pageUid)) {
+            $publish = $this->button($language, 'publish', 'actions-upload');
+            foreach ($targets as $target) {
+                $state = $states[$target->identifier] ?? null;
+                $text = $this->labels->state($language, $state->state ?? TargetState::NotPublished, $state);
+                $publish->addItem($this->item($language, $pageUid, $target, 'publish', $target->label . ' (' . $text . ')'));
+            }
+            $buttons[] = $publish;
+        }
+
+        $published = array_filter(
+            $targets,
+            static fn(Target $target): bool => ($states[$target->identifier] ?? null)?->isOnTarget() ?? false,
+        );
+        if ($published !== []) {
+            $unpublish = $this->button($language, 'unpublish', 'actions-delete');
+            foreach ($published as $target) {
+                $unpublish->addItem($this->item($language, $pageUid, $target, 'remove', $target->label));
+            }
+            $buttons[] = $unpublish;
+        }
+
+        return $buttons;
+    }
+
+    private function editedPage(ServerRequestInterface $request): ?int
+    {
+        $body = $request->getParsedBody();
+        $edit = (is_array($body) ? ($body['edit'] ?? null) : null) ?? $request->getQueryParams()['edit'] ?? null;
+        if (!is_array($edit) || array_keys($edit) !== ['pages'] || !is_array($edit['pages']) || count($edit['pages']) !== 1) {
+            return null;
+        }
+        $uid = array_key_first($edit['pages']);
+        if (!is_int($uid) || $uid <= 0 || $edit['pages'][$uid] !== 'edit') {
+            return null;
+        }
+
+        return $this->isLiveDefaultLanguagePage($uid) ? $uid : null;
+    }
+
+    private function isLiveDefaultLanguagePage(int $uid): bool
+    {
+        $page = BackendUtility::getRecord('pages', $uid, 'uid,sys_language_uid,t3ver_oid');
+
+        return is_array($page)
+            && (int)self::scalar($page['sys_language_uid'] ?? 1) === 0
+            && (int)self::scalar($page['t3ver_oid'] ?? 1) === 0;
+    }
+
+    /**
+     * @return list<Target>
+     */
+    private function permittedTargets(int $pageUid, BackendUserAuthentication $user): array
+    {
+        try {
+            $site = $this->siteFinder->getSiteByPageId($pageUid);
+        } catch (SiteNotFoundException) {
+            return [];
+        }
+
+        return array_values(array_filter(
+            $this->targetRegistry->forSite($site)->targets,
+            fn(Target $target): bool => $this->permission->mayPublish($user, $target),
+        ));
+    }
+
+    private function button(LanguageService $language, string $name, string $icon): DropDownButton
+    {
+        $button = GeneralUtility::makeInstance(DropDownButton::class);
+        $button
+            ->setLabel($language->sL(StateLabels::LANGUAGE_FILE . ':button.' . $name))
+            ->setTitle($language->sL(StateLabels::LANGUAGE_FILE . ':button.' . $name . '.title'))
+            ->setIcon($this->iconFactory->getIcon($icon, IconSize::SMALL))
+            ->setShowLabelText(true);
+
+        return $button;
+    }
+
+    private function item(LanguageService $language, int $pageUid, Target $target, string $action, string $label): DropDownItem
+    {
+        $item = GeneralUtility::makeInstance(DropDownItem::class);
+        $item
+            ->setTag('button')
+            ->setLabel($label)
+            ->setAttributes([
+                'type' => 'button',
+                'data-fortlet-action' => $action,
+                'data-fortlet-target' => $target->identifier,
+                'data-fortlet-page' => (string)$pageUid,
+                'data-fortlet-save-first-title' => $language->sL(StateLabels::LANGUAGE_FILE . ':button.saveFirst.title'),
+                'data-fortlet-save-first' => $language->sL(StateLabels::LANGUAGE_FILE . ':button.saveFirst'),
+            ]);
+
+        return $item;
+    }
+
+    private static function scalar(mixed $value): int|float|string|bool
+    {
+        return is_scalar($value) ? $value : 1;
+    }
+}

@@ -4,3 +4,7 @@ parameters:
         - Classes
         - Tests
     tmpDir: .Build/.phpstan
+    typo3:
+        requestGetAttributeMapping:
+            module: TYPO3\CMS\Backend\Module\ModuleInterface
+            route: TYPO3\CMS\Backend\Routing\Route
