@@ -4,6 +4,7 @@
  */
 import Notification from '@typo3/backend/notification.js';
 import { sendPageAction } from '@dwenzel/fortlet-publisher/page-action.js';
+import { openQueueDialog } from '@dwenzel/fortlet-publisher/queue-dialog.js';
 
 /**
  * Whether the edit form on this page has unsaved changes. Other views have no form.
@@ -20,6 +21,16 @@ const hasUnsavedChanges = async () => {
 let busy = false;
 
 document.addEventListener('click', async (event) => {
+  const queueEntry = event.target.closest('[data-fortlet-queue]');
+  if (queueEntry !== null) {
+    event.preventDefault();
+    if (await hasUnsavedChanges()) {
+      Notification.warning(queueEntry.dataset.fortletSaveFirstTitle, queueEntry.dataset.fortletSaveFirst);
+      return;
+    }
+    await openQueueDialog(queueEntry.dataset.fortletPage, queueEntry.dataset.fortletTarget, queueEntry.dataset.fortletQueue);
+    return;
+  }
   const entry = event.target.closest('[data-fortlet-action]');
   if (entry === null) {
     return;

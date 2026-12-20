@@ -11,6 +11,9 @@ use Dwenzel\FortletPublisher\PageTree\PageTreeStatus;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Queue\EntryState;
+use Dwenzel\FortletPublisher\Queue\QueueAction;
+use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Backend\Dto\Tree\Status\StatusInformation;
@@ -120,7 +123,8 @@ final class PageTreeStatusTest extends FunctionalTestCase
 
         self::assertCount(1, $status);
         self::assertSame('Fortlet: Preview: published', $status[0]->label);
-        self::assertSame(ContextualFeedbackSeverity::INFO, $status[0]->severity);
+        self::assertSame(ContextualFeedbackSeverity::OK, $status[0]->severity);
+        self::assertSame(PageTreeStatus::ICON, $status[0]->icon);
     }
 
     /**
@@ -252,5 +256,77 @@ final class PageTreeStatusTest extends FunctionalTestCase
         self::assertIsArray($result[0]['statusInformation']);
         self::assertCount(2, $result[0]['statusInformation']);
         self::assertSame($existing, $result[0]['statusInformation'][0]);
+    }
+
+    private function queued(int $uid, string $target, QueueAction $action): void
+    {
+        $this->get(QueueRepository::class)->enqueue(
+            'main',
+            $target,
+            $uid,
+            0,
+            $action,
+            self::ADMIN,
+            [$uid => 0],
+            new \DateTimeImmutable('@' . self::PUBLISHED_AT),
+        );
+    }
+
+    #[Test]
+    public function queuedPageWithoutRecord(): void
+    {
+        $this->queued(2, 'preview', QueueAction::Publish);
+
+        $status = $this->statusFor(self::EDITOR, 2)[2];
+
+        self::assertCount(1, $status);
+        self::assertSame('Fortlet: Preview: queued for publication', $status[0]->label);
+        self::assertSame(ContextualFeedbackSeverity::NOTICE, $status[0]->severity);
+    }
+
+    #[Test]
+    public function queuedRemovalOfAPublishedPage(): void
+    {
+        $this->published(3, 'preview');
+        $this->queued(3, 'preview', QueueAction::Remove);
+
+        $status = $this->statusFor(self::EDITOR, 3)[3][0];
+
+        self::assertSame('Fortlet: Preview: published, queued for removal', $status->label);
+        self::assertSame(ContextualFeedbackSeverity::NOTICE, $status->severity);
+    }
+
+    #[Test]
+    public function failureOutranksQueued(): void
+    {
+        $this->published(3, 'production');
+        $this->failed(3, 'production');
+        $this->queued(3, 'preview', QueueAction::Publish);
+
+        $status = $this->statusFor(self::ADMIN, 3)[3][0];
+
+        self::assertSame('Fortlet: Production: last attempt failed (rejected); Preview: queued for publication', $status->label);
+        self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
+    }
+
+    #[Test]
+    public function sentOrCancelledEntriesShowTheRecordAgain(): void
+    {
+        $this->published(3, 'preview');
+        $this->queued(3, 'preview', QueueAction::Publish);
+        $queue = $this->get(QueueRepository::class);
+        foreach ($queue->queued('main', 'preview') as $entry) {
+            $queue->mark([$entry->uid], EntryState::Sent, new \DateTimeImmutable('@' . self::PUBLISHED_AT));
+        }
+
+        self::assertSame('Fortlet: Preview: published', $this->statusFor(self::EDITOR, 3)[3][0]->label);
+    }
+
+    #[Test]
+    public function queuedOnATargetTheEditorMayNotUseIsLeftOut(): void
+    {
+        $this->queued(2, 'production', QueueAction::Publish);
+
+        self::assertSame([], $this->statusFor(self::EDITOR, 2)[2]);
     }
 }

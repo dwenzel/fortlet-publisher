@@ -8,6 +8,8 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Queue\QueueAction;
+use Dwenzel\FortletPublisher\Queue\SubtreeSelector;
 use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use TYPO3\CMS\Backend\ContextMenu\ItemProviders\AbstractProvider;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
@@ -16,7 +18,8 @@ use TYPO3\CMS\Core\Site\SiteFinder;
 /**
  * Adds a "Fortlet" submenu to the context menu of a page with
  * "Publish to <target>" and "Remove from <target>" for every usable target
- * of the page's site the user may publish to; on the site's root page also
+ * of the page's site the user may publish to, for a page with subpages also the
+ * entries with subpages, which open the depth dialog; on the site's root page also
  * "Publish shared documents to <target>".
  */
 final class PageContextMenuProvider extends AbstractProvider
@@ -26,6 +29,8 @@ final class PageContextMenuProvider extends AbstractProvider
     private const PUBLISH = 'fortletPublish_';
     private const REMOVE = 'fortletRemove_';
     private const SHARED = 'fortletShared_';
+    private const PUBLISH_TREE = 'fortletPublishTree_';
+    private const REMOVE_TREE = 'fortletRemoveTree_';
 
     /** @var list<Target>|null */
     private ?array $targets = null;
@@ -36,6 +41,7 @@ final class PageContextMenuProvider extends AbstractProvider
         private readonly PublishPermission $permission,
         private readonly PageMapper $pageMapper,
         private readonly SharedOffer $sharedOffer,
+        private readonly SubtreeSelector $subtrees,
     ) {
         parent::__construct();
     }
@@ -59,6 +65,7 @@ final class PageContextMenuProvider extends AbstractProvider
         $this->initDisabledItems();
         $publishable = $this->pageMapper->isPublishable($this->pageUid());
         $shared = $this->sharedOffer->forPage($this->pageUid()) !== null;
+        $hasSubpages = $this->subtrees->hasSubpages($this->pageUid());
         $children = [];
         foreach ($this->permittedTargets() as $target) {
             if ($publishable) {
@@ -68,11 +75,25 @@ final class PageContextMenuProvider extends AbstractProvider
                     'callbackAction' => 'publishPage',
                 ];
             }
+            if ($publishable && $hasSubpages) {
+                $children[self::PUBLISH_TREE . $target->identifier] = [
+                    'label' => $this->label('contextMenu.publishTree', $target->label),
+                    'iconIdentifier' => 'actions-upload',
+                    'callbackAction' => 'publishTree',
+                ];
+            }
             $children[self::REMOVE . $target->identifier] = [
                 'label' => $this->label('contextMenu.remove', $target->label),
                 'iconIdentifier' => 'actions-delete',
                 'callbackAction' => 'removePage',
             ];
+            if ($hasSubpages && $this->subtrees->select($this->pageUid(), QueueAction::Remove, $target->identifier, $this->backendUser)->pages !== []) {
+                $children[self::REMOVE_TREE . $target->identifier] = [
+                    'label' => $this->label('contextMenu.removeTree', $target->label),
+                    'iconIdentifier' => 'actions-delete',
+                    'callbackAction' => 'removeTree',
+                ];
+            }
             if ($shared) {
                 $children[self::SHARED . $target->identifier] = [
                     'label' => $this->label('contextMenu.shared', $target->label),
@@ -99,7 +120,14 @@ final class PageContextMenuProvider extends AbstractProvider
      */
     protected function getAdditionalAttributes(string $itemName): array
     {
-        foreach ([self::PUBLISH => 'publish', self::REMOVE => 'remove', self::SHARED => 'shared'] as $prefix => $action) {
+        $prefixes = [
+            self::PUBLISH_TREE => 'publish',
+            self::REMOVE_TREE => 'remove',
+            self::PUBLISH => 'publish',
+            self::REMOVE => 'remove',
+            self::SHARED => 'shared',
+        ];
+        foreach ($prefixes as $prefix => $action) {
             if (str_starts_with($itemName, $prefix)) {
                 return [
                     'data-callback-module' => self::MODULE,

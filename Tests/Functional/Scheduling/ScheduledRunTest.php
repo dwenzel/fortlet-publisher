@@ -15,6 +15,9 @@ use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Queue\QueueAction;
+use Dwenzel\FortletPublisher\Queue\QueueRepository;
+use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
@@ -83,10 +86,11 @@ final class ScheduledRunTest extends FunctionalTestCase
 
     private function scheduledRun(?ExtensionConfiguration $configuration = null): RunReport
     {
+        $publisher = new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class));
         $run = new ScheduledRun(
             $this->get(DueSelector::class),
             $this->get(PageMapper::class),
-            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
+            $publisher,
             $this->get(PublicationRepository::class),
             $this->get(PageChainReader::class),
             new CanonicalJson(),
@@ -94,6 +98,16 @@ final class ScheduledRunTest extends FunctionalTestCase
             $this->get(LockFactory::class),
             $configuration ?? $this->get(ExtensionConfiguration::class),
             $this->get(Context::class),
+            new QueueSender(
+                $this->get(QueueRepository::class),
+                $this->get(PageMapper::class),
+                $publisher,
+                $this->get(PublicationRepository::class),
+                $this->get(TargetRegistry::class),
+                $this->get(FortletIdGenerator::class),
+                new CanonicalJson(),
+                $this->get(Context::class),
+            ),
         );
 
         return $run->run($this->site(), $this->target());
@@ -351,5 +365,27 @@ final class ScheduledRunTest extends FunctionalTestCase
         self::assertTrue($report->skipped);
         self::assertSame([], $this->client->requests);
         self::assertTrue($this->record(300)?->isWaiting());
+    }
+
+    #[Test]
+    public function queuedJobIsSentAfterTheReachedTimes(): void
+    {
+        $this->updatePage(303, ['endtime' => self::STARTS_AT]);
+        $this->published(303);
+        $this->scheduledRun();
+        $this->at(self::LATER);
+        $this->get(QueueRepository::class)->enqueue('main', 'preview', 2, 1, QueueAction::Publish, 1, [2 => 0, 3 => 1], new \DateTimeImmutable('@' . self::LATER));
+
+        $report = $this->scheduledRun();
+
+        self::assertSame(
+            [['batch:removePage', $this->id(303)], ['batch:publishPage', $this->id(2)], ['batch:publishPage', $this->id(3)]],
+            $this->requests(),
+        );
+        self::assertSame([1, 2, 0], [$report->removed, $report->queueSent, $report->queueFailed]);
+
+        $this->client->requests = [];
+        $this->scheduledRun();
+        self::assertSame([], $this->client->requests, 'a second run sends nothing');
     }
 }

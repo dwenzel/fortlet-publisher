@@ -16,6 +16,9 @@ use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Queue\QueueAction;
+use Dwenzel\FortletPublisher\Queue\QueueRepository;
+use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
@@ -91,10 +94,11 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
      */
     private function command(array $arguments): array
     {
+        $publisher = new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class));
         $run = new ScheduledRun(
             $this->get(DueSelector::class),
             $this->get(PageMapper::class),
-            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
+            $publisher,
             $this->get(PublicationRepository::class),
             $this->get(PageChainReader::class),
             new CanonicalJson(),
@@ -102,6 +106,16 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
             $this->get(LockFactory::class),
             $this->get(ExtensionConfiguration::class),
             $this->get(Context::class),
+            new QueueSender(
+                $this->get(QueueRepository::class),
+                $this->get(PageMapper::class),
+                $publisher,
+                $this->get(PublicationRepository::class),
+                $this->get(TargetRegistry::class),
+                $this->get(FortletIdGenerator::class),
+                new CanonicalJson(),
+                $this->get(Context::class),
+            ),
         );
         $tester = new CommandTester(new PublishScheduledCommand($this->get(SiteFinder::class), $this->get(TargetRegistry::class), $run));
         $status = $tester->execute($arguments);
@@ -126,7 +140,7 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
         [$status, $display] = $this->command(['site' => 'main', 'target' => 'preview']);
 
         self::assertSame(Command::SUCCESS, $status);
-        self::assertStringContainsString('main Preview 0 2 0 0', $display);
+        self::assertStringContainsString('main Preview 0 2 0 0 0 0', $display);
         self::assertStringNotContainsString('key-preview', $display);
     }
 
@@ -175,7 +189,20 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
         [$status, $display] = $this->command([]);
 
         self::assertSame(Command::SUCCESS, $status);
-        self::assertStringContainsString('main Preview 0 0 0 0', $display);
-        self::assertStringContainsString('main Production 0 0 0 0', $display);
+        self::assertStringContainsString('main Preview 0 0 0 0 0 0', $display);
+        self::assertStringContainsString('main Production 0 0 0 0 0 0', $display);
+    }
+
+    #[Test]
+    public function reportsQueuedEntriesWithTheirFailures(): void
+    {
+        $this->get(QueueRepository::class)->enqueue('main', 'preview', 2, 1, QueueAction::Publish, 1, [2 => 0, 3 => 1], new \DateTimeImmutable('@' . self::FIRST_RUN));
+        $this->client->willAnswer(Outcome::success(201), Outcome::rejected(400, 'Invalid page'));
+
+        [$status, $display] = $this->command(['site' => 'main', 'target' => 'preview']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('main Preview 0 0 0 2 1 1', $display);
+        self::assertStringContainsString('"Team" (3): rejected: Invalid page', $display);
     }
 }

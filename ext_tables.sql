@@ -24,3 +24,38 @@ CREATE TABLE tx_fortletpublisher_publication (
 	KEY site_target (site, target),
 	KEY target_waits (target, waits_until)
 );
+
+CREATE TABLE tx_fortletpublisher_job (
+	uid int(11) unsigned NOT NULL auto_increment,
+	site varchar(255) DEFAULT '' NOT NULL,
+	target varchar(64) DEFAULT '' NOT NULL,
+	page int(11) unsigned DEFAULT '0' NOT NULL,
+	depth int(11) unsigned DEFAULT '0' NOT NULL,
+	action varchar(16) DEFAULT '' NOT NULL,
+	be_user int(11) unsigned DEFAULT '0' NOT NULL,
+	created_at int(11) unsigned DEFAULT '0' NOT NULL,
+	finished_at int(11) unsigned DEFAULT '0' NOT NULL,
+	cancelled_at int(11) unsigned DEFAULT '0' NOT NULL,
+	total int(11) unsigned DEFAULT '0' NOT NULL,
+
+	PRIMARY KEY (uid),
+	KEY site_target (site, target),
+	KEY finished (finished_at)
+);
+
+CREATE TABLE tx_fortletpublisher_job_entry (
+	uid int(11) unsigned NOT NULL auto_increment,
+	job int(11) unsigned DEFAULT '0' NOT NULL,
+	site varchar(255) DEFAULT '' NOT NULL,
+	target varchar(64) DEFAULT '' NOT NULL,
+	page int(11) unsigned DEFAULT '0' NOT NULL,
+	level int(11) unsigned DEFAULT '0' NOT NULL,
+	action varchar(16) DEFAULT '' NOT NULL,
+	state varchar(16) DEFAULT '' NOT NULL,
+	reason text,
+	changed_at int(11) unsigned DEFAULT '0' NOT NULL,
+
+	PRIMARY KEY (uid),
+	KEY target_state_page (target, state, page),
+	KEY job_state (job, state)
+);

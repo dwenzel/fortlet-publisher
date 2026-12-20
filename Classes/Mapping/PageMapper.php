@@ -23,4 +23,9 @@ interface PageMapper
      * Must be cheap enough for a context menu.
      */
     public function isPublishable(int $pageUid): bool;
+
+    /**
+     * Why the page cannot be offered for publishing, as isPublishable() decides; null if it can.
+     */
+    public function refusal(int $pageUid): ?NotPublishable;
 }

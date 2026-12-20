@@ -35,8 +35,14 @@ final readonly class ConfiguredPageMapper implements PageMapper
 
     public function isPublishable(int $pageUid): bool
     {
-        if (!$this->structure->isPublishable($pageUid)) {
-            return false;
+        return $this->refusal($pageUid) === null;
+    }
+
+    public function refusal(int $pageUid): ?NotPublishable
+    {
+        $refusal = $this->structure->refusal($pageUid);
+        if ($refusal !== null) {
+            return $refusal;
         }
         try {
             $site = $this->siteFinder->getSiteByPageId($pageUid);
@@ -44,11 +50,11 @@ final readonly class ConfiguredPageMapper implements PageMapper
             if ($mapping !== null) {
                 $this->typeMapping($mapping, $this->page($pageUid));
             }
-        } catch (NotPublishable) {
-            return false;
+        } catch (NotPublishable $e) {
+            return $e;
         }
 
-        return true;
+        return null;
     }
 
     public function map(int $pageUid): PageDocument

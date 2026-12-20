@@ -19,6 +19,12 @@ final class RunReport
     public int $removed = 0;
     public int $republished = 0;
 
+    /** Queued entries handled by the run, failed ones included */
+    public int $queueSent = 0;
+
+    /** Queued entries that failed */
+    public int $queueFailed = 0;
+
     /** @var list<array{string, string}> page and reason */
     public array $failures = [];
 

@@ -23,6 +23,12 @@ services:
   Dwenzel\FortletPublisher\Scheduling\DueSelector:
     public: true
 
+  Dwenzel\FortletPublisher\Queue\QueueRepository:
+    public: true
+
+  Dwenzel\FortletPublisher\Queue\SubtreeSelector:
+    public: true
+
   Dwenzel\FortletPublisher\Scheduling\ScheduledRun:
     public: true
 
@@ -43,6 +49,12 @@ services:
     public: true
 
   Dwenzel\FortletPublisher\Controller\PageActionController:
+    public: true
+
+  Dwenzel\FortletPublisher\Controller\QueueController:
+    public: true
+
+  Dwenzel\FortletPublisher\Backend\QueueToolbarItem:
     public: true
 
   Dwenzel\FortletPublisher\PageTree\PageTreeStatus:

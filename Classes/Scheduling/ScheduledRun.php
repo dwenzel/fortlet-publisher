@@ -16,6 +16,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\SourcedEntry;
+use Dwenzel\FortletPublisher\Queue\QueueSender;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
 use TYPO3\CMS\Core\Context\Context;
@@ -26,7 +27,8 @@ use TYPO3\CMS\Core\Registry;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
 /**
- * Acts on the start and end times reached on one target since the previous run: publishes
+ * Acts on the start and end times reached on one target since the previous run, then sends the
+ * queued entries of that target. For the reached times it publishes
  * waiting pages, removes pages that ended (deepest first), republishes pages whose content
  * changed with time, in batches. The time of the previous run is kept per site and target and
  * is not advanced when a batch request failed as a whole, so that the next run tries again.
@@ -50,6 +52,7 @@ final readonly class ScheduledRun
         private LockFactory $lockFactory,
         private ExtensionConfiguration $extensionConfiguration,
         private Context $context,
+        private QueueSender $queueSender,
     ) {}
 
     public function run(Site $site, Target $target): RunReport
@@ -76,6 +79,9 @@ final readonly class ScheduledRun
             $previous = $this->registry->get(self::REGISTRY_NAMESPACE, $key);
             $from = is_int($previous) ? $previous : $now;
             $this->act($site, $target, $this->selector->select($site, $target->identifier, $from, $now), $report);
+            if (!$report->requestFailed) {
+                $this->queueSender->send($target, $report, $this->batchSize());
+            }
             if (!$report->requestFailed) {
                 $this->registry->set(self::REGISTRY_NAMESPACE, $key, $now);
             }

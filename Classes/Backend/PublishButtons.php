@@ -8,6 +8,8 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Queue\QueueAction;
+use Dwenzel\FortletPublisher\Queue\SubtreeSelector;
 use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use Dwenzel\FortletPublisher\Status\PageStateResolver;
 use Dwenzel\FortletPublisher\Status\PageTargetState;
@@ -16,6 +18,7 @@ use Dwenzel\FortletPublisher\Status\TargetState;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Backend\Module\ModuleInterface;
 use TYPO3\CMS\Backend\Routing\Route;
+use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownDivider;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownItem;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDownButton;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
@@ -47,6 +50,7 @@ final readonly class PublishButtons
         private StateLabels $labels,
         private IconFactory $iconFactory,
         private SharedOffer $sharedOffer,
+        private SubtreeSelector $subtrees,
     ) {}
 
     /**
@@ -85,12 +89,19 @@ final readonly class PublishButtons
         }
 
         $buttons = [];
+        $hasSubpages = $this->subtrees->hasSubpages($pageUid);
         if ($this->pageMapper->isPublishable($pageUid)) {
             $publish = $this->button($language, 'publish', 'actions-upload');
             foreach ($targets as $target) {
                 $state = $states[$target->identifier] ?? null;
                 $text = $this->labels->state($language, $state->state ?? TargetState::NotPublished, $state);
                 $publish->addItem($this->item($language, $pageUid, $target, 'publish', $target->label . ' (' . $text . ')'));
+            }
+            if ($hasSubpages) {
+                $publish->addItem(GeneralUtility::makeInstance(DropDownDivider::class));
+                foreach ($targets as $target) {
+                    $publish->addItem($this->queueItem($language, $pageUid, $target, QueueAction::Publish));
+                }
             }
             $buttons[] = $publish;
         }
@@ -99,10 +110,20 @@ final readonly class PublishButtons
             $targets,
             static fn(Target $target): bool => ($states[$target->identifier] ?? null)?->canBeRemoved() ?? false,
         );
-        if ($published !== []) {
+        $withSubpages = $hasSubpages ? array_filter(
+            $targets,
+            fn(Target $target): bool => $this->subtrees->select($pageUid, QueueAction::Remove, $target->identifier, $user)->pages !== [],
+        ) : [];
+        if ($published !== [] || $withSubpages !== []) {
             $unpublish = $this->button($language, 'unpublish', 'actions-delete');
             foreach ($published as $target) {
                 $unpublish->addItem($this->item($language, $pageUid, $target, 'remove', $target->label));
+            }
+            if ($published !== [] && $withSubpages !== []) {
+                $unpublish->addItem(GeneralUtility::makeInstance(DropDownDivider::class));
+            }
+            foreach ($withSubpages as $target) {
+                $unpublish->addItem($this->queueItem($language, $pageUid, $target, QueueAction::Remove));
             }
             $buttons[] = $unpublish;
         }
@@ -169,6 +190,27 @@ final readonly class PublishButtons
             ->setShowLabelText(true);
 
         return $button;
+    }
+
+    /**
+     * An entry opening the dialog to queue the page with its subpages.
+     */
+    private function queueItem(LanguageService $language, int $pageUid, Target $target, QueueAction $action): DropDownItem
+    {
+        $item = GeneralUtility::makeInstance(DropDownItem::class);
+        $item
+            ->setTag('button')
+            ->setLabel(sprintf($language->sL(StateLabels::LANGUAGE_FILE . ':button.withSubpages'), $target->label))
+            ->setAttributes([
+                'type' => 'button',
+                'data-fortlet-queue' => $action->value,
+                'data-fortlet-target' => $target->identifier,
+                'data-fortlet-page' => (string)$pageUid,
+                'data-fortlet-save-first-title' => $language->sL(StateLabels::LANGUAGE_FILE . ':button.saveFirst.title'),
+                'data-fortlet-save-first' => $language->sL(StateLabels::LANGUAGE_FILE . ':button.saveFirst'),
+            ]);
+
+        return $item;
     }
 
     private function item(LanguageService $language, int $pageUid, Target $target, string $action, string $label): DropDownItem
