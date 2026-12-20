@@ -12,5 +12,5 @@
 ## 3. Documentation and integration
 
 - [x] 3.1 Mention pages below folders and the new reasons in the README
-- [ ] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish a page below a folder after its parent, and try a page below a hidden page and one below a shortcut
+- [x] 3.2 In the local TYPO3 13.4 installation against the Fortlet test server: publish a page below a folder after its parent, and try a page below a hidden page and one below a shortcut
 - [ ] 3.3 Run `openspec validate page-parents --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass
