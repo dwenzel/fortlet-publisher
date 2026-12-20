@@ -1,0 +1,73 @@
+# Spec Delta
+
+## Purpose
+
+Defines where a TYPO3 site publishes its content: the Fortlet targets configured for each site, how they are validated, and who may publish to each of them.
+
+## ADDED Requirements
+
+### Requirement: Targets are configured per site
+Each site SHALL declare its Fortlet targets in its site configuration under the key `fortletTargets`, as a list of entries with an identifier, a label, a base URL and an API key. A site without this key has no targets. Targets of one site SHALL NOT be available to another site.
+
+#### Scenario: Site with two targets
+- **WHEN** a site configuration contains `fortletTargets` with the entries `preview` and `production`
+- **THEN** the extension reports exactly these two targets for that site, in the configured order, each with its label, base URL and API key
+
+#### Scenario: Site without targets
+- **WHEN** a site configuration has no `fortletTargets` key
+- **THEN** the extension reports no targets for that site and does not fail
+
+#### Scenario: Targets do not leak between sites
+- **GIVEN** site A configures the target `preview` and site B configures none
+- **WHEN** the targets of site B are requested
+- **THEN** no target is reported
+
+### Requirement: API keys can come from the environment
+The API key of a target SHALL accept the `%env(NAME)%` placeholder of the site configuration, so that the key is not stored in files under version control or in the database. The extension SHALL NOT write API keys to logs, publication records or error messages.
+
+#### Scenario: Key from an environment variable
+- **GIVEN** the environment variable `FORTLET_PREVIEW_KEY` is set and the target's API key is `%env(FORTLET_PREVIEW_KEY)%`
+- **WHEN** the target is used
+- **THEN** the value of the environment variable is sent as the API key
+
+#### Scenario: Key not exposed in errors
+- **WHEN** a request to a target fails
+- **THEN** the reported error and every log entry contain no part of the API key
+
+### Requirement: Target entries are validated
+A target entry SHALL be rejected when its identifier is missing, is not unique within the site, or contains characters other than lowercase letters, digits, `-` and `_`; when its base URL is not an absolute `http` or `https` URL; or when its API key is empty after placeholders are resolved. A rejected entry SHALL NOT be usable for publishing, and the reason SHALL be reported with the site and the identifier.
+
+#### Scenario: Duplicate identifier
+- **WHEN** a site configures two targets with the identifier `preview`
+- **THEN** neither is usable, and the error names the site and the identifier `preview`
+
+#### Scenario: Missing environment variable
+- **GIVEN** the API key is `%env(FORTLET_PREVIEW_KEY)%` and the variable is not set
+- **WHEN** the target is requested
+- **THEN** the target is reported as not usable because its API key is empty
+
+#### Scenario: Relative base URL
+- **WHEN** a target's base URL is `/fortlet`
+- **THEN** the target is reported as not usable because the base URL is not absolute
+
+### Requirement: Permission to publish per target
+Each target identifier SHALL be offered as a permission that can be granted to backend user groups. A backend user MAY publish to a target only if the user is an admin or belongs to a group that grants the permission for that identifier. The permission SHALL apply to every site that configures a target with that identifier.
+
+#### Scenario: Editor with permission
+- **GIVEN** an editor whose group grants the permission for `preview`
+- **WHEN** it is checked whether the editor may publish to the target `preview` of any site
+- **THEN** the answer is yes
+
+#### Scenario: Editor without permission
+- **GIVEN** an editor whose groups grant only the permission for `preview`
+- **WHEN** it is checked whether the editor may publish to `production`
+- **THEN** the answer is no
+
+#### Scenario: Admin
+- **WHEN** it is checked whether an admin may publish to any configured target
+- **THEN** the answer is yes
+
+#### Scenario: Permission list follows the configuration
+- **GIVEN** the sites configure the identifiers `preview` and `production`
+- **WHEN** an admin edits a backend user group
+- **THEN** the group's access options offer one permission for `preview` and one for `production`, each labelled with the target's label
