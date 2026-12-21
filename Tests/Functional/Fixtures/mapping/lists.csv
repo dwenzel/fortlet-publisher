@@ -1,10 +1,12 @@
 "pages"
-,"uid","pid","title","slug","doktype","hidden","sys_language_uid","l10n_parent","is_siteroot","deleted","categories","perms_everybody"
-,700,0,"Lists","/",1,0,0,0,1,0,0,1
-,701,700,"News","/news",1,0,0,0,0,0,2,1
-,702,700,"Neuigkeiten","/neuigkeiten",1,0,1,701,0,0,1,1
-,703,700,"Overview","/overview",1,0,0,0,0,0,0,1
-,704,700,"Hidden","/hidden",1,1,0,0,0,0,0,1
+,"uid","pid","title","slug","doktype","hidden","sys_language_uid","l10n_parent","is_siteroot","deleted","categories","perms_everybody","tx_test_start_date","tx_test_start_time","tx_test_end_date","tx_test_end_time"
+,700,0,"Lists","/",1,0,0,0,1,0,0,1,0,0,0,0
+,701,700,"News","/news",1,0,0,0,0,0,2,1,0,0,0,0
+,702,700,"Neuigkeiten","/neuigkeiten",1,0,1,701,0,0,1,1,0,0,0,0
+,703,700,"Overview","/overview",1,0,0,0,0,0,0,1,0,0,0,0
+,704,700,"Hidden","/hidden",1,1,0,0,0,0,0,1,0,0,0,0
+,705,700,"Conference","/conference",1,0,0,0,0,0,0,1,1804806000,36000,0,43200
+,706,700,"Workshop","/workshop",1,0,0,0,0,0,0,1,1815343200,0,1804892400,37800
 "sys_category"
 ,"uid","pid","title","hidden","deleted","sys_language_uid","l10n_parent","parent"
 ,4,700,"Economy",0,0,0,0,0
@@ -18,6 +20,6 @@
 ,9,701,"pages","categories",1,2
 ,14,702,"pages","categories",1,1
 "tt_content"
-,"uid","pid","colPos","sorting","CType","header","pi_flexform","hidden","sys_language_uid","l18n_parent","deleted"
-,7031,703,0,256,"fortlet_teasers","Latest","<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes"" ?><T3FlexForms><data><sheet index=""sDEF""><language index=""lDEF""><field index=""settings.pageTypes""><value index=""vDEF"">302,300</value></field><field index=""settings.categories""><value index=""vDEF"">9,10,4</value></field><field index=""settings.maxItems""><value index=""vDEF"">3</value></field><field index=""settings.startingpoint""><value index=""vDEF"">701,703</value></field></language></sheet></data></T3FlexForms>",0,0,0,0
-,7032,703,0,512,"fortlet_teasers","All","<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes"" ?><T3FlexForms><data><sheet index=""sDEF""><language index=""lDEF""><field index=""settings.pageTypes""><value index=""vDEF""></value></field><field index=""settings.categories""><value index=""vDEF""></value></field><field index=""settings.maxItems""><value index=""vDEF""></value></field><field index=""settings.startingpoint""><value index=""vDEF""></value></field></language></sheet></data></T3FlexForms>",0,0,0,0
+,"uid","pid","colPos","sorting","CType","header","pi_flexform","hidden","sys_language_uid","l18n_parent","deleted","tx_test_hide_image","tx_test_hide_text"
+,7031,703,0,256,"fortlet_teasers","Latest","<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes"" ?><T3FlexForms><data><sheet index=""sDEF""><language index=""lDEF""><field index=""settings.pageTypes""><value index=""vDEF"">302,300</value></field><field index=""settings.categories""><value index=""vDEF"">9,10,4</value></field><field index=""settings.maxItems""><value index=""vDEF"">3</value></field><field index=""settings.startingpoint""><value index=""vDEF"">701,703</value></field></language></sheet></data></T3FlexForms>",0,0,0,0,1,1
+,7032,703,0,512,"fortlet_teasers","All","<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes"" ?><T3FlexForms><data><sheet index=""sDEF""><language index=""lDEF""><field index=""settings.pageTypes""><value index=""vDEF""></value></field><field index=""settings.categories""><value index=""vDEF""></value></field><field index=""settings.maxItems""><value index=""vDEF""></value></field><field index=""settings.startingpoint""><value index=""vDEF""></value></field></language></sheet></data></T3FlexForms>",0,0,0,0,0,0

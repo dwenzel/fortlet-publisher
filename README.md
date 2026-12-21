@@ -424,7 +424,7 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `text` | the value as a string | |
 | `integer`, `number` | a number; other values are left out | |
 | `boolean` | true for a set checkbox | |
-| `date` | ISO 8601, from a timestamp or a date field | `format`: `datetime` (default) or `date` |
+| `date` | ISO 8601, from a timestamp or a date field, in the time zone of the installation (`SYS.phpTimeZone`) | `format`: `datetime` (default) or `date`; `time`: a field of the same record with the time of day in seconds since midnight (a TYPO3 time field), set on the date; 0 counts as not set and leaves the property out; only with `datetime`; `fallback`: a field of the same record, read when the own field holds no date |
 | `lines` | a list of the non-empty lines | |
 | `richtext` | markup with resolved links | |
 | `link` | the resolved address of a link field | |
@@ -436,6 +436,7 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `id` | the first id `ids` gives | as `ids` |
 | `selection` | a selection of pages or items that the target resolves at delivery; reads no field | see [Lists of pages](#lists-of-pages) |
 | `present` | true if the field has a value (not empty, blank or `0`) | |
+| `flags` | the entries of the fields of the same record that have a value (as for `present`), as one list in the order of `values`, without repeats; left out when none has a value; reads no field | `values`: field names with their entries, e.g. `{ hide_image: [picture, eventDate], hide_text: text }` |
 | `image` | an object for the first published file reference of the field | `data`: its properties; `sizes`; `cropVariant`; `fileTypes` (see [Images](#images)) |
 | `images` | a list with an object for each published file reference | as `image` |
 | `imageUrl`, `imageWidth`, `imageHeight` | address, width and height of a size of the image; only in the `data` of an image; read no field | `size`: a name from the image's `sizes` |

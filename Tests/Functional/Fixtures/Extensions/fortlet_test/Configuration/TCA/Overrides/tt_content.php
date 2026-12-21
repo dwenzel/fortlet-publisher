@@ -18,6 +18,8 @@
             'allowed' => 'tx_fortlettest_contact',
         ],
     ],
+    'tx_test_hide_image' => ['label' => 'Hide image', 'config' => ['type' => 'check']],
+    'tx_test_hide_text' => ['label' => 'Hide text', 'config' => ['type' => 'check']],
     'tx_test_entries' => [
         'label' => 'Entries',
         'config' => [

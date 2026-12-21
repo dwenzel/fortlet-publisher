@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Tests\Unit\Mapping;
 use Dwenzel\FortletPublisher\Mapping\Converter\BooleanConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\DateConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FlagsConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IdConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IdsConverter;
@@ -38,6 +39,7 @@ final class BuiltInConverters
             new NumberConverter(),
             new BooleanConverter(),
             new DateConverter(),
+            new FlagsConverter(),
             new LinesConverter(),
             new FlexFormConverter(),
             new ObjectConverter(),

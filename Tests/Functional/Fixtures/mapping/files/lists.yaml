@@ -4,6 +4,11 @@ pages:
     type: page
     data:
       categories: { field: categories, as: ids }
+      event:
+        as: object
+        data:
+          startTime: { field: tx_test_start_date, as: date, time: tx_test_start_time }
+          endTime: { field: tx_test_end_date, as: date, time: tx_test_end_time, fallback: tx_test_start_date }
     slots:
       main: { column: 0 }
 content:
@@ -12,6 +17,7 @@ content:
       type: teaser-list
       data:
         headline: header
+        hide: { as: flags, values: { tx_test_hide_image: [picture, eventDate], tx_test_hide_text: text } }
         entries:
           as: selection
           pick: pages

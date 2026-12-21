@@ -134,7 +134,7 @@ final class ConvertersTest extends TestCase
     {
         $registry = BuiltInConverters::registry();
 
-        self::assertSame(['boolean', 'date', 'flexform', 'id', 'ids', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'lines', 'map', 'number', 'object', 'present', 'selection', 'siteSetting', 'text'], $registry->names());
+        self::assertSame(['boolean', 'date', 'flags', 'flexform', 'id', 'ids', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'lines', 'map', 'number', 'object', 'present', 'selection', 'siteSetting', 'text'], $registry->names());
         self::assertTrue($registry->has('text'));
         self::assertFalse($registry->has('markdown'));
         $this->expectException(\InvalidArgumentException::class);
@@ -300,5 +300,76 @@ final class ConvertersTest extends TestCase
         ]);
 
         self::assertSame(['pageTitle' => ['headlineH1' => ['headline' => 'About us']]], $data);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, mixed>, mixed}>
+     */
+    public static function flags(): array
+    {
+        $values = ['no_image' => ['picture', 'eventDate'], 'no_text' => 'text'];
+
+        return [
+            'two fields set' => [['no_image' => 1, 'no_text' => 1], $values, ['picture', 'eventDate', 'text']],
+            'one field set' => [['no_image' => 0, 'no_text' => '1'], $values, ['text']],
+            'no field set' => [['no_image' => 0, 'no_text' => ''], $values, null],
+            'missing fields' => [[], $values, null],
+            'entries without repeats' => [['a' => 1, 'b' => 1], ['a' => ['x', 'y'], 'b' => ['y', 'z']], ['x', 'y', 'z']],
+            'order of values' => [['a' => 1, 'b' => 1], ['b' => 'second', 'a' => 'first'], ['second', 'first']],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, mixed> $values
+     */
+    #[Test]
+    #[DataProvider('flags')]
+    public function flagsCollectTheEntriesOfFieldsThatAreSet(array $record, array $values, mixed $expected): void
+    {
+        $data = self::map($record, ['hide' => new PropertyMapping('hide', null, 'flags', ['values' => $values])]);
+
+        self::assertSame($expected, $data['hide'] ?? null);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, mixed>, mixed}>
+     */
+    public static function datesWithTimes(): array
+    {
+        $winter = mktime(0, 0, 0, 3, 12, 2027);
+        $summer = mktime(0, 0, 0, 7, 12, 2027);
+        $next = mktime(0, 0, 0, 3, 13, 2027);
+        $time = ['time' => 'start_time'];
+        $end = ['time' => 'end_time', 'fallback' => 'start_date'];
+
+        return [
+            'date with a time of day' => [['date' => $winter, 'start_time' => 36000], $time, '2027-03-12T10:00:00+01:00'],
+            'offset of summer time' => [['date' => $summer, 'start_time' => 36000], $time, '2027-07-12T10:00:00+02:00'],
+            'native date' => [['date' => '2027-03-12', 'start_time' => 36000], $time, '2027-03-12T10:00:00+01:00'],
+            'time as text' => [['date' => $winter, 'start_time' => '37800'], $time, '2027-03-12T10:30:00+01:00'],
+            'time not set' => [['date' => $winter, 'start_time' => 0], $time, null],
+            'time empty' => [['date' => $winter, 'start_time' => ''], $time, null],
+            'time missing' => [['date' => $winter], $time, null],
+            'time of a day or more' => [['date' => $winter, 'start_time' => 86400], $time, null],
+            'no date' => [['date' => 0, 'start_time' => 36000], $time, null],
+            'end time on the start date' => [['date' => 0, 'start_date' => $winter, 'end_time' => 43200], $end, '2027-03-12T12:00:00+01:00'],
+            'own date given' => [['date' => $next, 'start_date' => $winter, 'end_time' => 43200], $end, '2027-03-13T12:00:00+01:00'],
+            'neither date given' => [['date' => 0, 'start_date' => 0, 'end_time' => 43200], $end, null],
+            'fallback without time' => [['date' => 0, 'start_date' => $winter], ['fallback' => 'start_date', 'format' => 'date'], '2027-03-12'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, mixed> $options
+     */
+    #[Test]
+    #[DataProvider('datesWithTimes')]
+    public function datesTakeTheTimeAndFallbackFromOtherFields(array $record, array $options, mixed $expected): void
+    {
+        $data = self::map($record, ['value' => new PropertyMapping('value', 'date', 'date', $options)]);
+
+        self::assertSame($expected, $data['value'] ?? null);
     }
 }
