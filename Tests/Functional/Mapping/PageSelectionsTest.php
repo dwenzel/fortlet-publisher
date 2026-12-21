@@ -26,10 +26,20 @@ final class PageSelectionsTest extends FunctionalTestCase
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
     ];
 
+    private string $timezone;
+
     protected function setUp(): void
     {
         parent::setUp();
+        $this->timezone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Berlin');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/lists.csv');
+    }
+
+    protected function tearDown(): void
+    {
+        date_default_timezone_set($this->timezone);
+        parent::tearDown();
     }
 
     private function id(string $table, int $uid): string
@@ -115,6 +125,7 @@ final class PageSelectionsTest extends FunctionalTestCase
                     'name' => 'Latest',
                     'data' => [
                         'headline' => 'Latest',
+                        'hide' => ['picture', 'eventDate', 'text'],
                         'entries' => [
                             'pick' => 'pages',
                             'type' => ['event', 'news'],
@@ -149,5 +160,27 @@ final class PageSelectionsTest extends FunctionalTestCase
         self::assertNull($this->convert('pages', $this->page(703), new PropertyMapping('categories', 'categories', 'ids')));
         self::assertNull($this->convert('tt_content', ['start' => ''], new PropertyMapping('start', 'start', 'id', ['table' => 'pages'])));
         self::assertNull($this->convert('tt_content', ['start' => '9'], new PropertyMapping('start', 'start', 'id', ['table' => 'sys_category'])));
+    }
+
+    #[Test]
+    public function datesWithTimesFromTwoFields(): void
+    {
+        $event = function (int $page): mixed {
+            $data = $this->get(PageMapper::class)->map($page)->document['data'] ?? null;
+
+            return is_array($data) ? $data['event'] ?? null : null;
+        };
+
+        self::assertSame(
+            ['startTime' => '2027-03-12T10:00:00+01:00', 'endTime' => '2027-03-12T12:00:00+01:00'],
+            $event(705),
+            'without an end date, the end time is on the start date',
+        );
+        self::assertSame(
+            ['endTime' => '2027-03-13T10:30:00+01:00'],
+            $event(706),
+            'a start time of 0 is not set',
+        );
+        self::assertNull($event(703), 'no dates leave the object out');
     }
 }
