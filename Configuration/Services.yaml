@@ -60,6 +60,9 @@ services:
   Dwenzel\FortletPublisher\Controller\QueueController:
     public: true
 
+  Dwenzel\FortletPublisher\Controller\RecordActionController:
+    public: true
+
   Dwenzel\FortletPublisher\Backend\QueueToolbarItem:
     public: true
 

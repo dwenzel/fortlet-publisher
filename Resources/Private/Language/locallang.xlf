@@ -99,6 +99,39 @@
 			<trans-unit id="outcome.failed" resname="outcome.failed">
 				<source>%s answered with an error:</source>
 			</trans-unit>
+			<trans-unit id="action.record.publish.success.title" resname="action.record.publish.success.title">
+				<source>Published</source>
+			</trans-unit>
+			<trans-unit id="action.record.publish.success" resname="action.record.publish.success">
+				<source>"%1$s" is published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.record.publish.failure.title" resname="action.record.publish.failure.title">
+				<source>Publishing failed</source>
+			</trans-unit>
+			<trans-unit id="action.record.publish.failure" resname="action.record.publish.failure">
+				<source>"%1$s" could not be published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.success.title" resname="action.record.remove.success.title">
+				<source>Removed</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.success" resname="action.record.remove.success">
+				<source>"%1$s" is removed from %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.failure.title" resname="action.record.remove.failure.title">
+				<source>Removing failed</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.failure" resname="action.record.remove.failure">
+				<source>"%1$s" could not be removed from %2$s.</source>
+			</trans-unit>
+			<trans-unit id="refused.recordAccess" resname="refused.recordAccess">
+				<source>You may not access this record.</source>
+			</trans-unit>
+			<trans-unit id="refused.recordOutsideSite" resname="refused.recordOutsideSite">
+				<source>The record does not belong to a site.</source>
+			</trans-unit>
+			<trans-unit id="refused.unmappedTable" resname="refused.unmappedTable">
+				<source>The mapping file of the site does not map records of the table "%s".</source>
+			</trans-unit>
 			<trans-unit id="refused.title" resname="refused.title">
 				<source>Request refused</source>
 			</trans-unit>

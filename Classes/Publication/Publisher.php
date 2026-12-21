@@ -48,10 +48,11 @@ final readonly class Publisher
 
     /**
      * @param array<string, mixed>|\stdClass|\JsonSerializable $item
+     * @param FileUsage $files the files and file reference fields the item's data used
      */
-    public function publishItem(Target $target, RecordReference $source, string $fortletId, array|\stdClass|\JsonSerializable $item): Outcome
+    public function publishItem(Target $target, RecordReference $source, string $fortletId, array|\stdClass|\JsonSerializable $item, FileUsage $files = new FileUsage()): Outcome
     {
-        return $this->publish($target, $source, $fortletId, PublicationKind::Item, $item);
+        return $this->publish($target, $source, $fortletId, PublicationKind::Item, $item, $files);
     }
 
     public function removePage(Target $target, RecordReference $source, string $fortletId): Outcome

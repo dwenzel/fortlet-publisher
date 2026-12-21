@@ -15,7 +15,7 @@
 
 ## 3. Records on their own
 
-- [ ] 3.1 Add the AJAX route `fortlet_publisher_record` (publish, remove) with the token, the permission per target, the mapping entry of the record's site and the visibility check. Verify with functional tests: publish, remove, no permission, unmapped table, record outside a site, hidden record.
+- [x] 3.1 Add the AJAX route `fortlet_publisher_record` (publish, remove) with the token, the permission per target, the mapping entry of the record's site and the visibility check. Verify with functional tests: publish, remove, no permission, unmapped table, record outside a site, hidden record.
 - [ ] 3.2 Extract the file-change queries of `PageStateResolver` into a shared service. Add `RecordStateResolver` (not published, published, edited by `tstamp` or file change, failed). Verify that the existing page state tests pass unchanged, and add functional tests for records.
 - [ ] 3.3 Show the publish split button with the state per target in the edit form of a record of a mapped table, and add a context menu provider for such records. Verify with functional tests of the button and the menu entries, with and without permission.
 
