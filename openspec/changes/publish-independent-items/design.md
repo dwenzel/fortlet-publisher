@@ -113,7 +113,7 @@ How the callers use it:
 - is hidden, or its end time is reached, using the table's `enablecolumns`;
 - belongs to a table that has no `records` entry any more.
 
-It runs one query per table with publications, with the uids in chunks.
+It runs one query per table with publications, with the uids in chunks. A site whose mapping file is missing or invalid has no gone items, so that a broken file does not remove every item.
 
 The scheduled run adds these removals after all publications, so pages that drop the reference are written first, and counts them as `REMOVED_ITEMS` in the report. Start times and user groups are not reasons: a record waiting for its start time stays until it is replaced.
 

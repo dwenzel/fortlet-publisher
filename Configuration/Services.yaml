@@ -97,3 +97,6 @@ services:
 
   Dwenzel\FortletPublisher\Status\RecordStateResolver:
     public: true
+
+  Dwenzel\FortletPublisher\Scheduling\GoneItems:
+    public: true
