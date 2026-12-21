@@ -72,6 +72,9 @@ services:
   Dwenzel\FortletPublisher\Backend\PublishButtons:
     public: true
 
+  Dwenzel\FortletPublisher\Backend\RecordPublishButtons:
+    public: true
+
   Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry:
     arguments:
       $converters: !tagged_iterator fortlet.converter

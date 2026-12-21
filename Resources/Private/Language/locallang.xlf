@@ -213,6 +213,12 @@
 			<trans-unit id="button.unpublish.title" resname="button.unpublish.title">
 				<source>Remove this page from a Fortlet target</source>
 			</trans-unit>
+			<trans-unit id="button.record.publish.title" resname="button.record.publish.title">
+				<source>Publish this record to a Fortlet target</source>
+			</trans-unit>
+			<trans-unit id="button.record.unpublish.title" resname="button.record.unpublish.title">
+				<source>Remove this record from a Fortlet target</source>
+			</trans-unit>
 			<trans-unit id="button.saveFirst.title" resname="button.saveFirst.title">
 				<source>Unsaved changes</source>
 			</trans-unit>

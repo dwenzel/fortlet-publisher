@@ -1,9 +1,9 @@
 /**
  * Publish and Unpublish buttons in the header bar of the edit form of a page,
- * the page module and the list module.
+ * the page module and the list module, and of the edit form of a record.
  */
 import Notification from '@typo3/backend/notification.js';
-import { sendPageAction } from '@dwenzel/fortlet-publisher/page-action.js';
+import { sendPageAction, sendRecordAction } from '@dwenzel/fortlet-publisher/page-action.js';
 import { openQueueDialog } from '@dwenzel/fortlet-publisher/queue-dialog.js';
 
 /**
@@ -45,7 +45,11 @@ document.addEventListener('click', async (event) => {
   }
   busy = true;
   try {
-    await sendPageAction(entry.dataset.fortletPage, entry.dataset.fortletTarget, entry.dataset.fortletAction);
+    if (entry.dataset.fortletTable !== undefined) {
+      await sendRecordAction(entry.dataset.fortletTable, entry.dataset.fortletUid, entry.dataset.fortletTarget, entry.dataset.fortletAction);
+    } else {
+      await sendPageAction(entry.dataset.fortletPage, entry.dataset.fortletTarget, entry.dataset.fortletAction);
+    }
   } finally {
     busy = false;
   }
