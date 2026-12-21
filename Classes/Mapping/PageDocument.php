@@ -15,6 +15,7 @@ final readonly class PageDocument
      * @param array<string, mixed> $document
      * @param array<string, int> $leftOut number of content elements not published, by reason
      * @param FileUsage $files the files and file reference fields the document was mapped from
+     * @param list<ItemDocument> $items the independent items the document refers to
      */
     public function __construct(
         public RecordReference $source,
@@ -23,5 +24,6 @@ final readonly class PageDocument
         public array $document,
         public array $leftOut = [],
         public FileUsage $files = new FileUsage(),
+        public array $items = [],
     ) {}
 }

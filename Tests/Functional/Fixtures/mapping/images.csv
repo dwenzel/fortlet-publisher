@@ -2,6 +2,7 @@
 ,"uid","pid","title","slug","doktype","is_siteroot","perms_everybody","media"
 ,280,0,"Images","/",1,1,1,1
 ,281,280,"Section page","/section",1,0,1,0
+,282,280,"People page","/people",1,0,1,0
 "tt_content"
 ,"uid","pid","colPos","sorting","CType","header","image","assets","bodytext","tx_test_contacts"
 ,2801,280,0,100,"textpic","One",1,0,"",""
@@ -14,6 +15,7 @@
 ,2808,280,0,800,"textmedia","Report",0,1,"",""
 ,2809,280,0,900,"textmedia","Mixed",0,3,"",""
 ,2810,280,0,1000,"contacts","Contacts",0,0,"","1"
+,2820,282,0,100,"fortlet_contact","People",0,0,"","1"
 ,2811,280,0,1100,"fortlet_rich","Link",0,0,"<p>See <a href=""t3://file?uid=5"">the report</a>.</p>",""
 ,2812,280,0,1200,"uploads","Uploads",0,2,"",""
 "sys_file_storage"

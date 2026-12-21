@@ -43,6 +43,9 @@ final class ContentTreeBuilder
     /** @var array<string, int> */
     private array $leftOut = [];
 
+    /** @var array<string, array{table: string, record: array<string, mixed>}> referenced records by table and uid */
+    private array $referenced = [];
+
     /** @var list<int> uids of the elements whose includes are being resolved */
     private array $including = [];
 
@@ -74,7 +77,7 @@ final class ContentTreeBuilder
         $slots = [];
         foreach ($pageMapping->slots as $name => $slot) {
             if ($slot->relation !== null) {
-                $slots[$name] = $this->relatedItems('pages', $page, $slot);
+                $slots[$name] = $slot->independent ? $this->references('pages', $page, $slot) : $this->relatedItems('pages', $page, $slot);
                 continue;
             }
             $columns[] = $slot->column;
@@ -91,7 +94,7 @@ final class ContentTreeBuilder
             }
         }
 
-        return new ContentTree($slots, $this->leftOut);
+        return new ContentTree($slots, $this->leftOut, array_values($this->referenced));
     }
 
     /**
@@ -115,6 +118,7 @@ final class ContentTreeBuilder
         $this->elements = [];
         $this->leftOut = [];
         $this->including = [];
+        $this->referenced = [];
         $this->mapping = $mapping;
         $this->site = $site;
         $this->namespace = $namespace;
@@ -182,9 +186,11 @@ final class ContentTreeBuilder
         }
         $children = [];
         foreach ($slots as $name => $slot) {
-            $children[$name] = $slot->relation !== null
-                ? $this->relatedItems($table, $record, $slot)
-                : $this->nested($record, $slot);
+            $children[$name] = match (true) {
+                $slot->independent => $this->references($table, $record, $slot),
+                $slot->relation !== null => $this->relatedItems($table, $record, $slot),
+                default => $this->nested($record, $slot),
+            };
         }
         if ($children !== []) {
             $item['slots'] = $children;
@@ -232,6 +238,35 @@ final class ContentTreeBuilder
         }
 
         return $items;
+    }
+
+    /**
+     * References to the independent items of the related records. Records of tables the mapping
+     * has no records entry for are left out as unmapped. The ids are derived from the records
+     * alone, also inside included elements: an independent item is the same wherever it appears.
+     *
+     * @param array<string, mixed> $holder
+     * @return list<array{ref: string}>
+     */
+    private function references(string $table, array $holder, SlotMapping $slot): array
+    {
+        $references = [];
+        foreach ($this->relations->related($table, $holder, (string)$slot->relation) as $related) {
+            $reason = $this->visibility->leftOutReason($related['table'], $related['record']);
+            if ($reason !== null) {
+                $this->count($reason);
+                continue;
+            }
+            if ($this->mapping->forTable($related['table']) === null) {
+                $this->count(self::LEFT_OUT_UNMAPPED);
+                continue;
+            }
+            $uid = Tca::int($related['record']['uid'] ?? null);
+            $references[] = ['ref' => $this->idGenerator->forUid($this->namespace, $related['table'], $uid)];
+            $this->referenced[$related['table'] . ':' . $uid] ??= $related;
+        }
+
+        return $references;
     }
 
     /**

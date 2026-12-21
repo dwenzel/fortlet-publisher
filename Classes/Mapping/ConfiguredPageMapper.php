@@ -33,6 +33,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private PageChainReader $chainReader,
         private MenuLists $menuLists,
         private FileUsageCollector $usage,
+        private ItemMapper $itemMapper,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -61,18 +62,30 @@ final readonly class ConfiguredPageMapper implements PageMapper
 
     public function map(int $pageUid, ?Target $target = null): PageDocument
     {
-        [$document, $files] = $this->usage->collect(fn(): PageDocument => $this->document($pageUid, $target));
+        [[$document, $referencedRecords], $files] = $this->usage->collect(fn(): array => $this->document($pageUid, $target));
+        // mapped after the page's collection, so the files of the items are not the page's
+        $items = [];
+        if ($referencedRecords !== []) {
+            $site = $this->siteFinder->getSiteByIdentifier($document->siteIdentifier);
+            foreach ($referencedRecords as $referenced) {
+                $items[] = $this->itemMapper->mapRecord($referenced['table'], $referenced['record'], $site, $target);
+            }
+        }
 
-        return new PageDocument($document->source, $document->siteIdentifier, $document->fortletId, $document->document, $document->leftOut, $files);
+        return new PageDocument($document->source, $document->siteIdentifier, $document->fortletId, $document->document, $document->leftOut, $files, $items);
     }
 
-    private function document(int $pageUid, ?Target $target): PageDocument
+    /**
+     * @return array{PageDocument, list<array{table: string, record: array<string, mixed>}>} the document,
+     *         and the records whose independent items it refers to
+     */
+    private function document(int $pageUid, ?Target $target): array
     {
         $structure = $this->structure->map($pageUid);
         $site = $this->siteFinder->getSiteByIdentifier($structure->siteIdentifier);
         $mapping = $this->mapping($site);
         if ($mapping === null) {
-            return $structure;
+            return [$structure, []];
         }
         $page = $this->page($pageUid);
         $typeMapping = $this->typeMapping($mapping, $page);
@@ -88,6 +101,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
             $document['navigation'] = $navigation;
         }
         $leftOut = [];
+        $referenced = [];
         if ($typeMapping->slots !== []) {
             $tree = $this->contentTreeBuilder->build(
                 $page,
@@ -99,9 +113,10 @@ final readonly class ConfiguredPageMapper implements PageMapper
             );
             $document['slots'] = $tree->slots;
             $leftOut = $tree->leftOut;
+            $referenced = $tree->referenced;
         }
 
-        return new PageDocument($structure->source, $structure->siteIdentifier, $structure->fortletId, $document, $leftOut);
+        return [new PageDocument($structure->source, $structure->siteIdentifier, $structure->fortletId, $document, $leftOut), $referenced];
     }
 
     /**

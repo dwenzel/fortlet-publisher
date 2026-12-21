@@ -29,6 +29,10 @@ content:
       type: contacts
       data:
         people: { field: tx_test_contacts, as: records, data: { name: name, photo: { field: photo, as: image, data: { file: name } } } }
+    fortlet_contact:
+      type: contact-list
+      slots:
+        people: { relation: tx_test_contacts, independent: true }
     fortlet_rich:
       type: rich
       data:
