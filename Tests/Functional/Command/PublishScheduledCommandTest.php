@@ -21,6 +21,7 @@ use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
+use Dwenzel\FortletPublisher\Scheduling\GoneItems;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
 use PHPUnit\Framework\Attributes\Test;
@@ -42,7 +43,10 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
     private const STARTS_AT = 1776672000;
     private const LATER = 1776672300;
 
-    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+    protected array $testExtensionsToLoad = [
+        'dwenzel/fortlet-publisher',
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Extensions/fortlet_test',
+    ];
 
     protected array $pathsToLinkInTestInstance = [
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
@@ -119,6 +123,7 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
                 $this->get(ReferencedItems::class),
             ),
             $this->get(ReferencedItems::class),
+            $this->get(GoneItems::class),
         );
         $tester = new CommandTester(new PublishScheduledCommand($this->get(SiteFinder::class), $this->get(TargetRegistry::class), $run));
         $status = $tester->execute($arguments);
@@ -143,7 +148,7 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
         [$status, $display] = $this->command(['site' => 'main', 'target' => 'preview']);
 
         self::assertSame(Command::SUCCESS, $status);
-        self::assertStringContainsString('main Preview 0 2 0 0 0 0', $display);
+        self::assertStringContainsString('main Preview 0 2 0 0 0 0 0', $display);
         self::assertStringNotContainsString('key-preview', $display);
     }
 
@@ -192,8 +197,8 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
         [$status, $display] = $this->command([]);
 
         self::assertSame(Command::SUCCESS, $status);
-        self::assertStringContainsString('main Preview 0 0 0 0 0 0', $display);
-        self::assertStringContainsString('main Production 0 0 0 0 0 0', $display);
+        self::assertStringContainsString('main Preview 0 0 0 0 0 0 0', $display);
+        self::assertStringContainsString('main Production 0 0 0 0 0 0 0', $display);
     }
 
     #[Test]
@@ -205,7 +210,23 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
         [$status, $display] = $this->command(['site' => 'main', 'target' => 'preview']);
 
         self::assertSame(Command::FAILURE, $status);
-        self::assertStringContainsString('main Preview 0 0 0 2 1 1', $display);
+        self::assertStringContainsString('main Preview 0 0 0 0 2 1 1', $display);
         self::assertStringContainsString('"Team" (3): rejected: Invalid page', $display);
+    }
+
+    #[Test]
+    public function reportsRemovedItems(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/items.csv');
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('items')->get('preview');
+        self::assertNotNull($target);
+        $this->get(PublicationRepository::class)->recordSuccess(new RecordReference('tx_fortlettest_contact', 99), $target, 'gone', PublicationKind::Item, 'sent', new \DateTimeImmutable('@' . (self::FIRST_RUN - 60)));
+
+        [$status, $display] = $this->command(['site' => 'items', 'target' => 'preview']);
+
+        self::assertSame(Command::SUCCESS, $status);
+        self::assertStringContainsString('Removed items', $display);
+        self::assertStringContainsString('items Preview 0 0 0 1 0 0 0', $display);
+        self::assertSame([['batch:removeItem', 'gone']], array_map(static fn(array $request): array => [$request[0], $request[2]], $this->client->requests));
     }
 }

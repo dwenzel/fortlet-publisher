@@ -61,4 +61,20 @@ final class BatchPlanTest extends TestCase
             $plan->batches(2),
         );
     }
+
+    #[Test]
+    public function itemRemovalsComeAfterAllPages(): void
+    {
+        /** @var BatchPlan<string> $plan */
+        $plan = new BatchPlan();
+        $plan->removeItem('remove contact');
+        $plan->remove(2, 'remove offer');
+        $plan->publish(1, 'publish root');
+        $plan->item('publish contact');
+
+        self::assertSame(
+            [['publish contact', 'publish root', 'remove offer', 'remove contact']],
+            $plan->batches(50),
+        );
+    }
 }

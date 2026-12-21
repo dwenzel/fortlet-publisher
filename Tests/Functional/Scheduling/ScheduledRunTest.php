@@ -21,6 +21,7 @@ use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
+use Dwenzel\FortletPublisher\Scheduling\GoneItems;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
@@ -113,6 +114,7 @@ final class ScheduledRunTest extends FunctionalTestCase
                 $this->get(ReferencedItems::class),
             ),
             $this->get(ReferencedItems::class),
+            $this->get(GoneItems::class),
         );
 
         return $run->run($this->site(), $this->target());

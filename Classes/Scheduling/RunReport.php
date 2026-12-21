@@ -14,10 +14,14 @@ final class RunReport
     public const PUBLISHED = 'published';
     public const REMOVED = 'removed';
     public const REPUBLISHED = 'republished';
+    public const REMOVED_ITEMS = 'removedItems';
 
     public int $published = 0;
     public int $removed = 0;
     public int $republished = 0;
+
+    /** Independent items removed because their records are gone */
+    public int $removedItems = 0;
 
     /** Queued entries handled by the run, failed ones included */
     public int $queueSent = 0;
@@ -39,7 +43,7 @@ final class RunReport
     ) {}
 
     /**
-     * @param self::PUBLISHED|self::REMOVED|self::REPUBLISHED $what
+     * @param self::PUBLISHED|self::REMOVED|self::REPUBLISHED|self::REMOVED_ITEMS $what
      */
     public function count(string $what): void
     {
@@ -47,6 +51,7 @@ final class RunReport
             self::PUBLISHED => $this->published++,
             self::REMOVED => $this->removed++,
             self::REPUBLISHED => $this->republished++,
+            self::REMOVED_ITEMS => $this->removedItems++,
         };
     }
 

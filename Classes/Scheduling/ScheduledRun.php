@@ -56,6 +56,7 @@ final readonly class ScheduledRun
         private Context $context,
         private QueueSender $queueSender,
         private ReferencedItems $referencedItems,
+        private GoneItems $goneItems,
     ) {}
 
     public function run(Site $site, Target $target): RunReport
@@ -146,6 +147,10 @@ final readonly class ScheduledRun
             }
         }
 
+        foreach ($this->goneItems->select($site, $target->identifier) as $publication) {
+            $plan->removeItem([new SourcedEntry($publication->source, BatchEntry::removeItem($publication->fortletId)), RunReport::REMOVED_ITEMS]);
+        }
+
         foreach ($plan->batches($this->batchSize()) as $chunk) {
             $result = $this->publisher->batch($target, array_map(static fn(array $planned): SourcedEntry => $planned[0], $chunk));
             if ($result->requestFailure !== null) {
@@ -160,7 +165,7 @@ final readonly class ScheduledRun
                     }
                     continue;
                 }
-                $report->fail($counter === null ? 'item ' . $sourced->entry->id : $this->title($uid), $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result');
+                $report->fail($counter === null || $counter === RunReport::REMOVED_ITEMS ? 'item ' . $sourced->entry->id : $this->title($uid), $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result');
                 if ($result->requestFailure === null && isset($waiting[$uid])) {
                     // rejected by the target: the editor has to act; a failed request is tried again
                     $this->repository->endWait($sourced->source, $target->identifier);

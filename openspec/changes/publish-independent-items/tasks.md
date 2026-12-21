@@ -22,7 +22,7 @@
 ## 4. Removing items of records that are gone
 
 - [x] 4.1 Add `GoneItems::select()`: item publications of a site and target whose record is missing, deleted, hidden, ended, or of a table without a `records` entry. Verify with functional tests of each reason, and that a record waiting for its start time and a visible record without references are not selected.
-- [ ] 4.2 Add the removals to the scheduled run after the publications, and count `REMOVED_ITEMS` in the report. Verify with functional tests of `ScheduledRun` and the command output.
+- [x] 4.2 Add the removals to the scheduled run after the publications, and count `REMOVED_ITEMS` in the report. Verify with functional tests of `ScheduledRun` and the command output.
 
 ## 5. Documentation and integration
 

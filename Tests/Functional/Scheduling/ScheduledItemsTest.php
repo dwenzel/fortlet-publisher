@@ -19,6 +19,7 @@ use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
+use Dwenzel\FortletPublisher\Scheduling\GoneItems;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
@@ -94,6 +95,7 @@ final class ScheduledItemsTest extends FunctionalTestCase
                 $this->get(ReferencedItems::class),
             ),
             $this->get(ReferencedItems::class),
+            $this->get(GoneItems::class),
         );
 
         return $run->run($this->get(SiteFinder::class)->getSiteByIdentifier('items'), $this->target());
@@ -148,5 +150,43 @@ final class ScheduledItemsTest extends FunctionalTestCase
 
         self::assertSame(1, $report->published);
         self::assertSame([['item ' . $this->id('tx_fortlettest_contact', 11), 'rejected: email is invalid']], $report->failures);
+    }
+
+    #[Test]
+    public function itemsOfHiddenAndDeletedRecordsAreRemovedAfterThePages(): void
+    {
+        $repository = $this->get(PublicationRepository::class);
+        foreach ([11, 12] as $uid) {
+            $repository->recordSuccess(new RecordReference('tx_fortlettest_contact', $uid), $this->target(), $this->id('tx_fortlettest_contact', $uid), PublicationKind::Item, 'sent', new \DateTimeImmutable('-1 hour'));
+        }
+        $connection = $this->getConnectionPool()->getConnectionForTable('tx_fortlettest_contact');
+        $connection->update('tx_fortlettest_contact', ['hidden' => 1], ['uid' => 12]);
+        $this->waiting(602);
+
+        $report = $this->scheduledRun();
+
+        // Ada's recorded checksum is not hers, so she is sent with the page
+        self::assertSame([
+            ['batch:publishItem', $this->id('tx_fortlettest_contact', 11)],
+            ['batch:publishPage', $this->id('pages', 602)],
+            ['batch:removeItem', $this->id('tx_fortlettest_contact', 12)],
+        ], $this->requests());
+        self::assertSame(1, $report->removedItems);
+        self::assertNull($repository->find(new RecordReference('tx_fortlettest_contact', 12), 'preview'));
+        self::assertNotNull($repository->find(new RecordReference('tx_fortlettest_contact', 11), 'preview'), 'a visible contact stays');
+    }
+
+    #[Test]
+    public function aFailedRemovalIsReportedAndTheItemStaysRecorded(): void
+    {
+        $repository = $this->get(PublicationRepository::class);
+        $repository->recordSuccess(new RecordReference('tx_fortlettest_contact', 99), $this->target(), $this->id('tx_fortlettest_contact', 99), PublicationKind::Item, 'sent', new \DateTimeImmutable('-1 hour'));
+        $this->client->willAnswer(Outcome::failed(500, 'down'));
+
+        $report = $this->scheduledRun();
+
+        self::assertSame(0, $report->removedItems);
+        self::assertSame([['item ' . $this->id('tx_fortlettest_contact', 99), 'failed: down']], $report->failures);
+        self::assertTrue((bool)$repository->find(new RecordReference('tx_fortlettest_contact', 99), 'preview')?->isPublished());
     }
 }
