@@ -4,21 +4,24 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping;
 
+use TYPO3\CMS\Core\Database\Connection;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\RelationHandler;
 use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * The records a relation field of a record refers to, in the order of the
- * relation: live records in the default language or all languages, not deleted.
- * Visibility is checked by the caller.
+ * relation: live records in the default language or all languages, not deleted;
+ * on request also translated records. Visibility is checked by the caller.
  */
 final class RelationResolver
 {
     /**
      * @param array<string, mixed> $record
+     * @param bool $translations whether translated records are kept
      * @return list<array{table: string, record: array<string, mixed>}>
      */
-    public function related(string $table, array $record, string $field): array
+    public function related(string $table, array $record, string $field, bool $translations = false): array
     {
         $configuration = Tca::fieldConfiguration($table, $field);
         if ($configuration === null || !isset($configuration['type'])) {
@@ -33,7 +36,7 @@ final class RelationResolver
         foreach ($handler->getResolvedItemArray() as $item) {
             $relatedTable = $item['table'] ?? null;
             $related = $item['record'] ?? null;
-            if (is_string($relatedTable) && is_array($related) && self::isLiveDefault($relatedTable, $related)) {
+            if (is_string($relatedTable) && is_array($related) && self::isLive($relatedTable, $related, $translations)) {
                 /** @var array<string, mixed> $related */
                 $result[] = ['table' => $relatedTable, 'record' => $related];
             }
@@ -43,9 +46,47 @@ final class RelationResolver
     }
 
     /**
+     * Records of a table by uid, in the order of the uids, as a FlexForm stores the records
+     * it refers to: live records of any language, not deleted.
+     *
+     * @param list<int> $uids
+     * @return list<array<string, mixed>>
+     */
+    public function records(string $table, array $uids): array
+    {
+        $uids = array_values(array_unique(array_filter($uids, static fn(int $uid): bool => $uid > 0)));
+        if ($uids === [] || !Tca::exists($table)) {
+            return [];
+        }
+        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable($table);
+        $queryBuilder->getRestrictions()->removeAll();
+        $rows = $queryBuilder
+            ->select('*')
+            ->from($table)
+            ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($uids, Connection::PARAM_INT_ARRAY)))
+            ->executeQuery()
+            ->fetchAllAssociative();
+        $byUid = [];
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $row */
+            if (self::isLive($table, $row, true)) {
+                $byUid[Tca::int($row['uid'] ?? null)] = $row;
+            }
+        }
+        $result = [];
+        foreach ($uids as $uid) {
+            if (isset($byUid[$uid])) {
+                $result[] = $byUid[$uid];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
      * @param array<array-key, mixed> $record
      */
-    private static function isLiveDefault(string $table, array $record): bool
+    private static function isLive(string $table, array $record, bool $translations): bool
     {
         $deleted = Tca::ctrlField($table, 'delete');
         if ($deleted !== null && Tca::int($record[$deleted] ?? null) !== 0) {
@@ -56,6 +97,6 @@ final class RelationResolver
         }
         $language = Tca::ctrlField($table, 'languageField');
 
-        return $language === null || Tca::int($record[$language] ?? null) <= 0;
+        return $translations || $language === null || Tca::int($record[$language] ?? null) <= 0;
     }
 }

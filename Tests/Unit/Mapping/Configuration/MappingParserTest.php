@@ -9,6 +9,8 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingParser;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\Converter\SelectionConverter;
+use Dwenzel\FortletPublisher\Mapping\Selection\SelectionMapping;
 use Dwenzel\FortletPublisher\Mapping\Configuration\SharedDocumentMapping;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MenuListMapping;
 use Dwenzel\FortletPublisher\Menu\FolderSource;
@@ -229,7 +231,7 @@ final class MappingParserTest extends TestCase
         self::assertSame([
             'colours: unknown key; allowed: pages, content, records, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
-            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, siteSetting, text',
+            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
             'content.types.text.data.day: the converter "date" has no option "style"; options: format',
             'content.types.box.slots.inner: a slot of a content element is fed from a parent field or a relation',
@@ -313,6 +315,140 @@ final class MappingParserTest extends TestCase
     }
 
     #[Test]
+    public function flexformValuesAreConvertedByAMappingWithOptions(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            content:
+              types:
+                list:
+                  type: list
+                  data:
+                    variant: { field: pi_flexform, as: flexform, path: settings.variant, convert: { as: map, values: { 1: wide } } }
+                    limit: { field: pi_flexform, as: flexform, path: settings.limit, convert: integer }
+            YAML);
+        $data = $mapping->contentTypes['list']->data;
+        $convert = $data['variant']->option('convert');
+
+        self::assertInstanceOf(PropertyMapping::class, $convert);
+        self::assertSame(
+            ['content.types.list.data.variant.convert', null, 'map', ['values' => [1 => 'wide']]],
+            [$convert->location, $convert->field, $convert->converter, $convert->options],
+        );
+        self::assertSame('integer', $data['limit']->option('convert'));
+    }
+
+    #[Test]
+    public function problemsOfAConvertMappingAreReportedAtItsLocation(): void
+    {
+        self::assertSame([
+            'content.types.list.data.a.convert: the converter "integer" has no option "values"',
+            'content.types.list.data.b.convert.as: there is no converter "markdown"; available: boolean, date, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.list.data.c.convert.field: the value is given; no field is read here',
+            'content.types.list.data.d.convert: a converter is expected, not a fixed value',
+            'content.types.list.data.e: the option "convert" names a converter other than "flexform"',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                list:
+                  type: list
+                  data:
+                    a: { field: pi_flexform, as: flexform, path: x, convert: { as: integer, values: { 1: wide } } }
+                    b: { field: pi_flexform, as: flexform, path: x, convert: { as: markdown } }
+                    c: { field: pi_flexform, as: flexform, path: x, convert: { field: header, as: text } }
+                    d: { field: pi_flexform, as: flexform, path: x, convert: { value: wide } }
+                    e: { field: pi_flexform, as: flexform, path: x, convert: { as: flexform, path: y } }
+            YAML));
+    }
+
+    #[Test]
+    public function selectionsAreParsedIntoParts(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            content:
+              types:
+                teasers:
+                  type: teaser-list
+                  data:
+                    entries:
+                      as: selection
+                      pick: pages
+                      types:
+                        field: pi_flexform
+                        as: flexform
+                        path: settings.pageTypes
+                        convert: { as: map, list: true, values: { 300: news, 302: event } }
+                        otherwise: [news, event]
+                      filter:
+                        - property: categories
+                          in: { field: pi_flexform, as: flexform, path: settings.categories }
+                        - { property: kind, equals: { value: report } }
+                      order:
+                        - { property: sortDate, direction: desc }
+                        - { property: title }
+                      limit: { field: pi_flexform, as: flexform, path: settings.maxItems, convert: integer, otherwise: 6 }
+                      offset: 2
+            YAML);
+        $entries = $mapping->contentTypes['teasers']->data['entries'];
+        $selection = $entries->option(SelectionConverter::OPTION);
+
+        self::assertSame(['selection', null], [$entries->converter, $entries->field]);
+        self::assertInstanceOf(SelectionMapping::class, $selection);
+        self::assertSame('pages', $selection->pick);
+        self::assertSame(['flexform', 'pi_flexform', ['news', 'event']], [$selection->types->mapping->converter, $selection->types->mapping->field, $selection->types->otherwise]);
+        self::assertSame(['path', 'convert'], array_keys($selection->types->mapping->options), '"otherwise" is not an option of the converter');
+        self::assertSame(
+            [['categories', 'in', 'flexform'], ['kind', 'equals', 'text']],
+            array_map(static fn($filter): array => [$filter->property, $filter->operator, $filter->value->mapping->converter], $selection->filters),
+        );
+        self::assertSame('report', $selection->filters[1]->value->mapping->value);
+        self::assertSame([['property' => 'sortDate', 'direction' => 'desc'], ['property' => 'title']], $selection->order);
+        self::assertSame(['integer', 6], [$selection->limit?->mapping->option('convert'), $selection->limit?->otherwise]);
+        self::assertSame([true, 2], [$selection->offset?->mapping->fixed, $selection->offset?->mapping->value]);
+        self::assertNull($selection->below);
+    }
+
+    #[Test]
+    public function invalidSelectionsAreReportedWithTheirLocation(): void
+    {
+        self::assertSame([
+            'content.types.teasers.data.a.pick: pages or items is expected',
+            'content.types.teasers.data.a.types: the types to pick are required',
+            'content.types.teasers.data.b.sort: unknown key; allowed: pick, types, filter, order, limit, offset, below',
+            'content.types.teasers.data.b.filter.0.property: the property of the picked content is required',
+            'content.types.teasers.data.b.filter.1: exactly one of equals, in, from, to is expected',
+            'content.types.teasers.data.b.order.0.direction: asc or desc is expected',
+            'content.types.teasers.data.b.limit.as: there is no converter "count"; available: boolean, date, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.teasers.data.c.field: the converter "selection" reads no field',
+            'content.types.teasers.data.c.filter: a list is expected',
+            'content.types.teasers.data.c.types.otherwise: a text, number, boolean or a list of them is expected',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                teasers:
+                  type: teaser-list
+                  data:
+                    a: { as: selection, pick: records }
+                    b:
+                      as: selection
+                      pick: items
+                      types: [news]
+                      sort: date
+                      filter:
+                        - { in: [1] }
+                        - { property: kind, equals: a, in: [b] }
+                      order:
+                        - { property: date, direction: down }
+                      limit: { field: x, as: count }
+                    c:
+                      as: selection
+                      field: pi_flexform
+                      pick: pages
+                      types: { value: news, otherwise: { a: b } }
+                      filter: { property: kind }
+            YAML));
+    }
+
+    #[Test]
     public function missingOptionsAndFieldsAreReported(): void
     {
         self::assertSame([
@@ -320,7 +456,7 @@ final class MappingParserTest extends TestCase
             'content.types.text.data.box: the option "data" lists the properties of the object',
             'content.types.text.data.wrapped.field: the converter "object" reads no field',
             'content.types.text.data.plain.field: a field name is required',
-            'content.types.text.data.nested.data.inner: the converter "map" has no option "entries"; options: values, default',
+            'content.types.text.data.nested.data.inner: the converter "map" has no option "entries"; options: values, default, list',
             'content.types.text.data.nested.data.inner: the option "values" maps field values to results',
         ], self::problems(<<<'YAML'
             content:

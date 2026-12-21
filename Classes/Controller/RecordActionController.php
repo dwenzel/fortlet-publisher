@@ -119,7 +119,7 @@ final readonly class RecordActionController
         if ($types instanceof Outcome) {
             return $this->outcome($language, 'record.publish', $types, $title, $target);
         }
-        $problems = $this->typeCheck->problems([], $types, [$item->document]);
+        $problems = $this->typeCheck->problems([], $types, [$item->document], $item->selectionTypes);
         if ($problems !== []) {
             return $this->answer(
                 false,

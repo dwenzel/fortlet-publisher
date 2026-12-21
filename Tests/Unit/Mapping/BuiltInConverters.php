@@ -8,6 +8,8 @@ use Dwenzel\FortletPublisher\Mapping\Converter\BooleanConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\DateConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\IdConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\IdsConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageHeightConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageUrlConverter;
@@ -19,6 +21,7 @@ use Dwenzel\FortletPublisher\Mapping\Converter\MapConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\NumberConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ObjectConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\PresentConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\SelectionConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\SiteSettingConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\TextConverter;
 
@@ -40,11 +43,12 @@ final class BuiltInConverters
             new ObjectConverter(),
             new MapConverter(),
             new PresentConverter(),
+            new SelectionConverter(),
             new SiteSettingConverter(),
             ...array_map(
-                // the image converters need no services to check a mapping
+                // the converters with services need none to check a mapping
                 static fn(string $class): object => (new \ReflectionClass($class))->newInstanceWithoutConstructor(),
-                [ImageConverter::class, ImagesConverter::class, ImageUrlConverter::class, ImageWidthConverter::class, ImageHeightConverter::class],
+                [IdConverter::class, IdsConverter::class, ImageConverter::class, ImagesConverter::class, ImageUrlConverter::class, ImageWidthConverter::class, ImageHeightConverter::class],
             ),
         ]);
     }

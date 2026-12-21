@@ -158,7 +158,12 @@ final readonly class PageActionController
             if ($types instanceof Outcome) {
                 return $this->outcome($language, 'publish', $types, $title, $target);
             }
-            $problems = $this->typeCheck->problems($document->document, $types, array_map(static fn(ItemDocument $item): array => $item->document, $document->items));
+            $problems = $this->typeCheck->problems(
+                $document->document,
+                $types,
+                array_map(static fn(ItemDocument $item): array => $item->document, $document->items),
+                array_merge($document->selectionTypes, ...array_map(static fn(ItemDocument $item): array => $item->selectionTypes, $document->items)),
+            );
             if ($problems !== []) {
                 return $this->answer(
                     false,

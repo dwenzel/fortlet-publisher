@@ -123,6 +123,21 @@ final class CheckMappingCommandTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function typeASelectionCanPickMissingOnTheTarget(): void
+    {
+        $this->client->types = TypeList::fromSummaries([
+            ['kind' => 'page', 'name' => 'page', 'slots' => ['main' => []]],
+            ['kind' => 'page', 'name' => 'news', 'slots' => []],
+            ['kind' => 'item', 'name' => 'teaser-list', 'slots' => []],
+        ]);
+
+        [$status, $output] = $this->check(['site' => 'lists', 'target' => 'preview']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('content.types.fortlet_teasers.data.entries: the target defines no page type "event"', $output);
+    }
+
+    #[Test]
     public function unreachableTarget(): void
     {
         $this->client->types = Outcome::failed(null, 'Connection refused');

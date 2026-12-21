@@ -1,0 +1,30 @@
+# Example mapping of lists of pages used by the functional tests; the type names are made up.
+pages:
+  default:
+    type: page
+    data:
+      categories: { field: categories, as: ids }
+    slots:
+      main: { column: 0 }
+content:
+  types:
+    fortlet_teasers:
+      type: teaser-list
+      data:
+        headline: header
+        entries:
+          as: selection
+          pick: pages
+          types:
+            field: pi_flexform
+            as: flexform
+            path: settings.pageTypes
+            convert: { as: map, list: true, values: { 300: news, 302: event } }
+            otherwise: [news, event]
+          filter:
+            - property: categories
+              in: { field: pi_flexform, as: flexform, path: settings.categories, convert: { as: ids, table: sys_category } }
+          order:
+            - { property: sortDate, direction: desc }
+          limit: { field: pi_flexform, as: flexform, path: settings.maxItems, convert: integer, otherwise: 6 }
+          below: { field: pi_flexform, as: flexform, path: settings.startingpoint, convert: { as: id, table: pages } }

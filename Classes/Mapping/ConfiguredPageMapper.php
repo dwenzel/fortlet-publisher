@@ -34,6 +34,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private MenuLists $menuLists,
         private FileUsageCollector $usage,
         private ItemMapper $itemMapper,
+        private SelectionTypeCollector $selections,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -62,7 +63,9 @@ final readonly class ConfiguredPageMapper implements PageMapper
 
     public function map(int $pageUid, ?Target $target = null): PageDocument
     {
-        [[$document, $referencedRecords], $files] = $this->usage->collect(fn(): array => $this->document($pageUid, $target));
+        [[[$document, $referencedRecords], $files], $selectionTypes] = $this->selections->collect(
+            fn(): array => $this->usage->collect(fn(): array => $this->document($pageUid, $target)),
+        );
         // mapped after the page's collection, so the files of the items are not the page's
         $items = [];
         if ($referencedRecords !== []) {
@@ -72,7 +75,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
             }
         }
 
-        return new PageDocument($document->source, $document->siteIdentifier, $document->fortletId, $document->document, $document->leftOut, $files, $items);
+        return new PageDocument($document->source, $document->siteIdentifier, $document->fortletId, $document->document, $document->leftOut, $files, $items, $selectionTypes);
     }
 
     /**

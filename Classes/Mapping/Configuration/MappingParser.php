@@ -7,8 +7,13 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageSizeConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
+use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ObjectConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
+use Dwenzel\FortletPublisher\Mapping\Converter\SelectionConverter;
+use Dwenzel\FortletPublisher\Mapping\Selection\SelectionFilter;
+use Dwenzel\FortletPublisher\Mapping\Selection\SelectionMapping;
+use Dwenzel\FortletPublisher\Mapping\Selection\SelectionPart;
 use Dwenzel\FortletPublisher\Menu\MenuListOptions;
 use Dwenzel\FortletPublisher\Menu\MenuListSourceRegistry;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
@@ -332,14 +337,23 @@ final class MappingParser
         return $properties;
     }
 
-    private function property(mixed $value, string $location): PropertyMapping
+    /**
+     * @param bool $readsField false for a mapping that converts a value it is given, such as `convert` of `flexform`
+     */
+    private function property(mixed $value, string $location, bool $readsField = true): PropertyMapping
     {
+        if (!$readsField && is_string($value)) {
+            $value = ['as' => $value];
+        }
         if (is_string($value)) {
             $value = ['field' => $value];
         }
         $property = $this->map($value, $location);
         if (array_key_exists('value', $property)) {
             $this->unknownKeys($property, ['value'], $location);
+            if (!$readsField) {
+                $this->problem($location, 'a converter is expected, not a fixed value');
+            }
 
             return new PropertyMapping($location, null, self::DEFAULT_CONVERTER, [], true, $property['value']);
         }
@@ -353,7 +367,12 @@ final class MappingParser
 
             return new PropertyMapping($location, null, self::DEFAULT_CONVERTER);
         }
-        if ($this->converters->get($converter) instanceof ReadsNoField) {
+        if (!$readsField) {
+            $field = null;
+            if (array_key_exists('field', $property)) {
+                $this->problem($location . '.field', 'the value is given; no field is read here');
+            }
+        } elseif ($this->converters->get($converter) instanceof ReadsNoField) {
             $field = null;
             if (array_key_exists('field', $property)) {
                 $this->problem($location . '.field', sprintf('the converter "%s" reads no field', $converter));
@@ -378,6 +397,13 @@ final class MappingParser
                 $this->imageSizes = $outer;
             }
         }
+        if ($instance instanceof SelectionConverter) {
+            $property = [SelectionConverter::OPTION => $this->selection($property, $location)];
+        }
+        if ($instance instanceof FlexFormConverter && is_array($property['convert'] ?? null)) {
+            // a converter with options for the FlexForm value
+            $property['convert'] = $this->property($property['convert'], $location . '.convert', false);
+        }
         $mapping = new PropertyMapping($location, $field, $converter, $property);
         $problems = $instance->validate($mapping, $this->converters);
         if ($instance instanceof AbstractImageSizeConverter) {
@@ -388,6 +414,121 @@ final class MappingParser
         }
 
         return $mapping;
+    }
+
+    /**
+     * The options of the converter `selection`. `pick` and `order` are taken as written; the
+     * types, limit, offset, below and the values of filters are parts computed from the record.
+     *
+     * @param array<array-key, mixed> $options
+     */
+    private function selection(array $options, string $location): SelectionMapping
+    {
+        $this->unknownKeys($options, ['pick', 'types', 'filter', 'order', 'limit', 'offset', 'below'], $location);
+        $pick = $options['pick'] ?? null;
+        if (!in_array($pick, SelectionMapping::PICK, true)) {
+            $this->problem($location . '.pick', 'pages or items is expected');
+            $pick = 'pages';
+        }
+        if (!array_key_exists('types', $options)) {
+            $this->problem($location . '.types', 'the types to pick are required');
+        }
+        $filters = [];
+        foreach ($this->list($options['filter'] ?? [], $location . '.filter') as $index => $filter) {
+            $at = $location . '.filter.' . $index;
+            $filter = $this->map($filter, $at);
+            $this->unknownKeys($filter, ['property', ...SelectionFilter::OPERATORS], $at);
+            $operators = array_values(array_intersect(SelectionFilter::OPERATORS, array_map('strval', array_keys($filter))));
+            if (!is_string($filter['property'] ?? null) || $filter['property'] === '') {
+                $this->problem($at . '.property', 'the property of the picked content is required');
+            }
+            if (count($operators) !== 1) {
+                $this->problem($at, 'exactly one of equals, in, from, to is expected');
+                continue;
+            }
+            $filters[] = new SelectionFilter(
+                is_string($filter['property'] ?? null) ? $filter['property'] : '',
+                $operators[0],
+                $this->selectionPart($filter[$operators[0]], $at . '.' . $operators[0]),
+            );
+        }
+        $order = [];
+        foreach ($this->list($options['order'] ?? [], $location . '.order') as $index => $ordering) {
+            $at = $location . '.order.' . $index;
+            $ordering = $this->map($ordering, $at);
+            $this->unknownKeys($ordering, ['property', 'direction'], $at);
+            $property = $ordering['property'] ?? null;
+            if (!is_string($property) || $property === '') {
+                $this->problem($at . '.property', 'the property to order by is required');
+                continue;
+            }
+            $direction = $ordering['direction'] ?? null;
+            if ($direction === null) {
+                $order[] = ['property' => $property];
+            } elseif ($direction === 'asc' || $direction === 'desc') {
+                $order[] = ['property' => $property, 'direction' => $direction];
+            } else {
+                $this->problem($at . '.direction', 'asc or desc is expected');
+            }
+        }
+        $optional = fn(string $key): ?SelectionPart => array_key_exists($key, $options)
+            ? $this->selectionPart($options[$key], $location . '.' . $key)
+            : null;
+
+        return new SelectionMapping(
+            $pick,
+            $this->selectionPart($options['types'] ?? [], $location . '.types'),
+            $filters,
+            $order,
+            $optional('limit'),
+            $optional('offset'),
+            $optional('below'),
+        );
+    }
+
+    /**
+     * A part of a selection: a number, a boolean or a list is a fixed value; anything else is a
+     * property mapping, with `otherwise` as the value used when it gives none.
+     */
+    private function selectionPart(mixed $value, string $location): SelectionPart
+    {
+        $otherwise = null;
+        if (is_array($value) && !array_is_list($value) && array_key_exists('otherwise', $value)) {
+            $otherwise = $value['otherwise'];
+            unset($value['otherwise']);
+            if (!self::isPlain($otherwise)) {
+                $this->problem($location . '.otherwise', 'a text, number, boolean or a list of them is expected');
+                $otherwise = null;
+            }
+        }
+        if (self::isPlain($value) && !is_string($value)) {
+            return new SelectionPart(new PropertyMapping($location, null, self::DEFAULT_CONVERTER, [], true, $value), $otherwise);
+        }
+
+        return new SelectionPart($this->property($value, $location), $otherwise);
+    }
+
+    private static function isPlain(mixed $value): bool
+    {
+        if (is_array($value)) {
+            return array_is_list($value) && array_filter($value, static fn(mixed $entry): bool => !is_scalar($entry)) === [];
+        }
+
+        return is_scalar($value);
+    }
+
+    /**
+     * @return list<mixed>
+     */
+    private function list(mixed $value, string $location): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            $this->problem($location, 'a list is expected');
+
+            return [];
+        }
+
+        return $value;
     }
 
     private function typeName(mixed $value, string $location): string

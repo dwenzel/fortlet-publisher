@@ -31,6 +31,7 @@ final readonly class ItemMapper
         private RecordVisibility $visibility,
         private FileUsageCollector $usage,
         private ConnectionPool $connectionPool,
+        private SelectionTypeCollector $selections,
     ) {}
 
     /**
@@ -82,9 +83,9 @@ final readonly class ItemMapper
         if ($namespace === null) {
             throw NotPublishable::noNamespace($site->getIdentifier());
         }
-        [[$item, $leftOut], $files] = $this->usage->collect(
+        [[[$item, $leftOut], $files], $selectionTypes] = $this->selections->collect(fn(): array => $this->usage->collect(
             fn(): array => $this->contentTreeBuilder->record($table, $record, $typeMapping, $mapping, $site, (string)$namespace, $target),
-        );
+        ));
         $id = $item['id'] ?? null;
 
         return new ItemDocument(
@@ -94,6 +95,7 @@ final readonly class ItemMapper
             $item,
             $leftOut,
             $files,
+            $selectionTypes,
         );
     }
 
