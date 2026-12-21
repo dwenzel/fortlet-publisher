@@ -19,7 +19,7 @@ content:
     fortlet_mixed:
       type: mixed
       slots:
-        entries: { relation: records, independent: true }
+        entries: { relation: tx_test_entries, independent: true }
     shortcut:
       include: records
 records:
@@ -28,3 +28,13 @@ records:
     data:
       name: name
       email: email
+  tt_content:
+    type: block
+    data:
+      headline: header
+    slots:
+      panels:
+        relation: tx_test_panels
+        type: panel
+        data:
+          title: title

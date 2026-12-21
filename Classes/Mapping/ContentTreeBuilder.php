@@ -64,13 +64,7 @@ final class ContentTreeBuilder
      */
     public function build(array $page, TypeMapping $pageMapping, MappingConfiguration $mapping, Site $site, string $namespace, ?Target $target = null): ContentTree
     {
-        $this->target = $target;
-        $this->elements = [];
-        $this->leftOut = [];
-        $this->including = [];
-        $this->mapping = $mapping;
-        $this->site = $site;
-        $this->namespace = $namespace;
+        $this->reset($mapping, $site, $namespace, $target);
 
         $topLevel = array_values(array_filter(
             $this->elementsOn(Tca::int($page['uid'] ?? null)),
@@ -98,6 +92,32 @@ final class ContentTreeBuilder
         }
 
         return new ContentTree($slots, $this->leftOut);
+    }
+
+    /**
+     * The independent item of a record, by the same rules as embedded items: type, name, data
+     * and the slots of its mapping, with the id derived from its own table and uid.
+     *
+     * @param array<string, mixed> $record
+     * @return array{array<string, mixed>, array<string, int>} the item, and the related records left out by reason
+     */
+    public function record(string $table, array $record, TypeMapping $typeMapping, MappingConfiguration $mapping, Site $site, string $namespace, ?Target $target = null): array
+    {
+        $this->reset($mapping, $site, $namespace, $target);
+        $item = $this->item($table, $record, (string)$typeMapping->type, $typeMapping->data, $typeMapping->slots);
+
+        return [$item, $this->leftOut];
+    }
+
+    private function reset(MappingConfiguration $mapping, Site $site, string $namespace, ?Target $target): void
+    {
+        $this->target = $target;
+        $this->elements = [];
+        $this->leftOut = [];
+        $this->including = [];
+        $this->mapping = $mapping;
+        $this->site = $site;
+        $this->namespace = $namespace;
     }
 
     /**

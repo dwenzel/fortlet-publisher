@@ -44,6 +44,9 @@ services:
   Dwenzel\FortletPublisher\Identity\FortletIdGenerator:
     public: true
 
+  Dwenzel\FortletPublisher\Mapping\ItemMapper:
+    public: true
+
   Dwenzel\FortletPublisher\Mapping\PageMapper:
     alias: Dwenzel\FortletPublisher\Mapping\ConfiguredPageMapper
     public: true

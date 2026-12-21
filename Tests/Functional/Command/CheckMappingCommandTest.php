@@ -174,6 +174,8 @@ final class CheckMappingCommandTest extends FunctionalTestCase
             ['kind' => 'item', 'name' => 'text', 'slots' => []],
             ['kind' => 'item', 'name' => 'contact-list', 'slots' => $slots('people')],
             ['kind' => 'item', 'name' => 'mixed', 'slots' => $slots('entries')],
+            ['kind' => 'item', 'name' => 'block', 'slots' => $slots('panels')],
+            ['kind' => 'item', 'name' => 'panel', 'slots' => []],
         ];
         $this->client->types = TypeList::fromSummaries([...$types, ['kind' => 'item', 'name' => 'person', 'slots' => []]]);
 

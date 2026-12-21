@@ -135,6 +135,35 @@ final class NotPublishable extends \RuntimeException
         return new self('mappingNotFound', sprintf('The mapping file "%s" was not found', $file), [$file]);
     }
 
+    public static function recordNotFound(string $table, int $uid): self
+    {
+        return new self('recordNotFound', sprintf('Record %d of "%s" does not exist', $uid, $table), [(string)$uid, $table]);
+    }
+
+    /**
+     * @param string $file the site's mapping file; empty for a site without one
+     */
+    public static function recordNotMapped(string $table, string $file): self
+    {
+        if ($file === '') {
+            return new self('recordWithoutMapping', sprintf('The site has no mapping file for the records of "%s"', $table), [$table]);
+        }
+
+        return new self(
+            'recordNotMapped',
+            sprintf('The mapping file "%s" does not map the records of "%s"', $file, $table),
+            [$file, $table],
+        );
+    }
+
+    /**
+     * @param string $reason a reason of RecordVisibility
+     */
+    public static function recordNotVisible(string $reason): self
+    {
+        return new self('record.' . $reason, sprintf('The record is not published: %s', $reason));
+    }
+
     public static function pageTypeNotMapped(string $file): self
     {
         return new self(

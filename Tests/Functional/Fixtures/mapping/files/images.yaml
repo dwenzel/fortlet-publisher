@@ -65,3 +65,9 @@ content:
           data: { src: { as: imageUrl, size: m }, width: { as: imageWidth, size: m }, height: { as: imageHeight, size: m } }
         onlyImages: { field: assets, as: image, fileTypes: [image], data: { file: name } }
         documents: { field: assets, as: images, fileTypes: [application, text], data: { file: name } }
+records:
+  tx_fortlettest_contact:
+    type: person
+    data:
+      name: name
+      photo: { field: photo, as: image, data: { file: name } }
