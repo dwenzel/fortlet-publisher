@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Mapping\Image;
 
+use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Mapping\RecordVisibility;
 use Dwenzel\FortletPublisher\Mapping\RelationResolver;
 use Dwenzel\FortletPublisher\Mapping\Tca;
@@ -23,6 +24,7 @@ final readonly class ImageReferences
         private RelationResolver $relations,
         private RecordVisibility $visibility,
         private ResourceFactory $resourceFactory,
+        private FileUsageCollector $usage,
     ) {}
 
     /**
@@ -31,6 +33,7 @@ final readonly class ImageReferences
      */
     public function published(string $table, array $record, string $field): array
     {
+        $this->usage->field($table, Tca::int($record['uid'] ?? null), $field);
         $references = [];
         foreach ($this->relations->related($table, $record, $field) as $related) {
             if ($related['table'] !== self::TABLE || $this->visibility->leftOutReason(self::TABLE, $related['record']) !== null) {

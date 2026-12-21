@@ -17,12 +17,31 @@ CREATE TABLE tx_fortletpublisher_publication (
 	failure_kind varchar(32) DEFAULT '' NOT NULL,
 	failure_message text,
 	waits_until int(11) unsigned DEFAULT '0' NOT NULL,
+	confirmed_at int(11) unsigned DEFAULT '0' NOT NULL,
 
 	PRIMARY KEY (uid),
 	UNIQUE KEY source_target (source_table, source_uid, target),
 	KEY fortlet_id (fortlet_id, target),
 	KEY site_target (site, target),
 	KEY target_waits (target, waits_until)
+);
+
+#
+# The files and file reference fields a publication's data used: one row per file
+# (file > 0) or per field (ref_table, ref_uid, ref_field).
+#
+CREATE TABLE tx_fortletpublisher_file_usage (
+	uid int(11) unsigned NOT NULL auto_increment,
+	publication int(11) unsigned DEFAULT '0' NOT NULL,
+	file int(11) unsigned DEFAULT '0' NOT NULL,
+	ref_table varchar(255) DEFAULT '' NOT NULL,
+	ref_uid int(11) unsigned DEFAULT '0' NOT NULL,
+	ref_field varchar(255) DEFAULT '' NOT NULL,
+
+	PRIMARY KEY (uid),
+	KEY publication (publication),
+	KEY file (file),
+	KEY reference_field (ref_table(64), ref_uid, ref_field(64))
 );
 
 CREATE TABLE tx_fortletpublisher_job (

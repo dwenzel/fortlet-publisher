@@ -189,15 +189,38 @@ entries not yet sent are dropped. Finished jobs are deleted after 30 days.
 
 The page tree shows a thin bar at the right edge of each page with a publication
 record or a queued entry, for the targets the user may publish to. Its text
-lists per target: published, edited since its publication (the page was saved
-after it was published, or one of its content elements was), last attempt
-failed, waiting for the start time, or queued for publication or removal. The
+lists per target: published, edited since its publication (see below), last
+attempt failed, waiting for the start time, or queued for publication or
+removal. The
 bar's colour follows the most important state: failed (error), edited
 (warning), queued (notice), waiting (information), published (success). Tree
 and buttons use the same rules. The status is read from
 the local records only; loading the tree or the buttons sends no requests to
-targets. Changes to records the content only refers to, for example addresses,
-do not count as edits.
+targets.
+
+A page counts as edited on a target when, after its publication there:
+
+- the page or one of its content elements was saved, including nested and
+  deleted elements (translations do not count);
+- a file reference in a field its data was read from was added, changed (for
+  example its crop or alternative text) or deleted. This covers the page, its
+  content elements, records published with them and data mapped from other
+  records, such as a section's root page;
+- the metadata of a file its data contains, in the default language, was
+  changed (translations of the metadata do not count);
+- such a file was replaced, renamed, moved, given new contents, or removed.
+
+The files and file reference fields are recorded with each publication while
+the page is mapped, including files linked in texts and link fields. Files a
+field leaves out, for example by `fileTypes`, are not recorded. Pages published
+before the extension recorded files are tracked from their next publication.
+Other changes to records the content only refers to, for example addresses, do
+not count.
+
+Nothing is sent or queued when a file changes: the pages are only marked, and
+editors decide when to publish them again. When a queued job finds that a
+page's data did not change, it sends nothing and the page counts as published
+from then on, with its files recorded again.
 
 ## Start and end times
 
@@ -435,8 +458,8 @@ data:
   its address for every size and no dimensions.
 - Scaled files are kept in the storage's processing folder. When they are
   removed (for example with "Remove temporary assets"), publish the pages again.
-- Changing a file's metadata, such as its alternative text, does not mark the
-  pages using it as edited.
+- Changing a file, its metadata or a file reference marks the pages using it
+  as edited (see [Status](#status)).
 
 `fortlet:mapping:check` reports an image without `data`, unknown file types, unknown dimensions,
 dimensions that are not positive whole numbers, sizes an image does not
@@ -613,6 +636,14 @@ services:
 
 `map()` gets the target the page is sent to (none when a mapping is checked),
 since file addresses depend on it.
+
+The files and file reference fields a page used are recorded only when its data
+is mapped with the extension's converters: they report to the service
+`Dwenzel\FortletPublisher\Mapping\FileUsageCollector`. An own mapper that
+does not use them gives no files, so file changes do not mark its pages. It
+can wrap its mapping in `FileUsageCollector::collect()` and report files and
+fields itself with `file()` and `field()`, then pass the result as the
+`files` of its `PageDocument`.
 
 ## Development
 

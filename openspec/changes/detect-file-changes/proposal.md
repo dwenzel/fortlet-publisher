@@ -37,5 +37,5 @@ The page tree keeps showing such pages as published, so the change does not go l
 - New table for the files and reference fields of each publication; it is cleared with the publication.
 - `PageDocument` carries the files and fields used. They are collected while mapping: `ImageReferences` reports the reference fields, `FileAddresses` the files. This also works for an installation's own converters that map with the extension's converters.
 - `Publisher` and `PublicationRepository` store them on success, and also when a queued page was unchanged and not sent.
-- `PageStateResolver::modificationTimes` adds the newest change of the recorded files and fields. This affects the page tree, the Publish button and the context menu.
+- `PageStateResolver::modificationTimes` adds the newest change of the recorded files and fields. This affects the page tree and the Publish button.
 - An installation's own `PageMapper` that does not use the extension's converters records no files. Its pages behave as before.

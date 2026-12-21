@@ -114,7 +114,7 @@ final readonly class ScheduledRun
                 continue;
             }
             $waiting[$uid] = true;
-            $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document)), RunReport::PUBLISHED]);
+            $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files), RunReport::PUBLISHED]);
         }
 
         foreach ([...$work->byPageTimes, ...$work->byContentTimes] as $publication) {
@@ -129,7 +129,7 @@ final readonly class ScheduledRun
                 continue;
             }
             if ($this->json->checksum($document->document) !== $publication->checksum) {
-                $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document)), RunReport::REPUBLISHED]);
+                $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files), RunReport::REPUBLISHED]);
             }
         }
 

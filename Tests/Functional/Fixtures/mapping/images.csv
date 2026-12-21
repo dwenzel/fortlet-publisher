@@ -3,16 +3,19 @@
 ,280,0,"Images","/",1,1,1,1
 ,281,280,"Section page","/section",1,0,1,0
 "tt_content"
-,"uid","pid","colPos","sorting","CType","header","image","assets"
-,2801,280,0,100,"textpic","One",1,0
-,2802,280,0,200,"image","Gallery",3,0
-,2803,280,0,300,"textpic","Hidden first",2,0
-,2804,280,0,400,"textpic","None",0,0
-,2805,280,0,500,"textpic","Missing",3,0
-,2806,280,0,600,"textmedia","Sized",0,1
-,2807,280,0,700,"textmedia","Logo",0,1
-,2808,280,0,800,"textmedia","Report",0,1
-,2809,280,0,900,"textmedia","Mixed",0,3
+,"uid","pid","colPos","sorting","CType","header","image","assets","bodytext","tx_test_contacts"
+,2801,280,0,100,"textpic","One",1,0,"",""
+,2802,280,0,200,"image","Gallery",3,0,"",""
+,2803,280,0,300,"textpic","Hidden first",2,0,"",""
+,2804,280,0,400,"textpic","None",0,0,"",""
+,2805,280,0,500,"textpic","Missing",3,0,"",""
+,2806,280,0,600,"textmedia","Sized",0,1,"",""
+,2807,280,0,700,"textmedia","Logo",0,1,"",""
+,2808,280,0,800,"textmedia","Report",0,1,"",""
+,2809,280,0,900,"textmedia","Mixed",0,3,"",""
+,2810,280,0,1000,"contacts","Contacts",0,0,"","1"
+,2811,280,0,1100,"fortlet_rich","Link",0,0,"<p>See <a href=""t3://file?uid=5"">the report</a>.</p>",""
+,2812,280,0,1200,"uploads","Uploads",0,2,"",""
 "sys_file_storage"
 ,"uid","pid","name","driver","configuration","is_browsable","is_public","is_writable","is_online","is_default"
 ,1,0,"fileadmin","Local","<?xml version=""1.0"" encoding=""utf-8"" standalone=""yes"" ?><T3FlexForms><data><sheet index=""sDEF""><language index=""lDEF""><field index=""basePath""><value index=""vDEF"">fileadmin/</value></field><field index=""pathType""><value index=""vDEF"">relative</value></field><field index=""caseSensitive""><value index=""vDEF"">1</value></field></language></sheet></data></T3FlexForms>",1,1,1,1,1
@@ -24,6 +27,7 @@
 ,4,0,1,"/images/logo.svg","h4","f","logo.svg","svg","image/svg+xml",2,145,0
 ,5,0,1,"/images/report.pdf","h5","f","report.pdf","pdf","application/pdf",5,193,0
 ,6,0,1,"/images/clip.youtube","h6","f","clip.youtube","youtube","video/youtube",4,11,0
+,7,0,1,"/images/film.vimeo","h7","f","film.vimeo","vimeo","video/vimeo",4,9,0
 ,9,0,1,"/images/gone.jpg","h9","f","gone.jpg","jpg","image/jpeg",2,1000,0
 "sys_file_metadata"
 ,"uid","pid","file","alternative","width","height","sys_language_uid"
@@ -51,3 +55,9 @@
 ,14,280,6,2809,"tt_content","assets",1,0,0,\NULL,""
 ,15,280,5,2809,"tt_content","assets",2,0,0,\NULL,""
 ,16,280,2,2809,"tt_content","assets",3,0,0,\NULL,""
+,17,280,3,1,"tx_fortlettest_contact","photo",1,0,0,\NULL,""
+,18,280,7,2812,"tt_content","assets",1,0,0,\NULL,""
+,19,280,2,2812,"tt_content","assets",2,0,0,\NULL,""
+"tx_fortlettest_contact"
+,"uid","pid","name","photo"
+,1,280,"Ada",1

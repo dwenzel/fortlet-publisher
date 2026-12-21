@@ -111,12 +111,13 @@ final readonly class QueueSender
         $recorded = $this->publications->find($source, $target->identifier);
         if ($recorded !== null && $recorded->isPublished() && !$recorded->hasFailure()
             && $recorded->checksum === $this->json->checksum($document->document)) {
+            $this->publisher->confirmPage($target, $document->source, $document->files);
             $this->settle($entry, EntryState::Sent, $report);
 
             return null;
         }
 
-        return new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document));
+        return new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files);
     }
 
     /**

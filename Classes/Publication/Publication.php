@@ -24,7 +24,22 @@ final readonly class Publication
         public ?OutcomeKind $failureKind = null,
         public string $failureMessage = '',
         public ?\DateTimeImmutable $waitsUntil = null,
+        public ?\DateTimeImmutable $confirmedAt = null,
+        public int $uid = 0,
     ) {}
+
+    /**
+     * Since when the target holds the data as it is now: its last publication, or the
+     * later check of a queued job that found the data unchanged.
+     */
+    public function currentSince(): ?\DateTimeImmutable
+    {
+        if ($this->publishedAt === null) {
+            return null;
+        }
+
+        return $this->confirmedAt !== null && $this->confirmedAt > $this->publishedAt ? $this->confirmedAt : $this->publishedAt;
+    }
 
     /**
      * Whether the record waits for its start time to be published on the target.

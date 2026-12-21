@@ -32,6 +32,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private ConnectionPool $connectionPool,
         private PageChainReader $chainReader,
         private MenuLists $menuLists,
+        private FileUsageCollector $usage,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -59,6 +60,13 @@ final readonly class ConfiguredPageMapper implements PageMapper
     }
 
     public function map(int $pageUid, ?Target $target = null): PageDocument
+    {
+        [$document, $files] = $this->usage->collect(fn(): PageDocument => $this->document($pageUid, $target));
+
+        return new PageDocument($document->source, $document->siteIdentifier, $document->fortletId, $document->document, $document->leftOut, $files);
+    }
+
+    private function document(int $pageUid, ?Target $target): PageDocument
     {
         $structure = $this->structure->map($pageUid);
         $site = $this->siteFinder->getSiteByIdentifier($structure->siteIdentifier);

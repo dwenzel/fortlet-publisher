@@ -10,6 +10,7 @@ use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use TYPO3\CMS\Core\Context\Context;
 
 /**
@@ -30,10 +31,19 @@ final readonly class Publisher
 
     /**
      * @param array<string, mixed>|\stdClass|\JsonSerializable $page
+     * @param FileUsage $files the files and file reference fields the page's data used
      */
-    public function publishPage(Target $target, RecordReference $source, string $fortletId, array|\stdClass|\JsonSerializable $page): Outcome
+    public function publishPage(Target $target, RecordReference $source, string $fortletId, array|\stdClass|\JsonSerializable $page, FileUsage $files = new FileUsage()): Outcome
     {
-        return $this->publish($target, $source, $fortletId, PublicationKind::Page, $page);
+        return $this->publish($target, $source, $fortletId, PublicationKind::Page, $page, $files);
+    }
+
+    /**
+     * Records that the target holds the page's data as it is now, without sending it.
+     */
+    public function confirmPage(Target $target, RecordReference $source, FileUsage $files): void
+    {
+        $this->repository->recordConfirmation($source, $target, $files, $this->now());
     }
 
     /**
@@ -71,7 +81,7 @@ final readonly class Publisher
             } elseif ($entry->isRemoval()) {
                 $this->repository->recordRemoval($sourced->source, $target);
             } elseif ($entry->data !== null) {
-                $this->repository->recordSuccess($sourced->source, $target, $entry->id, $sourced->kind(), $this->json->checksum($entry->data), $this->now());
+                $this->repository->recordSuccess($sourced->source, $target, $entry->id, $sourced->kind(), $this->json->checksum($entry->data), $this->now(), $sourced->files);
             }
         }
 
@@ -81,14 +91,14 @@ final readonly class Publisher
     /**
      * @param array<string, mixed>|\stdClass|\JsonSerializable $data
      */
-    private function publish(Target $target, RecordReference $source, string $fortletId, PublicationKind $kind, array|\stdClass|\JsonSerializable $data): Outcome
+    private function publish(Target $target, RecordReference $source, string $fortletId, PublicationKind $kind, array|\stdClass|\JsonSerializable $data, FileUsage $files = new FileUsage()): Outcome
     {
         $outcome = $kind === PublicationKind::Page
             ? $this->client->publishPage($target, $fortletId, $data)
             : $this->client->publishItem($target, $fortletId, $data);
 
         if ($outcome->isSuccess()) {
-            $this->repository->recordSuccess($source, $target, $fortletId, $kind, $this->json->checksum($data), $this->now());
+            $this->repository->recordSuccess($source, $target, $fortletId, $kind, $this->json->checksum($data), $this->now(), $files);
         } else {
             $this->repository->recordFailure($source, $target, $fortletId, $kind, $outcome, $this->now());
         }

@@ -11,6 +11,7 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Controller\PageActionController;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
@@ -141,6 +142,17 @@ final class PageActionControllerTest extends FunctionalTestCase
         $this->request(self::ADMIN, ['page' => '3', 'target' => 'production', 'action' => 'publish']);
 
         self::assertSame([[3, 'production']], $this->mapper->mapped);
+    }
+
+    #[Test]
+    public function publishRecordsTheFilesThePageUsed(): void
+    {
+        $this->mapper = new RecordingPageMapper($this->get(PageMapper::class));
+        $this->mapper->files = new FileUsage([3], [['tt_content', 12, 'image']]);
+
+        $this->request(self::EDITOR, ['page' => '3', 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertEquals(new FileUsage([3], [['tt_content', 12, 'image']]), $this->get(PublicationRepository::class)->usageOf(new RecordReference('pages', 3), 'preview'));
     }
 
     #[Test]

@@ -10,6 +10,7 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\PageChainReader;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
@@ -223,6 +224,20 @@ final class ScheduledRunTest extends FunctionalTestCase
         self::assertSame(1, $report->published);
         self::assertTrue($this->record(300)?->isPublished());
         self::assertFalse($this->record(300)->isWaiting());
+    }
+
+    #[Test]
+    public function pagePublishedByTheRunRecordsItsFiles(): void
+    {
+        $this->waiting(300, self::STARTS_AT);
+        $this->scheduledRun();
+        $this->at(self::LATER);
+        $this->mapper = new RecordingPageMapper($this->get(PageMapper::class));
+        $this->mapper->files = new FileUsage([5]);
+
+        $this->scheduledRun();
+
+        self::assertSame([5], $this->get(PublicationRepository::class)->usageOf(new RecordReference('pages', 300), 'preview')->files);
     }
 
     #[Test]

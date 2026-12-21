@@ -9,6 +9,7 @@ use Doctrine\DBAL\ParameterType;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
 use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use TYPO3\CMS\Core\Database\Connection;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
@@ -21,6 +22,7 @@ use TYPO3\CMS\Core\Database\ConnectionPool;
 final readonly class PublicationRepository
 {
     public const TABLE = 'tx_fortletpublisher_publication';
+    public const USAGE_TABLE = 'tx_fortletpublisher_file_usage';
 
     public function __construct(
         private ConnectionPool $connectionPool,
@@ -37,6 +39,7 @@ final readonly class PublicationRepository
         PublicationKind $kind,
         string $checksum,
         \DateTimeImmutable $at,
+        FileUsage $files = new FileUsage(),
     ): void {
         $this->write($source, $target, [
             'fortlet_id' => $fortletId,
@@ -47,7 +50,82 @@ final readonly class PublicationRepository
             'failure_kind' => '',
             'failure_message' => '',
             'waits_until' => 0,
+            'confirmed_at' => 0,
         ]);
+        $this->replaceUsage($this->uidOf($source, $target->identifier), $files);
+    }
+
+    /**
+     * A queued job found the published data unchanged: the target holds it as it is now.
+     */
+    public function recordConfirmation(RecordReference $source, Target $target, FileUsage $files, \DateTimeImmutable $at): void
+    {
+        $uid = $this->uidOf($source, $target->identifier);
+        if ($uid === 0) {
+            return;
+        }
+        $this->connection()->update(self::TABLE, ['confirmed_at' => $at->getTimestamp()], ['uid' => $uid]);
+        $this->replaceUsage($uid, $files);
+    }
+
+    /**
+     * The files and file reference fields the recorded publication used.
+     */
+    public function usageOf(RecordReference $source, string $targetIdentifier): FileUsage
+    {
+        $uid = $this->uidOf($source, $targetIdentifier);
+        $rows = $uid === 0 ? [] : $this->connectionPool->getConnectionForTable(self::USAGE_TABLE)
+            ->select(['file', 'ref_table', 'ref_uid', 'ref_field'], self::USAGE_TABLE, ['publication' => $uid])
+            ->fetchAllAssociative();
+        $files = [];
+        $fields = [];
+        foreach ($rows as $row) {
+            $file = (int)self::scalar($row['file'] ?? 0);
+            if ($file > 0) {
+                $files[] = $file;
+            } else {
+                $fields[] = [(string)self::scalar($row['ref_table'] ?? ''), (int)self::scalar($row['ref_uid'] ?? 0), (string)self::scalar($row['ref_field'] ?? '')];
+            }
+        }
+        sort($files);
+        sort($fields);
+
+        return new FileUsage($files, $fields);
+    }
+
+    private function replaceUsage(int $publication, FileUsage $files): void
+    {
+        if ($publication === 0) {
+            return;
+        }
+        $connection = $this->connectionPool->getConnectionForTable(self::USAGE_TABLE);
+        $connection->delete(self::USAGE_TABLE, ['publication' => $publication]);
+        $rows = [];
+        foreach ($files->files as $file) {
+            $rows[] = [$publication, $file, '', 0, ''];
+        }
+        foreach ($files->fields as [$table, $uid, $field]) {
+            $rows[] = [$publication, 0, $table, $uid, $field];
+        }
+        if ($rows !== []) {
+            $connection->bulkInsert(
+                self::USAGE_TABLE,
+                $rows,
+                ['publication', 'file', 'ref_table', 'ref_uid', 'ref_field'],
+                [Connection::PARAM_INT, Connection::PARAM_INT, Connection::PARAM_STR, Connection::PARAM_INT, Connection::PARAM_STR],
+            );
+        }
+    }
+
+    private function uidOf(RecordReference $source, string $targetIdentifier): int
+    {
+        $uid = $this->connection()->select(['uid'], self::TABLE, [
+            'source_table' => $source->table,
+            'source_uid' => $source->uid,
+            'target' => $targetIdentifier,
+        ])->fetchOne();
+
+        return is_numeric($uid) ? (int)$uid : 0;
     }
 
     /**
@@ -136,6 +214,10 @@ final readonly class PublicationRepository
      */
     public function recordRemoval(RecordReference $source, Target $target): void
     {
+        $uid = $this->uidOf($source, $target->identifier);
+        if ($uid > 0) {
+            $this->connectionPool->getConnectionForTable(self::USAGE_TABLE)->delete(self::USAGE_TABLE, ['publication' => $uid]);
+        }
         $this->connection()->delete(self::TABLE, [
             'source_table' => $source->table,
             'source_uid' => $source->uid,
@@ -248,6 +330,7 @@ final readonly class PublicationRepository
         $failedAt = (int)self::scalar($row['failed_at'] ?? 0);
         $failureKind = (string)self::scalar($row['failure_kind'] ?? '');
         $waitsUntil = (int)self::scalar($row['waits_until'] ?? 0);
+        $confirmedAt = (int)self::scalar($row['confirmed_at'] ?? 0);
 
         return new Publication(
             new RecordReference(
@@ -265,6 +348,8 @@ final readonly class PublicationRepository
             $failedAt > 0 ? OutcomeKind::tryFrom($failureKind) : null,
             $failedAt > 0 ? (string)self::scalar($row['failure_message'] ?? '') : '',
             $waitsUntil > 0 ? (new \DateTimeImmutable())->setTimestamp($waitsUntil) : null,
+            $confirmedAt > 0 ? (new \DateTimeImmutable())->setTimestamp($confirmedAt) : null,
+            (int)self::scalar($row['uid'] ?? 0),
         );
     }
 

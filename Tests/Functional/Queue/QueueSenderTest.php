@@ -9,6 +9,7 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
@@ -179,6 +180,36 @@ final class QueueSenderTest extends FunctionalTestCase
         self::assertSame([], $this->client->requests);
         self::assertSame(1, $report->queueSent);
         self::assertSame(1, $this->job($job)->count(EntryState::Sent));
+    }
+
+    #[Test]
+    public function sentPageRecordsItsFiles(): void
+    {
+        $this->mapper = new RecordingPageMapper($this->get(PageMapper::class));
+        $this->mapper->files = new FileUsage([3], [['tt_content', 12, 'image']]);
+        $this->enqueue(QueueAction::Publish, [500 => 0]);
+
+        $this->send();
+
+        self::assertEquals(new FileUsage([3], [['tt_content', 12, 'image']]), $this->get(PublicationRepository::class)->usageOf(new RecordReference('pages', 500), 'preview'));
+    }
+
+    #[Test]
+    public function unchangedPageIsConfirmedWithItsFiles(): void
+    {
+        $this->published(501, (new CanonicalJson())->checksum($this->get(PageMapper::class)->map(501)->document));
+        $this->mapper = new RecordingPageMapper($this->get(PageMapper::class));
+        $this->mapper->files = new FileUsage([4]);
+        $this->enqueue(QueueAction::Publish, [501 => 0]);
+
+        $this->send();
+
+        $publication = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 501), 'preview');
+        self::assertSame([], $this->client->requests);
+        self::assertNotNull($publication);
+        self::assertSame(self::NOW - 3600, $publication->publishedAt?->getTimestamp());
+        self::assertSame(self::NOW, $publication->confirmedAt?->getTimestamp());
+        self::assertSame([4], $this->get(PublicationRepository::class)->usageOf(new RecordReference('pages', 501), 'preview')->files);
     }
 
     #[Test]
