@@ -47,7 +47,9 @@ final readonly class LinkResolver
         }
 
         return match ($resolved['type'] ?? null) {
-            LinkService::TYPE_URL, LinkService::TYPE_EMAIL, LinkService::TYPE_TELEPHONE => $link,
+            LinkService::TYPE_URL, LinkService::TYPE_TELEPHONE => $link,
+            // plain, never encrypted: the Fortlet server protects addresses while rendering
+            LinkService::TYPE_EMAIL => str_starts_with(strtolower($link), 'mailto:') ? $link : 'mailto:' . $link,
             LinkService::TYPE_PAGE => $this->page($resolved, $site),
             LinkService::TYPE_FILE => $this->file($resolved['file'] ?? null, $site, $target),
             default => null,
