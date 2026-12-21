@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Controller;
 
+use Dwenzel\FortletPublisher\Client\BatchEntry;
 use Dwenzel\FortletPublisher\Client\Outcome;
-use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
+use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
+use Dwenzel\FortletPublisher\Mapping\ItemDocument;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
@@ -19,6 +21,8 @@ use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Publication\ReferencedItems;
+use Dwenzel\FortletPublisher\Publication\SourcedEntry;
 use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use Dwenzel\FortletPublisher\Shared\SharedPublisher;
 use Dwenzel\FortletPublisher\Shared\SharedResult;
@@ -59,6 +63,7 @@ final readonly class PageActionController
         private SharedOffer $sharedOffer,
         private SharedPublisher $sharedPublisher,
         private PublicationRepository $publications,
+        private ReferencedItems $referencedItems,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -155,7 +160,7 @@ final readonly class PageActionController
             if ($types instanceof Outcome) {
                 return $this->outcome($language, 'publish', $types, $title, $target);
             }
-            $problems = $this->typeCheck->problems($document->document, $types);
+            $problems = $this->typeCheck->problems($document->document, $types, array_map(static fn(ItemDocument $item): array => $item->document, $document->items));
             if ($problems !== []) {
                 return $this->answer(
                     false,
@@ -165,9 +170,36 @@ final readonly class PageActionController
                 );
             }
         }
-        $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document, $document->files);
+        $due = $this->referencedItems->due($target, $document);
+        if ($due->entries === []) {
+            $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document, $document->files);
 
-        return $this->outcome($language, 'publish', $outcome, $title, $target, $this->leftOut($language, $document->leftOut));
+            return $this->outcome($language, 'publish', $outcome, $title, $target, $this->leftOut($language, $document->leftOut));
+        }
+        // the items first, in one request with the page; the target applies them before the page
+        $result = $this->publisher->batch($target, [
+            ...$due->entries,
+            new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files),
+        ]);
+        $outcome = $result->requestFailure ?? $result->outcomes[count($due->entries)] ?? Outcome::failed(null, 'No result for the page');
+        $failed = [];
+        foreach ($due->entries as $index => $entry) {
+            $itemOutcome = $result->outcomes[$index] ?? null;
+            if ($result->requestFailure === null && $itemOutcome !== null && !$itemOutcome->isSuccess()) {
+                $failed[] = $this->itemName($entry) . ': ' . $itemOutcome->message;
+            }
+        }
+        $itemsNote = $failed === [] ? '' : $this->label($language, 'itemsFailed', [(string)count($failed), implode('; ', $failed)]);
+
+        return $this->outcome($language, 'publish', $outcome, $title, $target, trim($this->leftOut($language, $document->leftOut) . ' ' . $itemsNote), $itemsNote);
+    }
+
+    private function itemName(SourcedEntry $entry): string
+    {
+        $data = $entry->entry->data;
+        $name = is_array($data) ? ($data['name'] ?? null) : null;
+
+        return is_string($name) && $name !== '' ? $name : $entry->entry->id;
     }
 
     /**
@@ -251,7 +283,11 @@ final readonly class PageActionController
         return $this->outcome($language, 'remove', $outcome, $title, $target);
     }
 
-    private function outcome(LanguageService $language, string $action, Outcome $outcome, string $title, Target $target, string $note = ''): ResponseInterface
+    /**
+     * @param string $note added to the message of a success
+     * @param string $failureNote added to the message of a failure
+     */
+    private function outcome(LanguageService $language, string $action, Outcome $outcome, string $title, Target $target, string $note = '', string $failureNote = ''): ResponseInterface
     {
         if ($outcome->isSuccess()) {
             return $this->answer(
@@ -270,6 +306,9 @@ final readonly class PageActionController
             . ' ' . $this->label($language, 'outcome.' . $reason, [$target->label]);
         if ($outcome->message !== '' && $reason !== 'unreachable') {
             $message .= ' ' . $outcome->message;
+        }
+        if ($failureNote !== '') {
+            $message .= ' ' . $failureNote;
         }
 
         return $this->answer(

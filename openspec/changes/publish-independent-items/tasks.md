@@ -9,7 +9,7 @@
 ## 2. Sending items with pages
 
 - [x] 2.1 Add `ReferencedItems::due()`: the items without a publication on the target, with another checksum or with a failure, and whether any was missing. Verify with functional tests over the publication table.
-- [ ] 2.2 Publish button and context menu: send due items and the page in one batch, and report the page's outcome plus item failures. Verify with functional tests using the fake target client: first publication sends item then page; unchanged item not sent; changed item sent; rejected item recorded as failure with the page's answer.
+- [x] 2.2 Publish button and context menu: send due items and the page in one batch, and report the page's outcome plus item failures. Verify with functional tests using the fake target client: first publication sends item then page; unchanged item not sent; changed item sent; rejected item recorded as failure with the page's answer.
 - [ ] 2.3 Queue: plan due items in front of their page in the same chunk, count them toward the batch size, never split a page from its items, plan each item once per run and target. An unchanged page with only changed items sends the items alone; an unchanged page with a missing item is sent with it. Verify with functional tests of `QueueSender`, including a batch size smaller than a page with its items.
 - [ ] 2.4 Scheduled run: pages it publishes or republishes carry their due items, at a `BatchPlan` level before all pages. Verify with functional tests of `ScheduledRun` and a unit test of `BatchPlan`.
 

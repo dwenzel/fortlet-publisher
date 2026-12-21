@@ -20,9 +20,10 @@ final class TypeCheck
      * "itemType" or "slot"; the holder type is set for slots only.
      *
      * @param array<string, mixed> $document
+     * @param list<array<string, mixed>> $items independent items sent with the document
      * @return list<array{string, string, ?string}>
      */
-    public function problems(array $document, TypeList $types): array
+    public function problems(array $document, TypeList $types, array $items = []): array
     {
         $type = $document['type'] ?? null;
         if (!is_string($type)) {
@@ -35,6 +36,7 @@ final class TypeCheck
             $this->slots('page', $type, $document, $types, $problems);
         }
         $this->items($document, $types, $problems);
+        $this->items(['slots' => ['' => $items]], $types, $problems);
 
         return array_values(array_unique($problems, SORT_REGULAR));
     }

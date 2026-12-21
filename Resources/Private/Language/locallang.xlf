@@ -225,6 +225,9 @@
 			<trans-unit id="check.slot" resname="check.slot">
 				<source>the slot "%s" of the type "%s"</source>
 			</trans-unit>
+			<trans-unit id="itemsFailed" resname="itemsFailed">
+				<source>%s records the page refers to could not be published: %s.</source>
+			</trans-unit>
 			<trans-unit id="leftOut" resname="leftOut">
 				<source>%s content elements were not published: %s.</source>
 			</trans-unit>
