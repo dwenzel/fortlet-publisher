@@ -1,0 +1,14 @@
+rootPageId: 610
+base: 'https://items-broken.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 9c1d6e3a-2f47-4b85-a0d9-5e8b7c2f4a16
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/items-broken.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview

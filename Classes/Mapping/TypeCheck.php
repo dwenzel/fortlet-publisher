@@ -95,6 +95,9 @@ final class TypeCheck
                 $this->checkType('item', $typeMapping, $types, $problems);
             }
         }
+        foreach ($mapping->records as $typeMapping) {
+            $this->checkType('item', $typeMapping, $types, $problems);
+        }
 
         return $problems;
     }
@@ -122,7 +125,7 @@ final class TypeCheck
             if (!$types->hasSlot($kind, $type, $name)) {
                 $problems[] = new MappingProblem($slot->location, sprintf('the %s type "%s" has no slot "%s"', $kind, $type, $name));
             }
-            if ($slot->relation !== null) {
+            if ($slot->relation !== null && !$slot->independent) {
                 $this->checkSlots('item', (string)$slot->itemType, $slot->location . '.type', $slot->slots, $types, $problems);
             }
         }

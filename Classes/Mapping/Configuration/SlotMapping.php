@@ -10,6 +10,8 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
  * - column only: content elements of the page in that column (page slots)
  * - parentField, optionally column: content elements that name the holder as parent
  * - relation: records related to the holder through that field, mapped to itemType
+ * - relation with independent: references to the independent items of the related records,
+ *   mapped by the records section of the mapping
  */
 final readonly class SlotMapping
 {
@@ -25,5 +27,6 @@ final readonly class SlotMapping
         public ?string $itemType = null,
         public array $data = [],
         public array $slots = [],
+        public bool $independent = false,
     ) {}
 }
