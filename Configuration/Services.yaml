@@ -91,3 +91,6 @@ services:
     public: true
     arguments:
       $sources: !tagged_iterator fortlet.menu-list-source
+
+  Dwenzel\FortletPublisher\Status\RecordStateResolver:
+    public: true
