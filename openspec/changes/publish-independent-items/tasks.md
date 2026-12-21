@@ -26,6 +26,6 @@
 
 ## 5. Documentation and integration
 
-- [ ] 5.1 Describe `records` and independent slots in the README with a contact example: when items are sent, publishing records on their own, the state, removal by the scheduled run, and that items stay when no page refers to them. Verify by reading it against the specs.
+- [x] 5.1 Describe `records` and independent slots in the README with a contact example: when items are sent, publishing records on their own, the state, removal by the scheduled run, and that items stay when no page refers to them. Verify by reading it against the specs.
 - [ ] 5.2 In the local TYPO3 13.4 installation against the Fortlet test server, once the test server's template set defines the contact types: map the address records and the contact element, publish a page with contacts, publish a changed contact on its own and check that two pages show the change, hide a contact and run the scheduler task. Verify the results on the server.
 - [ ] 5.3 Run `openspec validate publish-independent-items --strict`, PHPStan, unit and functional tests, and confirm all CI jobs pass.

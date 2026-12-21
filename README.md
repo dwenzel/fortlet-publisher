@@ -7,10 +7,11 @@ Fortlet is a frontend server that stores pages and items and renders them with
 a template set. This extension maps TYPO3 content to the page and item types of
 that template set and sends the data, without HTML, to the Fortlet backend API.
 
-Status: early development. Pages can be published one at a time from the page
-tree, the edit form, the page module and the list module, with their content
-as configured in a mapping file per site. Independent records, images and files
-are not published yet.
+Status: early development. Pages can be published one at a time or with their
+subpages, from the page tree, the edit form, the page module and the list
+module, with their content, images and files as configured in a mapping file
+per site. Records that appear on many pages, such as contacts, can be published
+as independent items that pages refer to.
 
 ## Planned features
 
@@ -255,8 +256,9 @@ do not act twice.
 Add the command to the TYPO3 scheduler (task "Execute console commands") or to
 cron, every few minutes: pages change on the target up to one interval after
 their time. The command reports per site and target the pages published,
-removed and republished, the queued entries sent and failed, and every failure with its page and reason; it exits
-with an error code if anything failed.
+removed and republished, the independent items removed, the queued entries sent
+and failed, and every failure with its page or item and reason; it exits with an
+error code if anything failed.
 
 Without the command, pages outside their time window are still refused when
 publishing, but waiting pages are not published and ended pages stay on the
@@ -341,8 +343,7 @@ type. Elements and records are sent in their order.
 Content elements that are hidden, outside their start and end time,
 restricted to user groups, of a type without entry, or in a column no slot is
 fed from are not published, with everything nested in them. The message after
-publishing says how many were left out and why. Images and files are not
-published yet.
+publishing says how many were left out and why.
 
 Items get ids derived from their table and uid, like pages. Elements included
 by another element get ids derived from both, so the same element can appear
@@ -350,6 +351,68 @@ on several pages.
 
 A mapping file that is missing or invalid makes the site's pages not
 publishable; the message names the file and the location of the first problem.
+
+### Independent items
+
+Records that appear on many pages, such as contacts, can be published once as
+independent items, which slots refer to instead of embedding a copy. The
+section `records` maps the records of a table to an item type, with data and
+slots as for content types. A relation slot with `independent: true` then
+holds references to the items of the related records, in their order:
+
+```yaml
+content:
+  types:
+    contact_list:
+      type: contact-list
+      data:
+        headline: header
+      slots:
+        contacts: { relation: tx_contacts, independent: true }   # a relation field to tt_address
+records:
+  tt_address:
+    type: contact
+    data:
+      firstName: first_name
+      lastName: last_name
+      contactEmail:
+        as: object
+        data:
+          url: { field: email, as: link }
+          label: email
+```
+
+A record has the same item, with an id derived from its table and uid,
+wherever it appears, also in included elements. An independent slot takes only
+`relation` and `independent`; type and data come from the table's entry, so a
+record is mapped the same way everywhere. Slots inside a `records` entry may
+embed related records, but not refer to independent items. Related records that
+are hidden, deleted, outside their time window, restricted to user groups, or of
+a table without entry are left out and counted as content elements are. Email
+addresses are sent plain; the Fortlet server protects them while rendering.
+
+**When items are sent.** Publishing a page sends, in the same request and before
+the page, the items it refers to that the target does not hold, that changed
+since their last publication there, or whose last attempt failed. Queued jobs
+and the scheduled command do the same, and send each item only once per run. A
+page whose own data is unchanged is sent again if an item it refers to was
+missing on the target, because the target drops references with the item. An
+item that is rejected is reported, but does not fail the page sent with it.
+
+**On their own.** The edit form and the context menu of a record of a mapped
+table offer publishing its item to each target the editor may publish to, and
+removing it, with its state per target (not published, published, edited,
+failed). A record counts as edited when it, or a file or file reference field
+its item used, changed after the publication. Publishing a record sends its
+item only; the pages that refer to it show the new version without being sent
+again, and their state does not change.
+
+**Removal.** The scheduled command removes, after its publications, the items
+of records that were deleted or hidden, whose end time was reached, or whose
+table has no entry in the mapping file any more. A record waiting for its start
+time stays. A site whose mapping file is missing or invalid has no items
+removed. Items stay on the target when no page refers to them any more, and
+removing a page does not remove its items.
 
 ### Converters
 
