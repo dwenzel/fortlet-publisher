@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Unit\Mapping\Converter;
 
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingParser;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use Dwenzel\FortletPublisher\Mapping\DataMapper;
 use Dwenzel\FortletPublisher\Tests\Unit\Mapping\BuiltInConverters;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Yaml\Yaml;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
 final class ConvertersTest extends TestCase
@@ -77,6 +79,7 @@ final class ConvertersTest extends TestCase
             'no lines' => ['lines', "\n \n", null],
             'flexform value' => ['flexform', $flexForm, 'News', ['path' => 'settings.title']],
             'flexform value converted, from another sheet' => ['flexform', $flexForm, 5, ['path' => 'settings.limit', 'convert' => 'integer']],
+            'flexform value converted with options' => ['flexform', $flexForm, ['five'], ['path' => 'settings.limit', 'convert' => new PropertyMapping('value.convert', null, 'map', ['values' => [5 => 'five'], 'list' => true])]],
             'flexform without the field' => ['flexform', $flexForm, null, ['path' => 'settings.order']],
             'empty flexform' => ['flexform', '', null, ['path' => 'settings.title']],
             'value from a table' => ['map', 25, 'right', ['values' => [0 => 'above', 25 => 'right'], 'default' => 'above']],
@@ -87,6 +90,13 @@ final class ConvertersTest extends TestCase
             'list from a table' => ['map', 4, ['email', 'phone'], ['values' => [0 => [], 4 => ['email', 'phone']]]],
             'empty list from a table leaves the value out' => ['map', 0, null, ['values' => [0 => [], 4 => ['email', 'phone']]]],
             'list as default' => ['map', 9, ['picture'], ['values' => [1 => ['phone']], 'default' => ['picture']]],
+            'list of values' => ['map', '302, 300,999', ['event', 'news'], ['values' => [300 => 'news', 302 => 'event'], 'list' => true]],
+            'list of values with default' => ['map', '302,999', ['event', 'other'], ['values' => [302 => 'event'], 'default' => 'other', 'list' => true]],
+            'list of values that already is a list' => ['map', ['300', 302], ['news', 'event'], ['values' => [300 => 'news', 302 => 'event'], 'list' => true]],
+            'list of values with list entries' => ['map', '1,2', ['a', 'b', 'c'], ['values' => [1 => ['a', 'b'], 2 => 'c'], 'list' => true]],
+            'list of values without entries leaves the value out' => ['map', '999', null, ['values' => [300 => 'news'], 'list' => true]],
+            'empty list of values leaves the value out' => ['map', '', null, ['values' => [300 => 'news'], 'list' => true]],
+            'without list the value is looked up whole' => ['map', '302,300', null, ['values' => [300 => 'news', 302 => 'event']]],
             'text is present' => ['present', '<p>Text</p>', true],
             'empty text is absent' => ['present', '', false],
             'blank text is absent' => ['present', " \n ", false],
@@ -124,7 +134,7 @@ final class ConvertersTest extends TestCase
     {
         $registry = BuiltInConverters::registry();
 
-        self::assertSame(['boolean', 'date', 'flexform', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'lines', 'map', 'number', 'object', 'present', 'siteSetting', 'text'], $registry->names());
+        self::assertSame(['boolean', 'date', 'flexform', 'id', 'ids', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'lines', 'map', 'number', 'object', 'present', 'selection', 'siteSetting', 'text'], $registry->names());
         self::assertTrue($registry->has('text'));
         self::assertFalse($registry->has('markdown'));
         $this->expectException(\InvalidArgumentException::class);
@@ -164,6 +174,117 @@ final class ConvertersTest extends TestCase
             ['the option "default" must be a text, number, boolean or a list of them'],
             $validate(['values' => [1 => 'wide'], 'default' => ['a' => 'b']]),
         );
+        self::assertSame([], $validate(['values' => [1 => 'wide'], 'list' => true]));
+        self::assertSame(['the option "list" is true or false'], $validate(['values' => [1 => 'wide'], 'list' => 'yes']));
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, mixed> $options
+     */
+    private static function selection(array $record, array $options): mixed
+    {
+        $yaml = Yaml::dump(['content' => ['types' => ['list' => ['type' => 'list', 'data' => ['entries' => ['as' => 'selection', ...$options]]]]]]);
+        $mapping = (new MappingParser(BuiltInConverters::registry()))->parse('mapping.yaml', Yaml::parse($yaml));
+
+        return self::map($record, $mapping->contentTypes['list']->data)['entries'] ?? null;
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, mixed>, mixed}>
+     */
+    public static function selections(): array
+    {
+        $flexForm = static fn(array $fields): string => '<?xml version="1.0" encoding="utf-8" standalone="yes" ?><T3FlexForms><data><sheet index="sDEF"><language index="lDEF">'
+            . implode('', array_map(
+                static fn(string $name, string $value): string => sprintf('<field index="%s"><value index="vDEF">%s</value></field>', $name, $value),
+                array_keys($fields),
+                $fields,
+            ))
+            . '</language></sheet></data></T3FlexForms>';
+        $fromFlexForm = static fn(string $path, mixed $convert = 'text'): array => ['field' => 'pi_flexform', 'as' => 'flexform', 'path' => $path, 'convert' => $convert];
+        $types = ['convert' => ['as' => 'map', 'list' => true, 'values' => [300 => 'news', 302 => 'event']]];
+        $limit = [...$fromFlexForm('settings.maxItems', 'integer'), 'otherwise' => 6];
+
+        return [
+            'latest news pages' => [
+                [],
+                ['pick' => 'pages', 'types' => ['value' => 'news'], 'order' => [['property' => 'sortDate', 'direction' => 'desc']], 'limit' => 3],
+                ['pick' => 'pages', 'type' => 'news', 'order' => [['property' => 'sortDate', 'direction' => 'desc']], 'limit' => 3],
+            ],
+            'several types' => [
+                [],
+                ['pick' => 'items', 'types' => ['news', 'event']],
+                ['pick' => 'items', 'type' => ['news', 'event']],
+            ],
+            'limit from a flexform' => [
+                ['pi_flexform' => $flexForm(['settings.maxItems' => '3'])],
+                ['pick' => 'pages', 'types' => ['news'], 'limit' => $limit],
+                ['pick' => 'pages', 'type' => 'news', 'limit' => 3],
+            ],
+            'empty limit uses the fallback' => [
+                ['pi_flexform' => $flexForm(['settings.maxItems' => ''])],
+                ['pick' => 'pages', 'types' => ['news'], 'limit' => $limit],
+                ['pick' => 'pages', 'type' => 'news', 'limit' => 6],
+            ],
+            'types from a list of page types' => [
+                ['pi_flexform' => $flexForm(['settings.pageTypes' => '302'])],
+                ['pick' => 'pages', 'types' => [...$fromFlexForm('settings.pageTypes'), ...$types, 'otherwise' => ['news', 'event']]],
+                ['pick' => 'pages', 'type' => 'event'],
+            ],
+            'no page types use the fallback' => [
+                ['pi_flexform' => $flexForm(['settings.pageTypes' => ''])],
+                ['pick' => 'pages', 'types' => [...$fromFlexForm('settings.pageTypes'), ...$types, 'otherwise' => ['news', 'event']]],
+                ['pick' => 'pages', 'type' => ['news', 'event']],
+            ],
+            'no types leave the selection out' => [
+                ['pi_flexform' => $flexForm(['settings.pageTypes' => ''])],
+                ['pick' => 'pages', 'types' => [...$fromFlexForm('settings.pageTypes'), ...$types]],
+                null,
+            ],
+            'filters, empty ones left out' => [
+                ['pi_flexform' => $flexForm(['settings.categories' => '', 'settings.kind' => 'report']), 'starttime' => 1803889800],
+                ['pick' => 'pages', 'types' => ['news'], 'filter' => [
+                    ['property' => 'categories', 'in' => $fromFlexForm('settings.categories', ['as' => 'lines'])],
+                    ['property' => 'kind', 'equals' => $fromFlexForm('settings.kind')],
+                    ['property' => 'sortDate', 'from' => ['field' => 'starttime', 'as' => 'date', 'format' => 'date']],
+                    ['property' => 'region', 'equals' => ['field' => 'region', 'otherwise' => 'north']],
+                    ['property' => 'topic', 'in' => $fromFlexForm('settings.kind')],
+                ]],
+                ['pick' => 'pages', 'type' => 'news', 'filter' => [
+                    ['property' => 'kind', 'equals' => 'report'],
+                    ['property' => 'sortDate', 'from' => '2027-03-01'],
+                    ['property' => 'region', 'equals' => 'north'],
+                    ['property' => 'topic', 'in' => ['report']],
+                ]],
+            ],
+            'empty limit, offset and below are left out' => [
+                ['pi_flexform' => $flexForm([])],
+                ['pick' => 'pages', 'types' => ['news'], 'limit' => $fromFlexForm('settings.maxItems', 'integer'), 'offset' => $fromFlexForm('settings.offset', 'integer'), 'below' => $fromFlexForm('settings.startingpoint')],
+                ['pick' => 'pages', 'type' => 'news'],
+            ],
+            'offset' => [
+                [],
+                ['pick' => 'pages', 'types' => ['news'], 'offset' => 2],
+                ['pick' => 'pages', 'type' => 'news', 'offset' => 2],
+            ],
+            'below takes the first of several' => [
+                [],
+                ['pick' => 'pages', 'types' => ['news'], 'below' => ['value' => ['first', 'second']]],
+                ['pick' => 'pages', 'type' => 'news', 'below' => 'first'],
+            ],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     * @param array<string, mixed> $options
+     */
+    #[Test]
+    #[DataProvider('selections')]
+    public function selectionsAreBuiltFromTheElement(array $record, array $options, mixed $expected): void
+    {
+        self::assertSame($expected, self::selection($record, $options));
     }
 
     #[Test]

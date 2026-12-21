@@ -36,6 +36,14 @@ final readonly class ConversionContext
     }
 
     /**
+     * Converts a value by a property mapping of its own, with that mapping's converter and options.
+     */
+    public function convertBy(PropertyMapping $property, mixed $value): mixed
+    {
+        return $property->fixed ? $property->value : $this->dataMapping->convert($property->converter, $value, $property, $this);
+    }
+
+    /**
      * Data of another record by the given property mappings.
      *
      * @param array<string, mixed> $record

@@ -428,10 +428,13 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `lines` | a list of the non-empty lines | |
 | `richtext` | markup with resolved links | |
 | `link` | the resolved address of a link field | |
-| `flexform` | a value of a FlexForm field | `path` (field name, e.g. `settings.limit`), `convert` (converter for the value) |
+| `flexform` | a value of a FlexForm field | `path` (field name, e.g. `settings.limit`), `convert` (converter for the value, by name or with options, e.g. `{ as: map, values: {...} }`) |
 | `records` | the related records as a list of objects | `data`: properties of each record |
 | `object` | an object of properties of the same record; reads no field | `data`: its properties, which may again be objects |
-| `map` | the entry of a table for the field's value, compared as text; an entry may be a list | `values`: the table; `default`: for other values (without it, they are left out) |
+| `map` | the entry of a table for the field's value, compared as text; an entry may be a list | `values`: the table; `default`: for other values (without it, they are left out); `list: true`: look up each comma-separated part and give the list of the entries found |
+| `ids` | the Fortlet ids of the related records, in the order of the relation; hidden records left out, translations give the id of their default-language record | `table`: read the value as a comma-separated list of uids of this table, as FlexForms store it |
+| `id` | the first id `ids` gives | as `ids` |
+| `selection` | a selection of pages or items that the target resolves at delivery; reads no field | see [Lists of pages](#lists-of-pages) |
 | `present` | true if the field has a value (not empty, blank or `0`) | |
 | `image` | an object for the first published file reference of the field | `data`: its properties; `sizes`; `cropVariant`; `fileTypes` (see [Images](#images)) |
 | `images` | a list with an object for each published file reference | as `image` |
@@ -473,6 +476,70 @@ then name no field. The `ConversionContext` passed to `convert()` holds the
 record, the site and the target the data is mapped for; its `mapData()` maps
 properties of another record with all converters, images included, for
 example the header data of a section's root page.
+
+### Lists of pages
+
+Lists such as the latest news or events are not published as entries. The
+content element publishes a selection, and the Fortlet server picks the pages
+each time it delivers the page. The list stays current without publishing the
+page that shows it again; it shows the pages published on the target.
+
+```yaml
+content:
+  types:
+    teaser_list:
+      type: teaser-list
+      data:
+        entries:
+          as: selection
+          pick: pages                 # or items
+          types:                      # required
+            field: pi_flexform
+            as: flexform
+            path: settings.pageTypes
+            convert: { as: map, list: true, values: { 300: news, 302: event } }
+            otherwise: [news, event]  # when no page type is selected
+          filter:
+            - property: categories
+              in: { field: pi_flexform, as: flexform, path: settings.categories, convert: { as: ids, table: sys_category } }
+          order:
+            - { property: sortDate, direction: desc }
+          limit: { field: pi_flexform, as: flexform, path: settings.maxItems, convert: integer, otherwise: 6 }
+          below: { field: pi_flexform, as: flexform, path: settings.startingpoint, convert: { as: id, table: pages } }
+```
+
+- `pick` and `order` are written as they are sent. `order` lists properties of
+  the picked pages, each with `direction` `asc` or `desc`.
+- `types`, `limit`, `offset`, `below` and the value of each filter (`equals`,
+  `in`, `from` or `to`) are computed from the element like any property. A
+  number or a list is a fixed value; a text names a field, so a single fixed
+  type is written `{ value: news }`.
+- Each of them may have a fallback, `otherwise`, used when its value is empty.
+  Without one, an empty setting does not restrict: the filter, `limit`,
+  `offset` or `below` is left out. Without types, the whole property is left out.
+- One type is sent as a text, several as a list. Several types need a Fortlet
+  server that accepts a list of types.
+- `below` is a single page with its subtree; of several starting points, the
+  first is used. Starting points without their subtree are not supported.
+- The server orders the pages by properties. Lists picked by hand, which keep
+  their own order, are not selections.
+
+The server leaves out the page that shows the list and keeps to its language.
+The pages a list picks need the properties it filters and orders by, for
+example:
+
+```yaml
+pages:
+  types:
+    '300':
+      type: news
+      data:
+        sortDate: { field: lastUpdated, as: date, format: date }
+        categories: { field: categories, as: ids }
+```
+
+A category gives the same id in the page's `categories` and in the list's
+filter, so `in` matches a page with any of the selected categories.
 
 ### Images
 
@@ -674,19 +741,22 @@ bar and "Publish shared documents to <target>" in the context menu.
 
 ### Checking a mapping
 
-Before a page is sent, its page type, item types and slots are checked
-against the types the target defines; a page using something the target does
-not define is not sent, and the message names it. The console command checks
-a whole mapping file, and with a target also all its types and slots:
+Before a page is sent, its page type, item types and slots, and the types its
+selections pick, are checked against the types the target defines; a page
+using something the target does not define is not sent, and the message names
+it. The console command checks a whole mapping file, and with a target also
+all its types and slots:
 
 ```bash
 vendor/bin/typo3 fortlet:mapping:check <site> [<target>]
 ```
 
-It also computes the shared documents once, for the default language, and the
-menu lists of the site's root page, so a missing translation file or an
-invalid list entry is found before publishing. It ends with a non-zero
-exit code when it finds a problem.
+For selections, the command checks every type they can pick: fixed types, the
+`values` of a `map` the types come from, and the fallback. It also computes the
+shared documents once, for the default language, and the menu lists of the
+site's root page, so a missing translation file or an invalid list entry is
+found before publishing. It ends with a non-zero exit code when it finds a
+problem.
 
 ### Own page mapping
 

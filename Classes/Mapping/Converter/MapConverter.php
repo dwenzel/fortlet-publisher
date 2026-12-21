@@ -9,6 +9,9 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 /**
  * The entry of the option "values" for the field's value, compared as text; otherwise the
  * option "default", or no value.
+ *
+ * With the option "list", the value is a comma-separated list (or a list); each part is
+ * looked up, and the result is the list of the entries found.
  */
 final class MapConverter extends OptionsConverter
 {
@@ -19,7 +22,7 @@ final class MapConverter extends OptionsConverter
 
     protected function options(): array
     {
-        return ['values', 'default'];
+        return ['values', 'default', 'list'];
     }
 
     protected function validateOptions(PropertyMapping $property, ConverterRegistry $converters): array
@@ -34,6 +37,9 @@ final class MapConverter extends OptionsConverter
         $default = $property->option('default');
         if ($default !== null && !self::isResult($default)) {
             $problems[] = 'the option "default" must be a text, number, boolean or a list of them';
+        }
+        if (!is_bool($property->option('list') ?? false)) {
+            $problems[] = 'the option "list" is true or false';
         }
 
         return $problems;
@@ -52,6 +58,29 @@ final class MapConverter extends OptionsConverter
     }
 
     public function convert(mixed $value, PropertyMapping $property, ConversionContext $context): mixed
+    {
+        if ($property->option('list') !== true) {
+            return $this->lookUp($value, $property);
+        }
+        $parts = is_array($value) ? $value : explode(',', is_scalar($value) ? (string)$value : '');
+        $results = [];
+        foreach ($parts as $part) {
+            $part = is_string($part) ? trim($part) : $part;
+            if ($part === '' || $part === null) {
+                continue;
+            }
+            $result = $this->lookUp($part, $property);
+            foreach (is_array($result) ? $result : [$result] as $entry) {
+                if ($entry !== null && $entry !== '') {
+                    $results[] = $entry;
+                }
+            }
+        }
+
+        return $results;
+    }
+
+    private function lookUp(mixed $value, PropertyMapping $property): mixed
     {
         $values = $property->option('values');
         if (is_scalar($value) && is_array($values)) {

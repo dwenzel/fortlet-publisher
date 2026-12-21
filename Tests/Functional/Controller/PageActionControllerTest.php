@@ -380,6 +380,23 @@ final class PageActionControllerTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function typesOfSelectionsAreCheckedAgainstTheTarget(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/lists.csv');
+        $this->client->types = TypeList::fromSummaries([
+            ['kind' => 'page', 'name' => 'page', 'slots' => ['main' => []]],
+            ['kind' => 'page', 'name' => 'news', 'slots' => []],
+            ['kind' => 'item', 'name' => 'teaser-list', 'slots' => []],
+        ]);
+
+        [, $answer] = $this->request(self::ADMIN, ['page' => 703, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertFalse($answer['success']);
+        self::assertStringContainsString('Preview does not define: the page type "event".', $answer['message']);
+        self::assertSame([], $this->client->requests, 'nothing is sent');
+    }
+
+    #[Test]
     public function unreachableTargetWhileReadingTypes(): void
     {
         $this->client->types = Outcome::failed(null, 'Connection refused');

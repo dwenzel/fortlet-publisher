@@ -1,0 +1,18 @@
+rootPageId: 700
+base: 'https://lists.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+  - languageId: 1
+    title: German
+    locale: de_DE.UTF-8
+    base: /de/
+fortletIdNamespace: 2b7c9e14-5a3d-4f61-8c02-9d4e7a1b3f58
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/lists.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview

@@ -15,6 +15,7 @@ final readonly class ItemDocument
      * @param array<string, mixed> $document
      * @param array<string, int> $leftOut number of related records not published, by reason
      * @param FileUsage $files the files and file reference fields the document was mapped from
+     * @param list<array{'page'|'item', string}> $selectionTypes the kinds and names of the types its selections pick
      */
     public function __construct(
         public RecordReference $source,
@@ -23,5 +24,6 @@ final readonly class ItemDocument
         public array $document,
         public array $leftOut = [],
         public FileUsage $files = new FileUsage(),
+        public array $selectionTypes = [],
     ) {}
 }

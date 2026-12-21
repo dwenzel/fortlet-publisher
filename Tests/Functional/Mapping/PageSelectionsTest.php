@@ -1,0 +1,153 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Dwenzel\FortletPublisher\Tests\Functional\Mapping;
+
+use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
+use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\DataMapper;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
+use TYPO3\CMS\Core\Site\SiteFinder;
+use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
+
+final class PageSelectionsTest extends FunctionalTestCase
+{
+    private const NAMESPACE = '2b7c9e14-5a3d-4f61-8c02-9d4e7a1b3f58';
+
+    protected array $testExtensionsToLoad = [
+        'dwenzel/fortlet-publisher',
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Extensions/fortlet_test',
+    ];
+
+    protected array $pathsToLinkInTestInstance = [
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
+    ];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/lists.csv');
+    }
+
+    private function id(string $table, int $uid): string
+    {
+        return $this->get(FortletIdGenerator::class)->forUid(self::NAMESPACE, $table, $uid);
+    }
+
+    /**
+     * @param array<string, mixed> $record
+     */
+    private function convert(string $table, array $record, PropertyMapping $property): mixed
+    {
+        $site = $this->get(SiteFinder::class)->getSiteByIdentifier('lists');
+
+        return $this->get(DataMapper::class)->map($table, $record, ['value' => $property], $site)['value'] ?? null;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function page(int $uid): array
+    {
+        return BackendUtility::getRecord('pages', $uid) ?? [];
+    }
+
+    #[Test]
+    public function categoriesOfAPageWithoutHiddenOnes(): void
+    {
+        self::assertSame(
+            [$this->id('sys_category', 4)],
+            $this->convert('pages', $this->page(701), new PropertyMapping('categories', 'categories', 'ids')),
+        );
+    }
+
+    #[Test]
+    public function translatedCategoryGivesTheIdOfItsDefaultLanguageRecord(): void
+    {
+        self::assertSame(
+            [$this->id('sys_category', 4)],
+            $this->convert('pages', $this->page(702), new PropertyMapping('categories', 'categories', 'ids')),
+        );
+    }
+
+    #[Test]
+    public function uidsOfATableInTheirOrder(): void
+    {
+        self::assertSame(
+            [$this->id('sys_category', 10), $this->id('sys_category', 4)],
+            $this->convert('tt_content', ['list' => '10, 4,9,11,14,99'], new PropertyMapping('categories', 'list', 'ids', ['table' => 'sys_category'])),
+            'hidden, deleted and missing records are left out, a translation and its original give one id',
+        );
+    }
+
+    #[Test]
+    public function uidsOfAMultiTableField(): void
+    {
+        self::assertSame(
+            [$this->id('pages', 701), $this->id('pages', 703)],
+            $this->convert('tt_content', ['list' => 'pages_701,pages_703'], new PropertyMapping('pages', 'list', 'ids', ['table' => 'pages'])),
+        );
+    }
+
+    #[Test]
+    public function firstRecord(): void
+    {
+        self::assertSame(
+            $this->id('pages', 703),
+            $this->convert('tt_content', ['start' => '704,703,701'], new PropertyMapping('start', 'start', 'id', ['table' => 'pages'])),
+            'the hidden page 704 is left out',
+        );
+    }
+
+    #[Test]
+    public function teaserListFromItsFlexForm(): void
+    {
+        $slots = $this->get(PageMapper::class)->map(703)->document['slots'] ?? null;
+
+        self::assertSame([
+            'main' => [
+                [
+                    'id' => $this->id('tt_content', 7031),
+                    'type' => 'teaser-list',
+                    'name' => 'Latest',
+                    'data' => [
+                        'headline' => 'Latest',
+                        'entries' => [
+                            'pick' => 'pages',
+                            'type' => ['event', 'news'],
+                            'filter' => [['property' => 'categories', 'in' => [$this->id('sys_category', 10), $this->id('sys_category', 4)]]],
+                            'order' => [['property' => 'sortDate', 'direction' => 'desc']],
+                            'limit' => 3,
+                            'below' => $this->id('pages', 701),
+                        ],
+                    ],
+                ],
+                [
+                    'id' => $this->id('tt_content', 7032),
+                    'type' => 'teaser-list',
+                    'name' => 'All',
+                    'data' => [
+                        'headline' => 'All',
+                        'entries' => [
+                            'pick' => 'pages',
+                            'type' => ['news', 'event'],
+                            'order' => [['property' => 'sortDate', 'direction' => 'desc']],
+                            'limit' => 6,
+                        ],
+                    ],
+                ],
+            ],
+        ], $slots);
+    }
+
+    #[Test]
+    public function noRecordLeavesThePropertyOut(): void
+    {
+        self::assertNull($this->convert('pages', $this->page(703), new PropertyMapping('categories', 'categories', 'ids')));
+        self::assertNull($this->convert('tt_content', ['start' => ''], new PropertyMapping('start', 'start', 'id', ['table' => 'pages'])));
+        self::assertNull($this->convert('tt_content', ['start' => '9'], new PropertyMapping('start', 'start', 'id', ['table' => 'sys_category'])));
+    }
+}
