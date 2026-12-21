@@ -152,7 +152,7 @@ The extension SHALL provide the converter `object`, which builds an object from 
 - **THEN** its data contains `pageTitle: {headlineH1: {headline: "About us"}}`
 
 ### Requirement: Values from a table
-The extension SHALL provide the converter `map`, which returns the entry of its option `values` for the field's value, otherwise its option `default`; without a matching entry and without `default`, the property SHALL be left out.
+The extension SHALL provide the converter `map`, which returns the entry of its option `values` for the field's value, otherwise its option `default`; without a matching entry and without `default`, the property SHALL be left out. An entry or the default MAY be a list of plain values; an empty list SHALL leave the property out.
 
 #### Scenario: Value from a table
 - **GIVEN** the property "modifier" is mapped from the field `imageorient` as `map` with values `0: above`, `25: right` and default `above`
@@ -163,6 +163,11 @@ The extension SHALL provide the converter `map`, which returns the entry of its 
 - **GIVEN** the property "variant" is mapped as `map` with values `1: wide` and no default
 - **WHEN** an element with the value 2 is published
 - **THEN** its data has no property "variant"
+
+#### Scenario: List as entry
+- **GIVEN** the property "hide" is mapped from the field `layout` as `map` with values `0: []` and `4: [email, phone]`
+- **WHEN** elements with the layouts 4 and 0 are published
+- **THEN** the first has `hide: ["email", "phone"]` and the second has no property "hide"
 
 ### Requirement: Presence of a value
 The extension SHALL provide the converter `present`, which is `true` when the field holds a value other than an empty or blank text or `0`, and `false` otherwise.

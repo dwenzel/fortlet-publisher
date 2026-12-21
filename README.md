@@ -431,7 +431,7 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `flexform` | a value of a FlexForm field | `path` (field name, e.g. `settings.limit`), `convert` (converter for the value) |
 | `records` | the related records as a list of objects | `data`: properties of each record |
 | `object` | an object of properties of the same record; reads no field | `data`: its properties, which may again be objects |
-| `map` | the entry of a table for the field's value, compared as text | `values`: the table; `default`: for other values (without it, they are left out) |
+| `map` | the entry of a table for the field's value, compared as text; an entry may be a list | `values`: the table; `default`: for other values (without it, they are left out) |
 | `present` | true if the field has a value (not empty, blank or `0`) | |
 | `image` | an object for the first published file reference of the field | `data`: its properties; `sizes`; `cropVariant`; `fileTypes` (see [Images](#images)) |
 | `images` | a list with an object for each published file reference | as `image` |
@@ -450,6 +450,10 @@ data:
     as: map
     values: { 0: above, 25: right }
     default: above
+  hide:                             # ["email", "phone"] for 4, nothing for 0
+    field: layout
+    as: map
+    values: { 0: [], 1: [phone], 4: [email, phone] }
   hasText: { field: bodytext, as: present }
 ```
 

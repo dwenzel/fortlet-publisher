@@ -84,6 +84,9 @@ final class ConvertersTest extends TestCase
             'default for a value not in the table' => ['map', 17, 'above', ['values' => [25 => 'right'], 'default' => 'above']],
             'no default leaves the value out' => ['map', 2, null, ['values' => [1 => 'wide']]],
             'table of numbers and booleans' => ['map', 'yes', true, ['values' => ['yes' => true, 'no' => false]]],
+            'list from a table' => ['map', 4, ['email', 'phone'], ['values' => [0 => [], 4 => ['email', 'phone']]]],
+            'empty list from a table leaves the value out' => ['map', 0, null, ['values' => [0 => [], 4 => ['email', 'phone']]]],
+            'list as default' => ['map', 9, ['picture'], ['values' => [1 => ['phone']], 'default' => ['picture']]],
             'text is present' => ['present', '<p>Text</p>', true],
             'empty text is absent' => ['present', '', false],
             'blank text is absent' => ['present', " \n ", false],
@@ -138,6 +141,28 @@ final class ConvertersTest extends TestCase
         self::assertSame(
             ['the option "convert" names a converter other than "flexform"'],
             $flexform->validate(new PropertyMapping('x', 'f', 'flexform', ['path' => 'a', 'convert' => 'flexform']), $registry),
+        );
+    }
+
+    #[Test]
+    public function mapResultsArePlainValuesOrListsOfThem(): void
+    {
+        $registry = BuiltInConverters::registry();
+        $map = $registry->get('map');
+        $validate = static fn(array $options): array => $map->validate(new PropertyMapping('x', 'f', 'map', $options), $registry);
+
+        self::assertSame([], $validate(['values' => [0 => [], 1 => ['phone'], 2 => 'wide', 3 => true], 'default' => ['picture']]));
+        self::assertSame(
+            ['the results in "values" must be texts, numbers, booleans or lists of them'],
+            $validate(['values' => [1 => ['a' => 'phone']]]),
+        );
+        self::assertSame(
+            ['the results in "values" must be texts, numbers, booleans or lists of them'],
+            $validate(['values' => [1 => [['phone']]]]),
+        );
+        self::assertSame(
+            ['the option "default" must be a text, number, boolean or a list of them'],
+            $validate(['values' => [1 => 'wide'], 'default' => ['a' => 'b']]),
         );
     }
 
