@@ -49,4 +49,4 @@
 
   Verify by reading the sections against the specs.
 - [x] 4.2 Run all tests and checks: unit, functional, PHPStan, `openspec validate --strict`.
-- [ ] 4.3 Map a teaser list of the installation in a test site and publish it to a Fortlet test server that supports type lists. Verify that the list on the delivered page shows the expected entries, excludes the page itself, and changes after publishing a newer page of a listed type without publishing the list again.
+- [x] 4.3 Map a teaser list of the installation in a test site and publish it to a Fortlet test server that supports type lists. Verify that the list on the delivered page shows the expected entries, excludes the page itself, and changes after publishing a newer page of a listed type without publishing the list again.
