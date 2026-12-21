@@ -6,15 +6,27 @@ namespace Dwenzel\FortletPublisher\Scheduling;
 
 /**
  * Orders the entries of a run and cuts them into batches, so that dependencies across batches
- * hold: pages above are published before the pages below them, removed pages below are
- * removed before the pages above them.
+ * hold: independent items are published before all pages, which may refer to them; pages above
+ * are published before the pages below them, removed pages below are removed before the pages
+ * above them.
  *
  * @template T
  */
 final class BatchPlan
 {
+    /** @var list<T> */
+    private array $items = [];
+
     /** @var list<array{int, T}> */
     private array $publications = [];
+
+    /**
+     * @param T $entry the publication of an independent item
+     */
+    public function item(mixed $entry): void
+    {
+        $this->items[] = $entry;
+    }
 
     /** @var list<array{int, T}> */
     private array $removals = [];
@@ -47,7 +59,7 @@ final class BatchPlan
         $removals = $this->removals;
         usort($publications, static fn(array $a, array $b): int => $a[0] <=> $b[0]);
         usort($removals, static fn(array $a, array $b): int => $b[0] <=> $a[0]);
-        $entries = array_map(static fn(array $planned): mixed => $planned[1], [...$publications, ...$removals]);
+        $entries = [...$this->items, ...array_map(static fn(array $planned): mixed => $planned[1], [...$publications, ...$removals])];
 
         return array_chunk($entries, $size);
     }

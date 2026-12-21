@@ -45,4 +45,20 @@ final class BatchPlanTest extends TestCase
     {
         self::assertSame([], (new BatchPlan())->batches(50));
     }
+
+    #[Test]
+    public function itemsComeBeforeAllPages(): void
+    {
+        /** @var BatchPlan<string> $plan */
+        $plan = new BatchPlan();
+        $plan->publish(1, 'publish root');
+        $plan->item('publish contact');
+        $plan->remove(2, 'remove offer');
+        $plan->item('publish second contact');
+
+        self::assertSame(
+            [['publish contact', 'publish second contact'], ['publish root', 'remove offer']],
+            $plan->batches(2),
+        );
+    }
 }

@@ -112,6 +112,7 @@ final class ScheduledRunTest extends FunctionalTestCase
                 $this->get(Context::class),
                 $this->get(ReferencedItems::class),
             ),
+            $this->get(ReferencedItems::class),
         );
 
         return $run->run($this->site(), $this->target());

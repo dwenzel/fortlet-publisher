@@ -118,6 +118,7 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
                 $this->get(Context::class),
                 $this->get(ReferencedItems::class),
             ),
+            $this->get(ReferencedItems::class),
         );
         $tester = new CommandTester(new PublishScheduledCommand($this->get(SiteFinder::class), $this->get(TargetRegistry::class), $run));
         $status = $tester->execute($arguments);
