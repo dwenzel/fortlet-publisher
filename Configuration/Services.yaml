@@ -20,6 +20,9 @@ services:
   Dwenzel\FortletPublisher\Publication\Publisher:
     public: true
 
+  Dwenzel\FortletPublisher\Publication\ReferencedItems:
+    public: true
+
   Dwenzel\FortletPublisher\Scheduling\DueSelector:
     public: true
 
