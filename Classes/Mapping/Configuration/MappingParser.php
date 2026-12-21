@@ -35,6 +35,12 @@ use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
  *       slots:
  *         panels: { relation: panels, type: panel, data: { title: title } }
  *     shortcut: { include: records }
+ *     contacts:
+ *       type: contact-list
+ *       slots:
+ *         people: { relation: records, independent: true }
+ * records:
+ *   tx_people: { type: person, data: { name: name, email: email } }
  * shared:
  *   lang: { as: labels, files: ['EXT:site/Resources/Private/Language/locallang.xlf'] }
  * ```
@@ -45,6 +51,7 @@ final class MappingParser
     private const DEFAULT_CONVERTER = 'text';
     public const NAVIGATION_PROPERTIES = ['title', 'hidden', 'position', 'section'];
     private const SHARED_NAME = '/^[A-Za-z0-9_-]+$/';
+    private const TABLE_NAME = '/^[A-Za-z0-9_]+$/';
 
     /** @var list<MappingProblem> */
     private array $problems = [];
@@ -73,7 +80,7 @@ final class MappingParser
         $this->problems = [];
         $this->imageSizes = null;
         $root = $this->map($content, '');
-        $this->unknownKeys($root, ['pages', 'content', 'shared'], '');
+        $this->unknownKeys($root, ['pages', 'content', 'records', 'shared'], '');
 
         $pages = $this->map($root['pages'] ?? [], 'pages');
         $this->unknownKeys($pages, ['default', 'types', 'navigation'], 'pages');
@@ -99,6 +106,14 @@ final class MappingParser
             $contentTypes[(string)$key] = $this->typeMapping($mapping, 'content.types.' . $key, false);
         }
 
+        $records = [];
+        foreach ($this->map($root['records'] ?? [], 'records') as $table => $mapping) {
+            if (preg_match(self::TABLE_NAME, (string)$table) !== 1) {
+                $this->problem('records.' . $table, 'a table name of letters, digits and "_" is required');
+            }
+            $records[(string)$table] = $this->recordMapping($mapping, 'records.' . $table);
+        }
+
         $shared = [];
         foreach ($this->map($root['shared'] ?? [], 'shared') as $name => $document) {
             $shared[(string)$name] = $this->sharedDocument((string)$name, $document, 'shared.' . $name);
@@ -108,7 +123,24 @@ final class MappingParser
             throw new InvalidMappingFile($file, $this->problems);
         }
 
-        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation, $shared, $menus);
+        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation, $shared, $menus, $records);
+    }
+
+    /**
+     * The item type, data and slots of the records of a table. Its slots are fed from relations
+     * and embed what they relate; references from one independent item to another are not supported.
+     */
+    private function recordMapping(mixed $value, string $location): TypeMapping
+    {
+        $mapping = $this->map($value, $location);
+        $this->unknownKeys($mapping, ['type', 'data', 'slots'], $location);
+
+        return new TypeMapping(
+            $location,
+            $this->typeName($mapping['type'] ?? null, $location . '.type'),
+            $this->properties($mapping['data'] ?? [], $location . '.data'),
+            $this->slots($mapping['slots'] ?? [], $location . '.slots', 'record'),
+        );
     }
 
     private function sharedDocument(string $name, mixed $value, string $location): SharedDocumentMapping
@@ -212,7 +244,7 @@ final class MappingParser
     }
 
     /**
-     * @param 'page'|'content'|'relation' $holder
+     * @param 'page'|'content'|'relation'|'record' $holder record: a records entry or a slot inside one
      * @return array<string, SlotMapping>
      */
     private function slots(mixed $value, string $location, string $holder): array
@@ -226,33 +258,54 @@ final class MappingParser
     }
 
     /**
-     * @param 'page'|'content'|'relation' $holder
+     * @param 'page'|'content'|'relation'|'record' $holder
      */
     private function slot(mixed $value, string $location, string $holder): SlotMapping
     {
         $slot = $this->map($value, $location);
+        $independent = $slot['independent'] ?? false;
+        if (!is_bool($independent)) {
+            $this->problem($location . '.independent', 'true or false is expected');
+            $independent = false;
+        }
+        if ($independent && !isset($slot['relation'])) {
+            $this->problem($location . '.independent', 'only a slot fed from a relation can refer to independent items');
+            $independent = false;
+        }
+        if ($independent) {
+            $this->unknownKeys($slot, ['relation', 'independent'], $location);
+            if ($holder === 'record') {
+                $this->problem($location . '.independent', 'the slots of independent items cannot refer to independent items');
+            }
+
+            return new SlotMapping(
+                $location,
+                relation: $this->fieldName($slot['relation'], $location . '.relation'),
+                independent: true,
+            );
+        }
         if (isset($slot['relation'])) {
-            $this->unknownKeys($slot, ['relation', 'type', 'data', 'slots'], $location);
+            $this->unknownKeys($slot, ['relation', 'independent', 'type', 'data', 'slots'], $location);
 
             return new SlotMapping(
                 $location,
                 relation: $this->fieldName($slot['relation'], $location . '.relation'),
                 itemType: $this->typeName($slot['type'] ?? null, $location . '.type'),
                 data: $this->properties($slot['data'] ?? [], $location . '.data'),
-                slots: $this->slots($slot['slots'] ?? [], $location . '.slots', 'relation'),
+                slots: $this->slots($slot['slots'] ?? [], $location . '.slots', $holder === 'record' ? 'record' : 'relation'),
             );
         }
-        if ($holder === 'relation') {
+        if ($holder === 'relation' || $holder === 'record') {
             $this->problem($location, 'a slot of related records is fed from a relation');
 
             return new SlotMapping($location);
         }
         if ($holder === 'page') {
-            $this->unknownKeys($slot, ['column', 'relation', 'type', 'data', 'slots'], $location);
+            $this->unknownKeys($slot, ['column', 'relation', 'independent', 'type', 'data', 'slots'], $location);
 
             return new SlotMapping($location, column: $this->column($slot['column'] ?? null, $location . '.column', true));
         }
-        $this->unknownKeys($slot, ['parentField', 'column', 'relation', 'type', 'data', 'slots'], $location);
+        $this->unknownKeys($slot, ['parentField', 'column', 'relation', 'independent', 'type', 'data', 'slots'], $location);
         if (!isset($slot['parentField'])) {
             $this->problem($location, 'a slot of a content element is fed from a parent field or a relation');
 

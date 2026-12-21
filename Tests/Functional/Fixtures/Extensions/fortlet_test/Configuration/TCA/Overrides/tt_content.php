@@ -18,4 +18,11 @@
             'allowed' => 'tx_fortlettest_contact',
         ],
     ],
+    'tx_test_entries' => [
+        'label' => 'Entries',
+        'config' => [
+            'type' => 'group',
+            'allowed' => 'tx_fortlettest_contact,tx_fortlettest_panel',
+        ],
+    ],
 ]);

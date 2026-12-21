@@ -9,17 +9,19 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
-use Dwenzel\FortletPublisher\Mapping\PageChainReader;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
+use Dwenzel\FortletPublisher\Mapping\PageChainReader;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
+use Dwenzel\FortletPublisher\Scheduling\GoneItems;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
@@ -109,7 +111,10 @@ final class ScheduledRunTest extends FunctionalTestCase
                 $this->get(FortletIdGenerator::class),
                 new CanonicalJson(),
                 $this->get(Context::class),
+                $this->get(ReferencedItems::class),
             ),
+            $this->get(ReferencedItems::class),
+            $this->get(GoneItems::class),
         );
 
         return $run->run($this->site(), $this->target());

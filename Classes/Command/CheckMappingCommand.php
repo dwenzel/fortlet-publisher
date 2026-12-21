@@ -10,6 +10,7 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Mapping\Tca;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Menu\MenuLists;
@@ -85,6 +86,11 @@ final class CheckMappingCommand extends Command
                 }
             } catch (SharedDocumentProblem $problem) {
                 $sharedProblems[] = new MappingProblem($document->location, $problem->getMessage());
+            }
+        }
+        foreach ($mapping->records as $table => $records) {
+            if (!Tca::exists($table)) {
+                $sharedProblems[] = new MappingProblem($records->location, sprintf('there is no table "%s"', $table));
             }
         }
         $root = BackendUtility::getRecord('pages', $site->getRootPageId());

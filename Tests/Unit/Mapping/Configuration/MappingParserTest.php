@@ -227,7 +227,7 @@ final class MappingParserTest extends TestCase
     public function reportsEveryProblemWithItsLocation(): void
     {
         self::assertSame([
-            'colours: unknown key; allowed: pages, content, shared',
+            'colours: unknown key; allowed: pages, content, records, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
             'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flexform, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, siteSetting, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
@@ -428,6 +428,75 @@ final class MappingParserTest extends TestCase
                       - { page: { as: siteSetting, setting: a }, values: { title: Sign language } }
                       - { values: { isPlainLanguage: true } }
                   links: { as: pages }
+            YAML));
+    }
+
+    #[Test]
+    public function readsRecordsAndIndependentSlots(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            content:
+              types:
+                contacts:
+                  type: contact-list
+                  slots:
+                    people: { relation: tx_people, independent: true }
+                    notes: { relation: tx_notes, independent: false, type: note }
+            records:
+              tx_person:
+                type: person
+                data: { name: name }
+                slots:
+                  phones: { relation: phones, type: phone, data: { number: number } }
+            YAML);
+
+        $people = $mapping->forContentType('contacts')?->slots['people'];
+        self::assertNotNull($people);
+        self::assertSame(['tx_people', true, null], [$people->relation, $people->independent, $people->itemType]);
+        self::assertFalse($mapping->forContentType('contacts')?->slots['notes']->independent);
+        $person = $mapping->forTable('tx_person');
+        self::assertNotNull($person);
+        self::assertSame(['person', 'records.tx_person'], [$person->type, $person->location]);
+        self::assertSame('name', $person->data['name']->field);
+        self::assertSame('phone', $person->slots['phones']->itemType);
+        self::assertNull($mapping->forTable('tx_other'));
+    }
+
+    #[Test]
+    public function recordsProblemsAreReported(): void
+    {
+        self::assertSame([
+            'content.types.contacts.slots.people.type: unknown key; allowed: relation, independent',
+            'content.types.contacts.slots.boss.independent: only a slot fed from a relation can refer to independent items',
+            'content.types.contacts.slots.other.independent: true or false is expected',
+            'records.tx_person.color: unknown key; allowed: type, data, slots',
+            'records.tx_person.slots.friends.independent: the slots of independent items cannot refer to independent items',
+            'records.tx_person.slots.phones.slots.owner.independent: the slots of independent items cannot refer to independent items',
+            'records.tx_person.slots.notes: a slot of related records is fed from a relation',
+            'records.tx-bad: a table name of letters, digits and "_" is required',
+            'records.tx-bad.type: a type name of lowercase letters, digits and "-" is required',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                contacts:
+                  type: contact-list
+                  slots:
+                    people: { relation: tx_people, independent: true, type: person }
+                    boss: { parentField: parent, independent: true }
+                    other: { relation: tx_other, independent: yes please, type: other }
+            records:
+              tx_person:
+                type: person
+                color: red
+                slots:
+                  friends: { relation: friends, independent: true }
+                  phones:
+                    relation: phones
+                    type: phone
+                    slots:
+                      owner: { relation: owner, independent: true }
+                  notes: { parentField: parent }
+              tx-bad: {}
             YAML));
     }
 }

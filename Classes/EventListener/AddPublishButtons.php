@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\EventListener;
 
 use Dwenzel\FortletPublisher\Backend\PublishButtons;
+use Dwenzel\FortletPublisher\Backend\RecordPublishButtons;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Log\LoggerInterface;
 use TYPO3\CMS\Backend\Template\Components\ButtonBar;
@@ -16,7 +17,8 @@ use TYPO3\CMS\Core\Page\PageRenderer;
 
 /**
  * Adds the Publish and Unpublish buttons to the header bar of the edit form
- * of a page, the page module and the list module.
+ * of a page, the page module and the list module, and of the edit form of a
+ * record of a table mapped to independent items.
  */
 #[AsEventListener(identifier: 'fortlet-publisher/publish-buttons')]
 final readonly class AddPublishButtons
@@ -25,6 +27,7 @@ final readonly class AddPublishButtons
 
     public function __construct(
         private PublishButtons $publishButtons,
+        private RecordPublishButtons $recordPublishButtons,
         private PageRenderer $pageRenderer,
         private LanguageServiceFactory $languageServiceFactory,
         private LoggerInterface $logger,
@@ -38,12 +41,16 @@ final readonly class AddPublishButtons
             return;
         }
         try {
+            $language = $this->languageServiceFactory->createFromUserPreferences($user);
             $pageUid = $this->publishButtons->pageUid($request);
-            if ($pageUid === null) {
+            $record = $pageUid === null ? $this->recordPublishButtons->editedRecord($request) : null;
+            if ($pageUid !== null) {
+                $new = $this->publishButtons->buttons($pageUid, $user, $language);
+            } elseif ($record !== null) {
+                $new = $this->recordPublishButtons->buttons($record->table, $record->uid, $user, $language);
+            } else {
                 return;
             }
-            $language = $this->languageServiceFactory->createFromUserPreferences($user);
-            $new = $this->publishButtons->buttons($pageUid, $user, $language);
             if ($new === []) {
                 return;
             }

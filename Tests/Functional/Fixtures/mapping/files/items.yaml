@@ -1,0 +1,40 @@
+# Example mapping with independent items, used by the functional tests; the type names are made up.
+pages:
+  default:
+    type: page
+    slots:
+      main: { column: 0 }
+content:
+  types:
+    text:
+      type: text
+      data:
+        headline: header
+    fortlet_contact:
+      type: contact-list
+      data:
+        headline: header
+      slots:
+        people: { relation: tx_test_contacts, independent: true }
+    fortlet_mixed:
+      type: mixed
+      slots:
+        entries: { relation: tx_test_entries, independent: true }
+    shortcut:
+      include: records
+records:
+  tx_fortlettest_contact:
+    type: person
+    data:
+      name: name
+      email: email
+  tt_content:
+    type: block
+    data:
+      headline: header
+    slots:
+      panels:
+        relation: tx_test_panels
+        type: panel
+        data:
+          title: title

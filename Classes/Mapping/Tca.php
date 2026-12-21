@@ -38,6 +38,11 @@ final class Tca
         return is_string($value) && $value !== '' ? $value : null;
     }
 
+    public static function exists(string $table): bool
+    {
+        return self::table($table) !== [];
+    }
+
     public static function int(mixed $value): int
     {
         return is_numeric($value) ? (int)$value : 0;

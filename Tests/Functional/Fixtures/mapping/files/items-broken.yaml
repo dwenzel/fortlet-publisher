@@ -1,0 +1,4 @@
+# A records entry for a table that does not exist.
+records:
+  tx_missing:
+    type: person

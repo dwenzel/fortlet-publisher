@@ -164,4 +164,36 @@ final class CheckMappingCommandTest extends FunctionalTestCase
         self::assertSame(Command::FAILURE, $status);
         self::assertStringContainsString('pages.navigation.menus: Entry 1 of the menu list "partners" cannot be sent: a link needs a title', $display);
     }
+
+    #[Test]
+    public function recordsAreCheckedAgainstTheTarget(): void
+    {
+        $slots = static fn(string ...$names): array => array_fill_keys($names, []);
+        $types = [
+            ['kind' => 'page', 'name' => 'page', 'slots' => $slots('main')],
+            ['kind' => 'item', 'name' => 'text', 'slots' => []],
+            ['kind' => 'item', 'name' => 'contact-list', 'slots' => $slots('people')],
+            ['kind' => 'item', 'name' => 'mixed', 'slots' => $slots('entries')],
+            ['kind' => 'item', 'name' => 'block', 'slots' => $slots('panels')],
+            ['kind' => 'item', 'name' => 'panel', 'slots' => []],
+        ];
+        $this->client->types = TypeList::fromSummaries([...$types, ['kind' => 'item', 'name' => 'person', 'slots' => []]]);
+
+        [$status, $output] = $this->check(['site' => 'items', 'target' => 'preview']);
+        self::assertSame(Command::SUCCESS, $status, $output);
+
+        $this->client->types = TypeList::fromSummaries($types);
+        [$status, $output] = $this->check(['site' => 'items', 'target' => 'preview']);
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('records.tx_fortlettest_contact.type: the target defines no item type "person"', $output);
+    }
+
+    #[Test]
+    public function recordsOfAMissingTable(): void
+    {
+        [$status, $output] = $this->check(['site' => 'items-broken']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('records.tx_missing: there is no table "tx_missing"', $output);
+    }
 }

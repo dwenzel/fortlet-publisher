@@ -99,6 +99,39 @@
 			<trans-unit id="outcome.failed" resname="outcome.failed">
 				<source>%s answered with an error:</source>
 			</trans-unit>
+			<trans-unit id="action.record.publish.success.title" resname="action.record.publish.success.title">
+				<source>Published</source>
+			</trans-unit>
+			<trans-unit id="action.record.publish.success" resname="action.record.publish.success">
+				<source>"%1$s" is published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.record.publish.failure.title" resname="action.record.publish.failure.title">
+				<source>Publishing failed</source>
+			</trans-unit>
+			<trans-unit id="action.record.publish.failure" resname="action.record.publish.failure">
+				<source>"%1$s" could not be published on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.success.title" resname="action.record.remove.success.title">
+				<source>Removed</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.success" resname="action.record.remove.success">
+				<source>"%1$s" is removed from %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.failure.title" resname="action.record.remove.failure.title">
+				<source>Removing failed</source>
+			</trans-unit>
+			<trans-unit id="action.record.remove.failure" resname="action.record.remove.failure">
+				<source>"%1$s" could not be removed from %2$s.</source>
+			</trans-unit>
+			<trans-unit id="refused.recordAccess" resname="refused.recordAccess">
+				<source>You may not access this record.</source>
+			</trans-unit>
+			<trans-unit id="refused.recordOutsideSite" resname="refused.recordOutsideSite">
+				<source>The record does not belong to a site.</source>
+			</trans-unit>
+			<trans-unit id="refused.unmappedTable" resname="refused.unmappedTable">
+				<source>The mapping file of the site does not map records of the table "%s".</source>
+			</trans-unit>
 			<trans-unit id="refused.title" resname="refused.title">
 				<source>Request refused</source>
 			</trans-unit>
@@ -180,6 +213,12 @@
 			<trans-unit id="button.unpublish.title" resname="button.unpublish.title">
 				<source>Remove this page from a Fortlet target</source>
 			</trans-unit>
+			<trans-unit id="button.record.publish.title" resname="button.record.publish.title">
+				<source>Publish this record to a Fortlet target</source>
+			</trans-unit>
+			<trans-unit id="button.record.unpublish.title" resname="button.record.unpublish.title">
+				<source>Remove this record from a Fortlet target</source>
+			</trans-unit>
 			<trans-unit id="button.saveFirst.title" resname="button.saveFirst.title">
 				<source>Unsaved changes</source>
 			</trans-unit>
@@ -195,6 +234,24 @@
 			<trans-unit id="notPublishable.pageTypeNotMapped" resname="notPublishable.pageTypeNotMapped">
 				<source>The mapping file %s has neither a mapping for this page type nor a default.</source>
 			</trans-unit>
+			<trans-unit id="notPublishable.recordNotFound" resname="notPublishable.recordNotFound">
+				<source>Record %s of %s does not exist.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.recordNotMapped" resname="notPublishable.recordNotMapped">
+				<source>The mapping file %s does not map the records of %s.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.recordWithoutMapping" resname="notPublishable.recordWithoutMapping">
+				<source>The site has no mapping file for the records of %s.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.record.hidden" resname="notPublishable.record.hidden">
+				<source>Hidden records are not published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.record.scheduled" resname="notPublishable.record.scheduled">
+				<source>Records outside their start and end time are not published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.record.restricted" resname="notPublishable.record.restricted">
+				<source>Records restricted to user groups are not published.</source>
+			</trans-unit>
 			<trans-unit id="check.missing" resname="check.missing">
 				<source>%s does not define: %s.</source>
 			</trans-unit>
@@ -206,6 +263,9 @@
 			</trans-unit>
 			<trans-unit id="check.slot" resname="check.slot">
 				<source>the slot "%s" of the type "%s"</source>
+			</trans-unit>
+			<trans-unit id="itemsFailed" resname="itemsFailed">
+				<source>%s records the page refers to could not be published: %s.</source>
 			</trans-unit>
 			<trans-unit id="leftOut" resname="leftOut">
 				<source>%s content elements were not published: %s.</source>

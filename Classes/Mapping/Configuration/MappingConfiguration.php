@@ -15,6 +15,7 @@ final readonly class MappingConfiguration
      * @param array<string, PropertyMapping>|null $navigation by navigation property; null when not configured
      * @param array<string, SharedDocumentMapping> $shared shared documents by name
      * @param array<string, MenuListMapping> $menus menu lists by name
+     * @param array<string, TypeMapping> $records independent items by table
      */
     public function __construct(
         public string $file,
@@ -24,6 +25,7 @@ final readonly class MappingConfiguration
         public ?array $navigation = null,
         public array $shared = [],
         public array $menus = [],
+        public array $records = [],
     ) {}
 
     public function forPageType(int|string $pageType): ?TypeMapping
@@ -34,6 +36,14 @@ final readonly class MappingConfiguration
     public function forContentType(string $contentType): ?TypeMapping
     {
         return $this->contentTypes[$contentType] ?? null;
+    }
+
+    /**
+     * The mapping of the records of a table that are published as independent items.
+     */
+    public function forTable(string $table): ?TypeMapping
+    {
+        return $this->records[$table] ?? null;
     }
 
     /**

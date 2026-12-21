@@ -17,7 +17,9 @@ use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
+use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
 use Dwenzel\FortletPublisher\Tests\Support\RecordingPageMapper;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -96,6 +98,7 @@ final class PageActionControllerTest extends FunctionalTestCase
             new SharedOffer($this->get(SiteFinder::class), $this->get(MappingRegistry::class)),
             new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client),
             $this->get(PublicationRepository::class),
+            new ReferencedItems($this->get(PublicationRepository::class), new CanonicalJson()),
         );
         $response = $controller->handle(
             (new ServerRequest('https://www.example.org/typo3/ajax/fortlet-publisher/page', 'POST'))->withParsedBody($body),
@@ -457,5 +460,95 @@ final class PageActionControllerTest extends FunctionalTestCase
         self::assertSame(400, $status);
         self::assertStringContainsString("from the site's root page", $json['message']);
         self::assertSame([], $this->client->requests);
+    }
+
+    /**
+     * @return list<array{string, string}> operation and id of each request
+     */
+    private function operations(): array
+    {
+        return array_map(static fn(array $request): array => [$request[0], $request[2]], $this->client->requests);
+    }
+
+    private function contactId(int $uid): string
+    {
+        return $this->get(FortletIdGenerator::class)->forUid('2b7e4c91-5d3a-4f08-8c6e-1a9f3d7b5e24', 'tx_fortlettest_contact', $uid);
+    }
+
+    private function itemTypes(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/items.csv');
+        $this->client->types = TypeList::fromSummaries([
+            ['kind' => 'page', 'name' => 'page', 'slots' => ['main' => []]],
+            ['kind' => 'item', 'name' => 'contact-list', 'slots' => ['people' => []]],
+            ['kind' => 'item', 'name' => 'mixed', 'slots' => ['entries' => []]],
+            ['kind' => 'item', 'name' => 'person', 'slots' => []],
+        ]);
+    }
+
+    private function itemsPageId(int $uid): string
+    {
+        return $this->get(FortletIdGenerator::class)->forUid('2b7e4c91-5d3a-4f08-8c6e-1a9f3d7b5e24', 'pages', $uid);
+    }
+
+    #[Test]
+    public function itemsAreSentBeforeThePageThatRefersToThem(): void
+    {
+        $this->itemTypes();
+
+        [, $json] = $this->request(self::ADMIN, ['page' => '601', 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertTrue($json['success'], $json['message']);
+        self::assertSame([
+            ['batch:publishItem', $this->contactId(12)],
+            ['batch:publishItem', $this->contactId(11)],
+            ['batch:publishPage', $this->itemsPageId(601)],
+        ], $this->operations());
+        self::assertSame(1, $this->client->batches);
+        $ada = $this->get(PublicationRepository::class)->find(new RecordReference('tx_fortlettest_contact', 11), 'preview');
+        self::assertNotNull($ada);
+        self::assertSame(PublicationKind::Item, $ada->kind);
+        self::assertTrue($ada->isPublished());
+    }
+
+    #[Test]
+    public function unchangedItemsAreNotSentAgainAndChangedOnesAre(): void
+    {
+        $this->itemTypes();
+        $this->request(self::ADMIN, ['page' => '601', 'target' => 'preview', 'action' => 'publish']);
+        $this->client->requests = [];
+
+        $this->request(self::ADMIN, ['page' => '602', 'target' => 'preview', 'action' => 'publish']);
+        self::assertSame([['publishPage', $this->itemsPageId(602)]], $this->operations(), 'Ada and Grace are on the target');
+
+        $this->client->requests = [];
+        $this->getConnectionPool()->getConnectionForTable('tx_fortlettest_contact')
+            ->update('tx_fortlettest_contact', ['email' => 'ada@example.com'], ['uid' => 11]);
+        $this->request(self::ADMIN, ['page' => '602', 'target' => 'preview', 'action' => 'publish']);
+        self::assertSame([
+            ['batch:publishItem', $this->contactId(11)],
+            ['batch:publishPage', $this->itemsPageId(602)],
+        ], $this->operations());
+    }
+
+    #[Test]
+    public function aRejectedItemIsReportedWithThePagesAnswer(): void
+    {
+        $this->itemTypes();
+        $this->client->willAnswer(
+            Outcome::rejected(400, 'email is invalid'),
+            Outcome::success(201),
+            Outcome::rejected(400, 'a reference does not resolve'),
+        );
+
+        [, $json] = $this->request(self::ADMIN, ['page' => '601', 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertFalse($json['success']);
+        self::assertStringContainsString('a reference does not resolve', $json['message']);
+        self::assertStringContainsString('Grace: email is invalid', $json['message']);
+        $grace = $this->get(PublicationRepository::class)->find(new RecordReference('tx_fortlettest_contact', 12), 'preview');
+        self::assertNotNull($grace);
+        self::assertTrue($grace->hasFailure());
+        self::assertFalse($grace->isPublished());
     }
 }

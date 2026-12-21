@@ -1,9 +1,10 @@
 /**
  * Context menu actions of the Fortlet Publisher: publish or remove one page
  * on one target, or publish the site's shared documents, and show the outcome;
- * or open the dialog to queue a page with its subpages.
+ * or open the dialog to queue a page with its subpages; or publish or remove
+ * the item of a record.
  */
-import { sendPageAction } from '@dwenzel/fortlet-publisher/page-action.js';
+import { sendPageAction, sendRecordAction } from '@dwenzel/fortlet-publisher/page-action.js';
 import { openQueueDialog } from '@dwenzel/fortlet-publisher/queue-dialog.js';
 
 class ContextMenuActions {
@@ -25,6 +26,14 @@ class ContextMenuActions {
 
   removeTree(table, uid, dataset) {
     return openQueueDialog(uid, dataset.target, dataset.action);
+  }
+
+  publishRecord(table, uid, dataset) {
+    return sendRecordAction(table, uid, dataset.target, dataset.action);
+  }
+
+  removeRecord(table, uid, dataset) {
+    return sendRecordAction(table, uid, dataset.target, dataset.action);
   }
 }
 

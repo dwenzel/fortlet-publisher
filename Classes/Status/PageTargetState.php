@@ -7,7 +7,7 @@ namespace Dwenzel\FortletPublisher\Status;
 use Dwenzel\FortletPublisher\Publication\Publication;
 
 /**
- * The state of one page on one target, with the record it is derived from.
+ * The state of one page, or the item of one record, on one target, with the publication it is derived from.
  */
 final readonly class PageTargetState
 {

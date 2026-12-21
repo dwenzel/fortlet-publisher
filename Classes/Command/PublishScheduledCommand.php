@@ -100,7 +100,7 @@ final class PublishScheduledCommand extends Command
                 $skipped[] = sprintf('%s: another run is in progress, skipped.', $where);
                 continue;
             }
-            $rows[] = [$site->getIdentifier(), $report->target->label, $report->published, $report->removed, $report->republished, $report->queueSent, $report->queueFailed, count($report->failures)];
+            $rows[] = [$site->getIdentifier(), $report->target->label, $report->published, $report->removed, $report->republished, $report->removedItems, $report->queueSent, $report->queueFailed, count($report->failures)];
             foreach ($report->failures as [$page, $reason]) {
                 $failures[] = sprintf('%s: %s: %s', $where, $page, $reason);
             }
@@ -109,7 +109,7 @@ final class PublishScheduledCommand extends Command
             }
         }
         if ($rows !== []) {
-            $io->table(['Site', 'Target', 'Published', 'Removed', 'Republished', 'Queue sent', 'Queue failed', 'Failed'], $rows);
+            $io->table(['Site', 'Target', 'Published', 'Removed', 'Republished', 'Removed items', 'Queue sent', 'Queue failed', 'Failed'], $rows);
         }
         if ($skipped !== []) {
             $io->note($skipped);

@@ -70,7 +70,7 @@ content:
 - **After the page's collection is closed:** `ConfiguredPageMapper` maps each referenced record with a new `ItemMapper`, in a collection of its own.
 - **Why:** collections are nested and receive every report. Mapping the items inside the page's collection would record their files for the page, and an image change in a contact would then mark every page that shows it as edited. The spec says it must not.
 - **Result:** `ItemMapper::map(table, uid|record, site, target)` returns an `ItemDocument` (source, fortletId, document, files). Its document is `{ id, type, name?, data?, slots? }`.
-- **Shared code:** `ContentTreeBuilder` and `ItemMapper` share the code that builds an item from a record. It is extracted from `ContentTreeBuilder::item()`, so embedded and independent items are mapped by the same rules.
+- **Shared code:** `ItemMapper` calls `ContentTreeBuilder::record()`, which builds the item with the same code as embedded items (`item()`), so both are mapped by the same rules.
 - **`PageDocument`** gets `public array $items = []` (list of `ItemDocument`). The default keeps own page mappers working.
 
 ### Which items are sent
@@ -113,7 +113,7 @@ How the callers use it:
 - is hidden, or its end time is reached, using the table's `enablecolumns`;
 - belongs to a table that has no `records` entry any more.
 
-It runs one query per table with publications, with the uids in chunks.
+It runs one query per table with publications, with the uids in chunks. A site whose mapping file is missing or invalid has no gone items, so that a broken file does not remove every item.
 
 The scheduled run adds these removals after all publications, so pages that drop the reference are written first, and counts them as `REMOVED_ITEMS` in the report. Start times and user groups are not reasons: a record waiting for its start time stays until it is replaced.
 

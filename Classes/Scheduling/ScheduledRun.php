@@ -10,11 +10,13 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageChainReader;
+use Dwenzel\FortletPublisher\Mapping\PageDocument;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\Publication;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
+use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Publication\SourcedEntry;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
@@ -53,6 +55,8 @@ final readonly class ScheduledRun
         private ExtensionConfiguration $extensionConfiguration,
         private Context $context,
         private QueueSender $queueSender,
+        private ReferencedItems $referencedItems,
+        private GoneItems $goneItems,
     ) {}
 
     public function run(Site $site, Target $target): RunReport
@@ -94,9 +98,17 @@ final readonly class ScheduledRun
 
     private function act(Site $site, Target $target, DueWork $work, RunReport $report): void
     {
-        /** @var BatchPlan<array{SourcedEntry, RunReport::*}> $plan entries with what the report counts */
+        /** @var BatchPlan<array{SourcedEntry, RunReport::*|null}> $plan entries with what the report counts; items count nothing */
         $plan = new BatchPlan();
         $waiting = [];
+        $planned = [];
+        $withItems = function (PageDocument $document) use ($plan, $target, &$planned): void {
+            $due = $this->referencedItems->due($target, $document, $planned);
+            $planned = [...$planned, ...$due->planned];
+            foreach ($due->entries as $entry) {
+                $plan->item([$entry, null]);
+            }
+        };
 
         foreach ($work->waiting as $publication) {
             $uid = $publication->source->uid;
@@ -114,6 +126,7 @@ final readonly class ScheduledRun
                 continue;
             }
             $waiting[$uid] = true;
+            $withItems($document);
             $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files), RunReport::PUBLISHED]);
         }
 
@@ -129,8 +142,13 @@ final readonly class ScheduledRun
                 continue;
             }
             if ($this->json->checksum($document->document) !== $publication->checksum) {
+                $withItems($document);
                 $plan->publish($this->depth($site, $uid), [new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files), RunReport::REPUBLISHED]);
             }
+        }
+
+        foreach ($this->goneItems->select($site, $target->identifier) as $publication) {
+            $plan->removeItem([new SourcedEntry($publication->source, BatchEntry::removeItem($publication->fortletId)), RunReport::REMOVED_ITEMS]);
         }
 
         foreach ($plan->batches($this->batchSize()) as $chunk) {
@@ -142,10 +160,12 @@ final readonly class ScheduledRun
                 $outcome = $result->outcomes[$index] ?? $result->requestFailure;
                 $uid = $sourced->source->uid;
                 if ($outcome !== null && $outcome->isSuccess()) {
-                    $report->count($counter);
+                    if ($counter !== null) {
+                        $report->count($counter);
+                    }
                     continue;
                 }
-                $report->fail($this->title($uid), $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result');
+                $report->fail($counter === null || $counter === RunReport::REMOVED_ITEMS ? 'item ' . $sourced->entry->id : $this->title($uid), $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result');
                 if ($result->requestFailure === null && isset($waiting[$uid])) {
                     // rejected by the target: the editor has to act; a failed request is tried again
                     $this->repository->endWait($sourced->source, $target->identifier);

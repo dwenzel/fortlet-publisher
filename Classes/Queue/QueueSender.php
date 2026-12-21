@@ -15,6 +15,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Publication\SourcedEntry;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
@@ -40,6 +41,7 @@ final readonly class QueueSender
         private FortletIdGenerator $idGenerator,
         private CanonicalJson $json,
         private Context $context,
+        private ReferencedItems $referencedItems,
     ) {}
 
     /**
@@ -51,12 +53,14 @@ final readonly class QueueSender
         foreach ($this->queue->queued($target->siteIdentifier, $target->identifier) as $entry) {
             $byJob[$entry->job][] = $entry;
         }
+        // independent items planned in this run, with whether the target did not hold them
+        $planned = [];
         foreach ($byJob as $entries) {
             if ($entries[0]->action === QueueAction::Remove) {
                 // pages below before the pages above them
                 usort($entries, static fn(JobEntry $a, JobEntry $b): int => $b->level <=> $a->level);
             }
-            if (!$this->sendJob($target, $entries, $report, $batchSize)) {
+            if (!$this->sendJob($target, $entries, $report, $batchSize, $planned)) {
                 break;
             }
         }
@@ -65,35 +69,54 @@ final readonly class QueueSender
     }
 
     /**
+     * A page with the items it refers to stays in one batch request; the batch size counts both.
+     *
      * @param list<JobEntry> $entries in the order to send
      * @param positive-int $batchSize
+     * @param array<string, bool> $planned
      * @return bool false if a batch request failed as a whole
      */
-    private function sendJob(Target $target, array $entries, RunReport $report, int $batchSize): bool
+    private function sendJob(Target $target, array $entries, RunReport $report, int $batchSize, array &$planned): bool
     {
-        /** @var list<array{JobEntry, SourcedEntry}> $batch */
+        /** @var list<array{JobEntry, non-empty-list<SourcedEntry>, bool}> $batch */
         $batch = [];
+        $size = 0;
         foreach ($entries as $entry) {
-            $planned = $entry->action === QueueAction::Publish ? $this->publication($target, $entry, $report) : $this->removal($target, $entry, $report);
-            if ($planned === null) {
+            $unit = $entry->action === QueueAction::Publish
+                ? $this->publication($target, $entry, $report, $planned)
+                : $this->removal($target, $entry, $report);
+            if ($unit === null) {
                 continue;
             }
-            $batch[] = [$entry, $planned];
-            if (count($batch) >= $batchSize) {
-                if (!$this->sendBatch($target, $batch, $report)) {
+            if ($batch !== [] && $size + count($unit[1]) > $batchSize) {
+                if (!$this->sendBatch($target, $batch, $report, $planned)) {
                     return false;
                 }
                 $batch = [];
+                $size = 0;
+            }
+            $batch[] = $unit;
+            $size += count($unit[1]);
+            if ($size >= $batchSize) {
+                if (!$this->sendBatch($target, $batch, $report, $planned)) {
+                    return false;
+                }
+                $batch = [];
+                $size = 0;
             }
         }
 
-        return $batch === [] || $this->sendBatch($target, $batch, $report);
+        return $batch === [] || $this->sendBatch($target, $batch, $report, $planned);
     }
 
     /**
-     * The batch entry publishing the page, or null if the entry is settled without a request.
+     * What to send for the entry: the due items the page refers to, followed by the page unless
+     * it is unchanged on the target; null if the entry is settled without a request.
+     *
+     * @param array<string, bool> $planned
+     * @return array{JobEntry, non-empty-list<SourcedEntry>, bool}|null the entry, what to send, and whether the page is part of it
      */
-    private function publication(Target $target, JobEntry $entry, RunReport $report): ?SourcedEntry
+    private function publication(Target $target, JobEntry $entry, RunReport $report, array &$planned): ?array
     {
         $source = new RecordReference('pages', $entry->page);
         try {
@@ -108,22 +131,30 @@ final readonly class QueueSender
 
             return null;
         }
+        $due = $this->referencedItems->due($target, $document, $planned);
+        $planned = [...$planned, ...$due->planned];
         $recorded = $this->publications->find($source, $target->identifier);
-        if ($recorded !== null && $recorded->isPublished() && !$recorded->hasFailure()
+        if (!$due->missing && $recorded !== null && $recorded->isPublished() && !$recorded->hasFailure()
             && $recorded->checksum === $this->json->checksum($document->document)) {
             $this->publisher->confirmPage($target, $document->source, $document->files);
-            $this->settle($entry, EntryState::Sent, $report);
+            if ($due->entries === []) {
+                $this->settle($entry, EntryState::Sent, $report);
 
-            return null;
+                return null;
+            }
+
+            return [$entry, $due->entries, false];
         }
 
-        return new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files);
+        return [$entry, [...$due->entries, new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files)], true];
     }
 
     /**
      * The batch entry removing the page, or null if the entry is settled without a request.
+     *
+     * @return array{JobEntry, non-empty-list<SourcedEntry>, bool}|null
      */
-    private function removal(Target $target, JobEntry $entry, RunReport $report): ?SourcedEntry
+    private function removal(Target $target, JobEntry $entry, RunReport $report): ?array
     {
         $source = new RecordReference('pages', $entry->page);
         $recorded = $this->publications->find($source, $target->identifier);
@@ -136,36 +167,69 @@ final readonly class QueueSender
             return null;
         }
 
-        return new SourcedEntry($source, BatchEntry::removePage($recorded->fortletId));
+        return [$entry, [new SourcedEntry($source, BatchEntry::removePage($recorded->fortletId))], true];
     }
 
     /**
-     * @param non-empty-list<array{JobEntry, SourcedEntry}> $batch
+     * An entry with its page counts as sent if the page succeeded; an entry with items only if
+     * all of them did.
+     *
+     * @param non-empty-list<array{JobEntry, non-empty-list<SourcedEntry>, bool}> $batch
+     * @param array<string, bool> $planned
      * @return bool false if the request failed as a whole
      */
-    private function sendBatch(Target $target, array $batch, RunReport $report): bool
+    private function sendBatch(Target $target, array $batch, RunReport $report, array &$planned): bool
     {
         // A job cancelled during the run stops with the next batch.
-        $queued = $this->queue->stillQueued(array_map(static fn(array $planned): int => $planned[0]->uid, $batch));
-        $batch = array_values(array_filter($batch, static fn(array $planned): bool => in_array($planned[0]->uid, $queued, true)));
-        if ($batch === []) {
+        $queued = $this->queue->stillQueued(array_map(static fn(array $unit): int => $unit[0]->uid, $batch));
+        $kept = [];
+        foreach ($batch as $unit) {
+            if (in_array($unit[0]->uid, $queued, true)) {
+                $kept[] = $unit;
+                continue;
+            }
+            foreach ($unit[1] as $sourced) {
+                unset($planned[$sourced->entry->id]);
+            }
+        }
+        if ($kept === []) {
             return true;
         }
-        $result = $this->publisher->batch($target, array_map(static fn(array $planned): SourcedEntry => $planned[1], $batch));
+        $result = $this->publisher->batch($target, array_merge(...array_map(static fn(array $unit): array => $unit[1], $kept)));
         if ($result->requestFailure !== null) {
             $report->requestFailed = true;
 
             return false;
         }
         $sent = [];
-        foreach ($batch as $index => [$entry]) {
-            $outcome = $result->outcomes[$index] ?? null;
-            if ($outcome !== null && $outcome->isSuccess()) {
+        $index = 0;
+        foreach ($kept as [$entry, $sourced, $withPage]) {
+            $outcomes = [];
+            foreach ($sourced as $ignored) {
+                $outcomes[] = $result->outcomes[$index++] ?? null;
+            }
+            if ($withPage) {
+                // a failed item does not fail the page sent with it, but it is reported
+                foreach (array_slice($outcomes, 0, -1) as $position => $outcome) {
+                    if ($outcome !== null && !$outcome->isSuccess()) {
+                        $report->fail('item ' . $sourced[$position]->entry->id, $outcome->kind->value . ': ' . $outcome->message);
+                    }
+                }
+            }
+            $decisive = $withPage ? [$outcomes[array_key_last($outcomes)]] : $outcomes;
+            $failure = null;
+            foreach ($decisive as $outcome) {
+                if ($outcome === null || !$outcome->isSuccess()) {
+                    $failure = $outcome;
+                    break;
+                }
+            }
+            if ($failure === null && !in_array(null, $decisive, true)) {
                 $sent[] = $entry->uid;
                 $report->queueSent++;
                 continue;
             }
-            $this->settle($entry, EntryState::Failed, $report, $outcome !== null ? $outcome->kind->value . ': ' . $outcome->message : 'no result', true);
+            $this->settle($entry, EntryState::Failed, $report, $failure !== null ? $failure->kind->value . ': ' . $failure->message : 'no result', true);
         }
         $this->queue->mark($sent, EntryState::Sent, $this->now(), '', true);
 
