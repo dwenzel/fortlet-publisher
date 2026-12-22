@@ -41,6 +41,13 @@ composer require dwenzel/fortlet-publisher
 
 Extension key: `fortlet_publisher`
 
+After installing or updating the extension, set it up so that its database
+tables (publications, queue, cache of file digests) exist:
+
+```bash
+vendor/bin/typo3 extension:setup -e fortlet_publisher
+```
+
 ## Configuration
 
 ### Targets
@@ -125,8 +132,9 @@ the reason: refused as too large or as a type the server does not allow, the
 content did not match, the file could not be read, or the request failed. The
 other entries of a batch are sent.
 
-The digest of a file is kept in the cache `fortlet_publisher_digests` and
-computed again only when the file changed. After flushing the caches, the
+The digest of a file is kept in the cache `fortlet_publisher_digests` (its
+tables are created by `extension:setup`) and computed again only when the file
+changed. After flushing the caches, the
 first publication reads every file again.
 
 To move a target from a file host to uploads: update its server, set
