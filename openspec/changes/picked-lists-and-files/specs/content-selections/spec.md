@@ -20,7 +20,7 @@ The extension SHALL provide the converter `selection`, which reads no field and 
 ## ADDED Requirements
 
 ### Requirement: Picked entries
-The option `ids` of `selection` SHALL be computed from the element's record like any property and SHALL send the picked pages or items as a list of ids, in the order the editor gave them. A selection with `ids` SHALL NOT have `order`, `filter` or `below`; it MAY have `types` and `limit`. An empty `ids` without fallback SHALL leave the property out. Picked entries SHALL be referenced, not copied.
+The option `ids` of `selection` SHALL be computed from the element's record like any property and SHALL send the picked pages or items as a list of ids, in the order the editor gave them. A selection with `ids` SHALL NOT have `order`, `filter` or `below`; it MAY have `types` and `limit`. An empty `ids` without fallback SHALL leave the whole property out, also when the selection has `types`. Picked entries SHALL be referenced, not copied.
 
 #### Scenario: Teaser list of picked pages
 - **GIVEN** the property "entries" is mapped as `selection` with `pick: pages` and `ids: { field: selected_pages, as: ids, translated: true }`
@@ -35,6 +35,11 @@ The option `ids` of `selection` SHALL be computed from the element's record like
 #### Scenario: Nothing picked
 - **WHEN** an element whose relation field is empty is published
 - **THEN** its data has no property for the selection
+
+#### Scenario: Nothing picked, with a type
+- **GIVEN** a selection with `ids` from a relation field and the fixed type `article`
+- **WHEN** an element whose picked pages are all hidden is published
+- **THEN** its data has no property for the selection, not a selection of every `article` page
 
 #### Scenario: Ordering with picked entries
 - **WHEN** a mapping file maps a selection with `ids` and `order`, `filter` or `below`

@@ -10,11 +10,11 @@
   Verify with parser tests for "Invalid options" and "Ordering with picked entries".
 - [ ] 1.2 In `SelectionConverter`:
   - compute `ids` as a list of ids, sent under `ids` in the relation's order;
-  - leave the property out when the list is empty and has no fallback;
+  - leave the whole property out when the list is empty and has no fallback, also with `types`;
   - send no `type` and record no types without `types`;
   - keep `limit`.
 
-  Verify with unit tests for "Teaser list of picked pages", "One picked page" and "Nothing picked".
+  Verify with unit tests for "Teaser list of picked pages", "One picked page", "Nothing picked" and "Nothing picked, with a type".
 - [ ] 1.3 Leave selections with `ids` and without `types` out of `SelectionTypeCollector` and the target check. Verify with a test for "Picked pages of any type".
 - [ ] 1.4 Add the option `translated` to `ids` and `id`. In a language other than the default:
   - look up each related record's translation in the language of the mapped record (page overlay for pages, record overlay for other tables);
