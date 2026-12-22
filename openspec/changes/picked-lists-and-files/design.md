@@ -64,5 +64,12 @@ Strict, not with fallback to the default language: a page in another language wo
 
 ## Open Questions
 
-- The server's form of `ids` is agreed but not yet merged: a list of ids under `ids`, delivered in the listed order. Ids the server does not hold are left out, and `type` is optional; when given, it restricts the picks. An optional `limit` applies. As for all page selections, the page holding the selection and pages in other languages are not picked. The server proposes it in its own change, and the publisher's implementation waits for that change to be merged.
+- The server's form of `ids` is proposed in its own change and is not merged yet. The publisher's implementation waits for it. Under that form:
+  - `ids` is a non-empty list of distinct ids, delivered in the listed order;
+  - ids the server does not hold are left out;
+  - `type` is optional; a stated type, filters and `below` restrict the listed entries, and a stated `order` replaces the listed order;
+  - `limit` and `offset` apply;
+  - as for all page selections, the page holding the selection and pages in other languages are not picked.
+
+  The publisher sends a subset: `ids` with an optional `type` and `limit`. Filters, ordering and `below` next to `ids` stay invalid in the mapping until a use case needs them.
 - File sizes are sent in bytes; the server formats them with a helper, as it does dates.
