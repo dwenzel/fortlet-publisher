@@ -183,4 +183,42 @@ final class PageSelectionsTest extends FunctionalTestCase
         );
         self::assertNull($event(703), 'no dates leave the object out');
     }
+
+    #[Test]
+    public function pickedPagesOfATranslatedElementInAStrictLanguage(): void
+    {
+        $picked = new PropertyMapping('picked', 'pages', 'ids', ['translated' => true]);
+
+        self::assertSame(
+            [$this->id('pages', 702), $this->id('pages', 7051)],
+            $this->convert('tt_content', ['pages' => '701,705,706', 'sys_language_uid' => 1], $picked),
+            'German is strict: the workshop has no German translation and is left out',
+        );
+    }
+
+    #[Test]
+    public function pickedPagesOfATranslatedElementWithFallback(): void
+    {
+        $picked = new PropertyMapping('picked', 'pages', 'ids', ['translated' => true]);
+
+        self::assertSame(
+            [$this->id('pages', 701), $this->id('pages', 705), $this->id('pages', 7061)],
+            $this->convert('tt_content', ['pages' => '701,705,706', 'sys_language_uid' => 2], $picked),
+            'French falls back to the default language: 701 has no French page, the French 705 is hidden',
+        );
+    }
+
+    #[Test]
+    public function pickedPagesInTheDefaultLanguage(): void
+    {
+        self::assertSame(
+            [$this->id('pages', 705), $this->id('pages', 701)],
+            $this->convert('tt_content', ['pages' => '705,701', 'sys_language_uid' => 0], new PropertyMapping('picked', 'pages', 'ids', ['translated' => true])),
+        );
+        self::assertSame(
+            [$this->id('pages', 701), $this->id('pages', 705)],
+            $this->convert('tt_content', ['pages' => '701,705', 'sys_language_uid' => 1], new PropertyMapping('picked', 'pages', 'ids')),
+            'without the option, the ids of the default language',
+        );
+    }
 }

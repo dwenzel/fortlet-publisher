@@ -421,7 +421,7 @@ is `text`. `{ value: ... }` sets a fixed value.
 
 | Converter | Result | Options |
 |---|---|---|
-| `text` | the value as a string | |
+| `text` | the value as a string | `stripTags: true`: plain text, with markup removed, entities decoded and white space collapsed, e.g. for teaser texts that templates shorten |
 | `integer`, `number` | a number; other values are left out | |
 | `boolean` | true for a set checkbox | |
 | `date` | ISO 8601, from a timestamp or a date field, in the time zone of the installation (`SYS.phpTimeZone`) | `format`: `datetime` (default) or `date`; `time`: a field of the same record with the time of day in seconds since midnight (a TYPO3 time field), set on the date; 0 counts as not set and leaves the property out; only with `datetime`; `fallback`: a field of the same record, read when the own field holds no date |
@@ -432,13 +432,15 @@ is `text`. `{ value: ... }` sets a fixed value.
 | `records` | the related records as a list of objects | `data`: properties of each record |
 | `object` | an object of properties of the same record; reads no field | `data`: its properties, which may again be objects |
 | `map` | the entry of a table for the field's value, compared as text; an entry may be a list | `values`: the table; `default`: for other values (without it, they are left out); `list: true`: look up each comma-separated part and give the list of the entries found |
-| `ids` | the Fortlet ids of the related records, in the order of the relation; hidden records left out, translations give the id of their default-language record | `table`: read the value as a comma-separated list of uids of this table, as FlexForms store it |
+| `ids` | the Fortlet ids of the related records, in the order of the relation; hidden records left out, translations give the id of their default-language record | `table`: read the value as a comma-separated list of uids of this table, as FlexForms store it; `translated: true`: in another language, the ids of the records in that language (see [Picked entries](#picked-entries)) |
 | `id` | the first id `ids` gives | as `ids` |
 | `selection` | a selection of pages or items that the target resolves at delivery; reads no field | see [Lists of pages](#lists-of-pages) |
 | `present` | true if the field has a value (not empty, blank or `0`) | |
 | `flags` | the entries of the fields of the same record that have a value (as for `present`), as one list in the order of `values`, without repeats; left out when none has a value; reads no field | `values`: field names with their entries, e.g. `{ hide_image: [picture, eventDate], hide_text: text }` |
 | `image` | an object for the first published file reference of the field | `data`: its properties; `sizes`; `cropVariant`; `fileTypes` (see [Images](#images)) |
 | `images` | a list with an object for each published file reference | as `image` |
+| `file`, `files` | as `image` and `images`, for files that are not shown as images, such as documents | as `image` |
+| `fileUrl` | the address of the original file, for files of every type; only in the `data` of an image or file; reads no field | |
 | `imageUrl`, `imageWidth`, `imageHeight` | address, width and height of a size of the image; only in the `data` of an image; read no field | `size`: a name from the image's `sizes` |
 
 Templates often expect data in a shape the record does not have. For example:
@@ -522,8 +524,8 @@ content:
   server that accepts a list of types.
 - `below` is a single page with its subtree; of several starting points, the
   first is used. Starting points without their subtree are not supported.
-- The server orders the pages by properties. Lists picked by hand, which keep
-  their own order, are not selections.
+- The server orders the pages by properties. Lists picked by hand keep their
+  own order: see [Picked entries](#picked-entries).
 
 The server leaves out the page that shows the list and keeps to its language.
 The pages a list picks need the properties it filters and orders by, for
@@ -541,6 +543,39 @@ pages:
 
 A category gives the same id in the page's `categories` and in the list's
 filter, so `in` matches a page with any of the selected categories.
+
+#### Picked entries
+
+Lists of pages or items that editors pick in a relation field, in their own
+order, are selections with `ids`:
+
+```yaml
+content:
+  types:
+    teaser_list_static:
+      type: teaser-list
+      data:
+        entries:
+          as: selection
+          pick: pages
+          ids: { field: selected_pages, as: ids, translated: true }
+          limit: 6                    # optional, as `types`
+```
+
+- The picked pages are referenced, not copied: a picked page that is
+  published again shows its new state in the list, without publishing the
+  list's page.
+- `types` is optional; `filter`, `order` and `below` are not allowed with
+  `ids`. When nothing is picked (or every picked record is hidden), the whole
+  property is left out, also with `types`.
+- `translated: true` gives, for an element in another language, the ids of the
+  picked records in that language. A record without a translation follows the
+  fallbacks of the site language: with `fallbackType: strict` it is left out;
+  otherwise the first visible version in the languages of `fallbacks` is used,
+  for example the page in the default language.
+- The target must accept selections with `ids` (Fortlet server with the change
+  `picked-lists`). It skips ids it does not hold, never picks the page that
+  shows the list, and does not apply its language rule to listed ids.
 
 ### Images
 
@@ -591,6 +626,23 @@ data:
 - An SVG file is published as the original for every size, with the
   dimensions of its metadata. A file that is not an image, such as a PDF, gives
   its address for every size and no dimensions.
+- A size may name its own crop variant, which replaces `cropVariant` for that
+  size only, for example `sizes: { s: { maxWidth: 640 }, m: { maxWidth: 360, cropVariant: portrait } }`.
+- `fileUrl` gives the address of the original file, without a size. In the
+  data of an image or file, the file's own fields `name`, `size` (bytes) and
+  `extension` can be read like other fields. A list of documents:
+
+  ```yaml
+  downloads:
+    field: media
+    as: files
+    data:
+      url: { as: fileUrl }
+      title: title                  # of the reference, else of the metadata
+      name: name
+      size: { field: size, as: integer }
+      extension: extension
+  ```
 - Scaled files are kept in the storage's processing folder. When they are
   removed (for example with "Remove temporary assets"), publish the pages again.
 - Changing a file, its metadata or a file reference marks the pages using it
@@ -598,8 +650,8 @@ data:
 
 `fortlet:mapping:check` reports an image without `data`, unknown file types, unknown dimensions,
 dimensions that are not positive whole numbers, sizes an image does not
-define, and `imageUrl`, `imageWidth` or `imageHeight` outside the `data` of
-an image.
+define, invalid crop variants of sizes, `imageUrl`, `imageWidth` or `imageHeight` outside the `data` of
+an image, and `fileUrl` outside the `data` of an image or file.
 
 ### Navigation
 

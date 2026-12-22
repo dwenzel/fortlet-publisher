@@ -183,6 +183,10 @@ final class TypeCheck
             if ($property->converter !== 'selection' || !$selection instanceof SelectionMapping) {
                 continue;
             }
+            if ($selection->types === null) {
+                // picked entries of any type
+                continue;
+            }
             $kind = $selection->pick === 'items' ? 'item' : 'page';
             foreach (self::possibleTypes($selection->types) as $type) {
                 if (!$types->has($kind, $type)) {

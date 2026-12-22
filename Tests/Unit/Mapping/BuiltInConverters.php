@@ -11,6 +11,9 @@ use Dwenzel\FortletPublisher\Mapping\Converter\FlagsConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IdConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IdsConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FileConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FileUrlConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FilesConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageHeightConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageUrlConverter;
@@ -50,7 +53,7 @@ final class BuiltInConverters
             ...array_map(
                 // the converters with services need none to check a mapping
                 static fn(string $class): object => (new \ReflectionClass($class))->newInstanceWithoutConstructor(),
-                [IdConverter::class, IdsConverter::class, ImageConverter::class, ImagesConverter::class, ImageUrlConverter::class, ImageWidthConverter::class, ImageHeightConverter::class],
+                [IdConverter::class, IdsConverter::class, ImageConverter::class, ImagesConverter::class, FileConverter::class, FilesConverter::class, FileUrlConverter::class, ImageUrlConverter::class, ImageWidthConverter::class, ImageHeightConverter::class],
             ),
         ]);
     }

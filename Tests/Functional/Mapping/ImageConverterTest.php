@@ -163,6 +163,16 @@ final class ImageConverterTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function oneSizeIsCutFromItsOwnCropVariant(): void
+    {
+        $perSize = self::array($this->elements($this->preview())['Sized']['perSize'] ?? null);
+
+        self::assertSame(360, $perSize['m'] ?? null, 'the size m is cut from the default crop');
+        $this->assertProcessed($perSize['portrait'] ?? null, 640, 720);
+        self::assertSame(720, $perSize['portraitHeight'] ?? null);
+    }
+
+    #[Test]
     public function svgIsPublishedAsTheOriginalForEverySize(): void
     {
         $picture = self::array($this->elements($this->preview())['Logo']['picture'] ?? null);
@@ -222,5 +232,27 @@ final class ImageConverterTest extends FunctionalTestCase
         self::assertSame([['file' => 'report.pdf']], $mixed['documents'] ?? null);
         $img = self::array(self::array($mixed['picture'] ?? null)['img'] ?? null);
         self::assertSame('https://www.youtube.com/watch?v=dQw4w9WgXcQ', $img['src'] ?? null, 'without fileTypes, the first file is used, with the address of the video');
+    }
+
+    #[Test]
+    public function listOfDocumentsWithTheFieldsOfTheFiles(): void
+    {
+        self::assertSame(
+            [
+                ['url' => 'https://cms.example.org/fileadmin/images/report.pdf', 'name' => 'report.pdf', 'size' => 193, 'extension' => 'pdf'],
+                ['url' => 'https://cms.example.org/fileadmin/images/team.jpg', 'name' => 'team.jpg', 'size' => 20918, 'extension' => 'jpg', 'title' => 'Team photo'],
+            ],
+            $this->elements($this->preview())['Files']['files'] ?? null,
+            'the alternative text of the reference over the metadata; name, size and extension of the file',
+        );
+    }
+
+    #[Test]
+    public function originalOfAnImageWithoutASize(): void
+    {
+        self::assertSame(
+            ['download' => 'https://cms.example.org/fileadmin/images/team.jpg'],
+            $this->elements($this->preview())['Files']['original'] ?? null,
+        );
     }
 }

@@ -7,6 +7,9 @@
 ,704,700,"Hidden","/hidden",1,1,0,0,0,0,0,1,0,0,0,0
 ,705,700,"Conference","/conference",1,0,0,0,0,0,0,1,1804806000,36000,0,43200
 ,706,700,"Workshop","/workshop",1,0,0,0,0,0,0,1,1815343200,0,1804892400,37800
+,7051,700,"Konferenz","/konferenz",1,0,1,705,0,0,0,1,0,0,0,0
+,7052,700,"Conférence","/conference",1,1,2,705,0,0,0,1,0,0,0,0
+,7061,700,"Atelier","/atelier",1,0,2,706,0,0,0,1,0,0,0,0
 "sys_category"
 ,"uid","pid","title","hidden","deleted","sys_language_uid","l10n_parent","parent"
 ,4,700,"Economy",0,0,0,0,0

@@ -14,10 +14,17 @@ final readonly class CurrentImage
 {
     /**
      * @param array<string, array<string, int>> $sizes dimensions by size name
+     * @param array<string, string> $cropVariants crop variants of single sizes, by size name
      */
     public function __construct(
         public FileReference $reference,
         public array $sizes,
         public string $cropVariant = 'default',
+        public array $cropVariants = [],
     ) {}
+
+    public function cropVariantOf(string $size): string
+    {
+        return $this->cropVariants[$size] ?? $this->cropVariant;
+    }
 }

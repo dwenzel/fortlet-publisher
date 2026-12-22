@@ -73,6 +73,8 @@ final class TypeCheckTest extends TestCase
                         otherwise: [news, report]
                     fixed: { as: selection, pick: items, types: [person, place] }
                     computed: { as: selection, pick: pages, types: { field: tx_types } }
+                    picked: { as: selection, pick: pages, ids: { field: selected_pages, as: lines } }
+                    pickedOfType: { as: selection, pick: pages, types: { value: project }, ids: { field: selected_pages, as: lines } }
                     box:
                       as: object
                       data:
@@ -84,6 +86,7 @@ final class TypeCheckTest extends TestCase
                 'content.types.teasers.data.fromFlexForm: the target defines no page type "report"',
                 'content.types.teasers.data.fromFlexForm: the target defines no page type "event"',
                 'content.types.teasers.data.fixed: the target defines no item type "place"',
+                'content.types.teasers.data.pickedOfType: the target defines no page type "project"',
                 'content.types.teasers.data.box.data.nested: the target defines no page type "archive"',
             ],
             array_map(static fn(MappingProblem $problem): string => (string)$problem, (new TypeCheck())->mappingProblems($mapping, self::types())),
