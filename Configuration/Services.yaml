@@ -7,6 +7,23 @@ services:
   Dwenzel\FortletPublisher\:
     resource: '../Classes/*'
 
+  cache.fortlet_publisher_digests:
+    class: TYPO3\CMS\Core\Cache\Frontend\FrontendInterface
+    factory: ['@TYPO3\CMS\Core\Cache\CacheManager', 'getCache']
+    arguments: ['fortlet_publisher_digests']
+
+  Dwenzel\FortletPublisher\Mapping\FileDigests:
+    public: true
+    arguments:
+      $cache: '@cache.fortlet_publisher_digests'
+
+  Dwenzel\FortletPublisher\Mapping\FileUsageCollector:
+    public: true
+
+  # also for an installation's own shared document sources and converters
+  Dwenzel\FortletPublisher\Mapping\FileAddresses:
+    public: true
+
   Dwenzel\FortletPublisher\Configuration\TargetRegistry:
     public: true
 

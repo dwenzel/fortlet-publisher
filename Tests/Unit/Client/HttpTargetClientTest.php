@@ -7,8 +7,8 @@ namespace Dwenzel\FortletPublisher\Tests\Unit\Client;
 use Dwenzel\FortletPublisher\Client\BatchEntry;
 use Dwenzel\FortletPublisher\Client\HttpTargetClient;
 use Dwenzel\FortletPublisher\Client\Outcome;
-use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
+use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use GuzzleHttp\Exception\ConnectException;
@@ -519,6 +519,96 @@ final class HttpTargetClientTest extends UnitTestCase
     public function emptyBatchSendsNothing(): void
     {
         self::assertSame([], $this->subject()->batch($this->target, [])->outcomes);
+        self::assertSame([], $this->requests);
+    }
+
+    #[Test]
+    public function missingFilesAreAskedForInChunks(): void
+    {
+        $digests = array_map(static fn(int $n): string => hash('sha256', (string)$n), range(1, HttpTargetClient::MISSING_CHUNK + 1));
+        $this->answers = [
+            self::json(200, ['missing' => [$digests[0], 'not-asked']]),
+            self::json(200, ['missing' => [$digests[HttpTargetClient::MISSING_CHUNK]]]),
+        ];
+
+        $missing = $this->subject()->missingFiles($this->target, $digests);
+
+        self::assertSame([$digests[0], $digests[HttpTargetClient::MISSING_CHUNK]], $missing);
+        self::assertSame('POST', $this->requests[0]['method']);
+        self::assertSame('https://preview.example.org/api/v1/backend/files/missing', $this->requests[0]['uri']);
+        self::assertIsString($this->options(0)['body'] ?? null);
+        $body = json_decode($this->options(0)['body'], true);
+        self::assertIsArray($body);
+        self::assertIsArray($body['digests'] ?? null);
+        self::assertCount(HttpTargetClient::MISSING_CHUNK, $body['digests']);
+        self::assertSame(self::KEY, $this->headers(0)['X-Api-Key'] ?? null);
+    }
+
+    #[Test]
+    public function failedQuestionForMissingFilesGivesItsOutcome(): void
+    {
+        $this->answers = [new Response(500, [], 'Internal Server Error')];
+
+        $outcome = $this->subject()->missingFiles($this->target, [hash('sha256', 'a')]);
+
+        self::assertInstanceOf(Outcome::class, $outcome);
+        self::assertSame(500, $outcome->statusCode);
+    }
+
+    #[Test]
+    public function fileIsUploadedAsItsContentWithItsMediaType(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'fortlet');
+        self::assertIsString($path);
+        file_put_contents($path, 'content of the file');
+        $digest = hash('sha256', 'content of the file');
+        $this->answers = [self::json(201, ['digest' => $digest, 'type' => 'application/pdf', 'size' => 19])];
+
+        try {
+            $outcome = $this->subject()->uploadFile($this->target, $digest, 'application/pdf', $path);
+        } finally {
+            unlink($path);
+        }
+
+        self::assertTrue($outcome->isSuccess());
+        self::assertSame('PUT', $this->requests[0]['method']);
+        self::assertSame('https://preview.example.org/api/v1/backend/files/' . $digest, $this->requests[0]['uri']);
+        self::assertSame('application/pdf', $this->headers(0)['Content-Type'] ?? null);
+        self::assertSame(HttpTargetClient::UPLOAD_TIMEOUT, $this->options(0)['timeout']);
+        self::assertIsResource($this->options(0)['body'] ?? null, 'the content is streamed');
+    }
+
+    #[Test]
+    public function refusedUploadsKeepTheirStatus(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'fortlet');
+        self::assertIsString($path);
+        $this->answers = [
+            self::json(413, ['error' => 'File too large']),
+            self::json(415, ['error' => 'Type not allowed']),
+            self::json(400, ['error' => 'Content does not match the digest']),
+            self::json(200, ['digest' => 'x']),
+        ];
+        $subject = $this->subject();
+        $target = $this->target;
+
+        try {
+            $outcomes = array_map(static fn(): Outcome => $subject->uploadFile($target, hash('sha256', ''), 'video/mp4', $path), range(1, 4));
+        } finally {
+            unlink($path);
+        }
+
+        self::assertSame([413, 415, 400, 200], array_map(static fn(Outcome $outcome): ?int => $outcome->statusCode, $outcomes));
+        self::assertSame([OutcomeKind::Failed, OutcomeKind::Failed, OutcomeKind::Rejected, OutcomeKind::Success], array_map(static fn(Outcome $outcome): OutcomeKind => $outcome->kind, $outcomes));
+        self::assertSame('File too large', $outcomes[0]->message);
+    }
+
+    #[Test]
+    public function unreadableFileIsNotSent(): void
+    {
+        $outcome = $this->subject()->uploadFile($this->target, hash('sha256', ''), 'image/png', '/does/not/exist.png');
+
+        self::assertSame(OutcomeKind::Failed, $outcome->kind);
         self::assertSame([], $this->requests);
     }
 }

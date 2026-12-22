@@ -8,19 +8,24 @@ use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
+use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Mapping\LocaleFormat;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
 /**
  * Publishes the shared documents of a site's mapping to a target: a document per language
  * once for each language of the site with its locale, a global one once without locale.
  * Each document and locale is a request of its own; a failure does not stop the others.
+ * For a target that receives uploaded files, the files a document names are uploaded first.
  */
 final readonly class SharedPublisher
 {
     public function __construct(
         private SharedSourceRegistry $sources,
         private TargetClient $client,
+        private FileUsageCollector $usage,
+        private FileUploader $uploader,
     ) {}
 
     /**
@@ -38,9 +43,12 @@ final readonly class SharedPublisher
                 $locale = $document->perLanguage ? LocaleFormat::of($language) : null;
                 $warnings = [];
                 try {
-                    $computed = $source->document($site, $language, $document->options, $target);
+                    [$computed, $files] = $this->usage->collect(
+                        static fn(): SharedDocument => $source->document($site, $language, $document->options, $target),
+                    );
                     $warnings = $computed->warnings;
-                    $outcome = $this->client->publishShared($target, $document->name, $locale, $computed->data);
+                    $outcome = $this->uploader->upload($target, $files)->outcomeFor($files)
+                        ?? $this->client->publishShared($target, $document->name, $locale, $computed->data);
                 } catch (SharedDocumentProblem $problem) {
                     $outcome = Outcome::failed(null, $problem->getMessage());
                 }

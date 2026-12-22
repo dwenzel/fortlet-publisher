@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Unit\Configuration;
 
+use Dwenzel\FortletPublisher\Configuration\FileDelivery;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetConfigurationError;
 use Dwenzel\FortletPublisher\Configuration\TargetConfigurationParser;
@@ -30,7 +31,7 @@ final class TargetConfigurationParserTest extends UnitTestCase
      */
     private static function configuration(array $targets, ?string $namespace = self::NAMESPACE): array
     {
-        $configuration = ['rootPageId' => 1, 'fortletTargets' => $targets];
+        $configuration = ['rootPageId' => 1, 'base' => 'https://www.example.org/', 'fortletTargets' => $targets];
         if ($namespace !== null) {
             $configuration['fortletIdNamespace'] = $namespace;
         }
@@ -378,5 +379,46 @@ final class TargetConfigurationParserTest extends UnitTestCase
         $target = new Target('main', 'preview', 'Preview', 'https://preview.example.org/fortlet', self::SECRET);
 
         self::assertSame('https://preview.example.org/fortlet/api/v1/backend/pages', $target->url('/api/v1/backend/pages'));
+    }
+
+    #[Test]
+    public function targetsReceiveExternalFilesByDefault(): void
+    {
+        $result = $this->subject->parse('main', self::configuration([self::entry('preview'), self::entry('upload') + ['files' => 'upload']]));
+
+        self::assertSame([], $result->errors);
+        self::assertSame(FileDelivery::External, $result->targets[0]->files);
+        self::assertFalse($result->targets[0]->uploadsFiles());
+        self::assertSame(FileDelivery::Upload, $result->targets[1]->files);
+        self::assertTrue($result->targets[1]->uploadsFiles());
+    }
+
+    #[Test]
+    public function unknownWayOfReceivingFilesMakesTheTargetUnusable(): void
+    {
+        $result = $this->subject->parse('main', self::configuration([self::entry('preview') + ['files' => 'copy']]));
+
+        self::assertSame([], $result->targets);
+        self::assertCount(1, $result->errors);
+        self::assertStringContainsString('"files"', $result->errors[0]->message);
+        self::assertStringContainsString('upload', $result->errors[0]->message);
+    }
+
+    #[Test]
+    public function externalFilesNeedAnAbsoluteAddress(): void
+    {
+        $configuration = self::configuration([
+            self::entry('preview'),
+            self::entry('hosted') + ['fileBaseUrl' => 'https://cms.example.org'],
+            self::entry('upload') + ['files' => 'upload'],
+        ]);
+        $configuration['base'] = '/';
+
+        $result = $this->subject->parse('main', $configuration);
+
+        self::assertSame(['hosted', 'upload'], array_map(static fn(Target $target): string => $target->identifier, $result->targets));
+        self::assertCount(1, $result->errors);
+        self::assertSame('preview', $result->errors[0]->targetIdentifier);
+        self::assertStringContainsString('cannot be absolute', $result->errors[0]->message);
     }
 }

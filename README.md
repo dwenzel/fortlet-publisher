@@ -23,7 +23,8 @@ to the targets that receive their language.
   published data.
 - Deterministic UUIDs (version 5) derived from table and uid, so that
   republishing addresses the same page or item.
-- Several targets, each with its own URL, API key and file host.
+- Several targets, each with its own URL, API key and file host, or with
+  files uploaded to the target.
 - Images in the sizes the templates need, scaled by TYPO3, with absolute
   addresses.
 
@@ -70,13 +71,15 @@ fortletTargets:
   server and the CLI, so that the key is neither in files under version control
   nor in the database. TYPO3 stores the resolved site configuration in its core
   cache; flush the caches after changing a variable.
-- `fileBaseUrl` (optional): absolute `http` or `https` address of the host that
-  serves the CMS's files (images, documents) to visitors of this target. File
-  addresses in the data sent to the target are completed with it. Without it,
-  the scheme and host of the site's base URL are used. Addresses a storage
-  gives as absolute (for example a storage on a content delivery host) are
-  sent unchanged.
-
+- `files` (optional): how the target receives files, `external` (default) or
+  `upload`. See [Files on the target](#files-on-the-target).
+- `fileBaseUrl` (optional, for external files): absolute `http` or `https`
+  address of the host that serves the CMS's files (images, documents) to
+  visitors of this target. File addresses in the data sent to the target are
+  completed with it. Without it, the scheme and host of the site's base URL are
+  used; a site whose base has no host needs it. Addresses a storage gives as
+  absolute (for example a storage on a content delivery host) are sent
+  unchanged.
 - `languages` (optional): ids of the site languages the target receives
   besides the default language, which every target receives, for example
   `languages: [1]`. See [Translations](#translations).
@@ -84,6 +87,52 @@ fortletTargets:
 A target with an invalid entry, or with an API key that is empty after the
 placeholder is resolved, cannot be used. The reason names the site and the
 target.
+
+### Files on the target
+
+A target receives the files the data names (images in their sizes, documents,
+links to files) in one of two ways:
+
+- `files: external` (default): as absolute addresses on a file host, see
+  `fileBaseUrl`. Visitors load the files from that host.
+- `files: upload`: the files are uploaded to the Fortlet server, which stores
+  and delivers them. The data names each file as `/files/<digest>/<name>`:
+  the SHA-256 of the content sent and the original's name with the extension
+  of that content, for example `/files/3f1c…/team.webp` for a scaled size of
+  `team.jpg`. Scaled sizes, originals, SVG files and files on storages with
+  absolute addresses are uploaded alike. Files without a public address are
+  left out as for external targets; online media (videos on a platform) keep
+  the platform's address. Requires a Fortlet server that stores files.
+
+```yaml
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: '%env(FORTLET_PREVIEW_KEY)%'
+    files: upload
+```
+
+Before a page, item or shared document is sent to such a target, the
+publisher asks it which of the document's files it lacks and uploads those;
+files it holds are not sent again. A batch (with subpages, from the queue, in
+scheduled runs) asks and uploads once for all its entries. Uploads have a time
+limit of 60 seconds per file.
+
+If a file cannot be uploaded, the documents that name it are not sent and
+count as failed. The message names each file with the start of its digest and
+the reason: refused as too large or as a type the server does not allow, the
+content did not match, the file could not be read, or the request failed. The
+other entries of a batch are sent.
+
+The digest of a file is kept in the cache `fortlet_publisher_digests` and
+computed again only when the file changed. After flushing the caches, the
+first publication reads every file again.
+
+To move a target from a file host to uploads: update its server, set
+`files: upload`, flush the caches and publish the site again with subpages.
+The pages do not show as edited, because only the addresses change. The server
+removes files no document refers to any more after its retention period.
 
 ### Id namespace
 
@@ -544,7 +593,7 @@ data:
 
 Links are resolved for the Fortlet site: pages of the same site become their
 path there (for example `/about/team`), pages of other sites their URLs, files
-their absolute address on the file host of the target (see `fileBaseUrl`);
+their address for the target (see [Files on the target](#files-on-the-target));
 external, mail and phone links stay as they are. Links that cannot
 be resolved are removed and their text is kept. Properties without a value
 (empty text, empty list) are left out.
@@ -699,8 +748,8 @@ data:
   the property out.
 - Each size is cut from the crop variant of the reference and scaled when the
   page is published, also when it is published from the backend, where TYPO3
-  would otherwise scale it on the first request. Its address is absolute, on
-  the file host of the target. The published data does not depend on the file
+  would otherwise scale it on the first request. Its address follows the
+  target's way of receiving files (see [Files on the target](#files-on-the-target)). The published data does not depend on the file
   permissions of the editor who publishes.
 - An SVG file is published as the original for every size, with the
   dimensions of its metadata. A file that is not an image, such as a PDF, gives

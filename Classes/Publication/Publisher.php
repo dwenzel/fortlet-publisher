@@ -11,6 +11,7 @@ use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use TYPO3\CMS\Core\Context\Context;
 
 /**
@@ -18,7 +19,9 @@ use TYPO3\CMS\Core\Context\Context;
  * outcome for the source record.
  *
  * The checksum is computed from exactly the data handed to the client.
- * Permissions are not checked here; callers do that.
+ * Permissions are not checked here; callers do that. For a target that receives uploaded
+ * files, the files the data names are uploaded first; data whose files could not all be
+ * uploaded is not sent and its publication is recorded as failed.
  */
 final readonly class Publisher
 {
@@ -27,6 +30,7 @@ final readonly class Publisher
         private PublicationRepository $repository,
         private CanonicalJson $json,
         private Context $context,
+        private FileUploader $uploader,
     ) {}
 
     /**
@@ -73,7 +77,23 @@ final readonly class Publisher
      */
     public function batch(Target $target, array $entries): BatchResult
     {
-        $result = $this->client->batch($target, array_map(static fn(SourcedEntry $entry): BatchEntry => $entry->entry, $entries));
+        $uploaded = $this->uploader->upload($target, ...array_map(static fn(SourcedEntry $entry): FileUsage => $entry->files, array_filter($entries, static fn(SourcedEntry $entry): bool => !$entry->entry->isRemoval())));
+        $refused = [];
+        $sent = [];
+        foreach ($entries as $index => $sourced) {
+            $failure = $sourced->entry->isRemoval() ? null : $uploaded->outcomeFor($sourced->files);
+            if ($failure !== null) {
+                $refused[$index] = $failure;
+            } else {
+                $sent[$index] = $sourced;
+            }
+        }
+        $result = $this->merge(
+            count($entries),
+            $refused,
+            array_keys($sent),
+            $sent === [] ? new BatchResult([]) : $this->client->batch($target, array_values(array_map(static fn(SourcedEntry $entry): BatchEntry => $entry->entry, $sent))),
+        );
         foreach ($entries as $index => $sourced) {
             $outcome = $result->outcomes[$index] ?? $result->requestFailure ?? Outcome::failed(null, 'No result for this entry');
             $entry = $sourced->entry;
@@ -94,6 +114,12 @@ final readonly class Publisher
      */
     private function publish(Target $target, RecordReference $source, string $fortletId, PublicationKind $kind, array|\stdClass|\JsonSerializable $data, FileUsage $files = new FileUsage()): Outcome
     {
+        $failure = $this->uploader->upload($target, $files)->outcomeFor($files);
+        if ($failure !== null) {
+            $this->repository->recordFailure($source, $target, $fortletId, $kind, $failure, $this->now());
+
+            return $failure;
+        }
         $outcome = $kind === PublicationKind::Page
             ? $this->client->publishPage($target, $fortletId, $data)
             : $this->client->publishItem($target, $fortletId, $data);
@@ -105,6 +131,30 @@ final readonly class Publisher
         }
 
         return $outcome;
+    }
+
+    /**
+     * The result of all entries, in their order: the refused ones with their upload failure,
+     * the others with the outcome of the batch that sent them.
+     *
+     * @param array<int, Outcome> $refused by index of the entry
+     * @param list<int> $sentIndexes indexes of the entries sent, in the order of the batch
+     */
+    private function merge(int $count, array $refused, array $sentIndexes, BatchResult $sent): BatchResult
+    {
+        if ($refused === []) {
+            return $sent;
+        }
+        $outcomes = [];
+        $position = array_flip($sentIndexes);
+        for ($index = 0; $index < $count; $index++) {
+            $outcomes[] = $refused[$index]
+                ?? $sent->outcomes[$position[$index] ?? -1]
+                ?? $sent->requestFailure
+                ?? Outcome::failed(null, 'No result for this entry');
+        }
+
+        return new BatchResult($outcomes, $sent->requestFailure);
     }
 
     private function remove(Target $target, RecordReference $source, string $fortletId, PublicationKind $kind): Outcome

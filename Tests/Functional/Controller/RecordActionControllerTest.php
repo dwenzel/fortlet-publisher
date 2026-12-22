@@ -9,6 +9,7 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Controller\RecordActionController;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\FileDigests;
 use Dwenzel\FortletPublisher\Mapping\ItemMapper;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
@@ -17,6 +18,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
@@ -70,7 +72,7 @@ final class RecordActionControllerTest extends FunctionalTestCase
             $this->get(TargetRegistry::class),
             $this->get(PublishPermission::class),
             $this->get(ItemMapper::class),
-            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
+            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class), new FileUploader($this->client, $this->get(FileDigests::class))),
             $this->get(FortletIdGenerator::class),
             $this->get(LanguageServiceFactory::class),
             $this->client,

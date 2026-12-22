@@ -11,6 +11,8 @@ use Dwenzel\FortletPublisher\Controller\PageActionController;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Mapping\FileDigests;
+use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Mapping\PageTranslations;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
@@ -25,6 +27,7 @@ use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use Dwenzel\FortletPublisher\Shared\SharedPublisher;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownItem;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDownButton;
@@ -83,13 +86,13 @@ final class TranslationActionsTest extends FunctionalTestCase
             $this->get(TargetRegistry::class),
             $this->get(PublishPermission::class),
             $this->get(PageMapper::class),
-            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
+            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class), new FileUploader($this->client, $this->get(FileDigests::class))),
             $this->get(FortletIdGenerator::class),
             $this->get(LanguageServiceFactory::class),
             $this->client,
             new TypeCheck(),
             new SharedOffer($this->get(SiteFinder::class), $this->get(MappingRegistry::class)),
-            new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client),
+            new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client, $this->get(FileUsageCollector::class), new FileUploader($this->client, $this->get(FileDigests::class))),
             $this->get(PublicationRepository::class),
             new ReferencedItems($this->get(PublicationRepository::class), new CanonicalJson()),
             $this->get(PageTranslations::class),

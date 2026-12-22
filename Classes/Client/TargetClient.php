@@ -62,4 +62,21 @@ interface TargetClient
      * @param list<BatchEntry> $entries
      */
     public function batch(Target $target, array $entries): BatchResult;
+
+    /**
+     * The digests of the files the target does not hold, or the outcome of a failed request.
+     *
+     * @param list<string> $digests SHA-256 digests, 64 lowercase hexadecimal digits
+     * @return list<string>|Outcome
+     */
+    public function missingFiles(Target $target, array $digests): array|Outcome;
+
+    /**
+     * Uploads the content of a file under its digest. Success also when the target already
+     * holds it; 400 (content does not match), 413 (too large) and 415 (type not allowed) keep
+     * their status code.
+     *
+     * @param string $path local path of the content
+     */
+    public function uploadFile(Target $target, string $digest, string $mediaType, string $path): Outcome;
 }

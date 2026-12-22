@@ -60,7 +60,7 @@ final class TargetConfigurationParser
         $siteLanguages = self::siteLanguages($siteConfiguration);
         $candidates = [];
         foreach ($entries as $position => $entry) {
-            $result = $this->target($siteIdentifier, $position, $entry, $mode, $siteLanguages);
+            $result = $this->target($siteIdentifier, $position, $entry, $mode, $siteLanguages, self::baseHasHost($siteConfiguration));
             if ($result instanceof TargetConfigurationError) {
                 $errors[] = $result;
             } else {
@@ -153,7 +153,7 @@ final class TargetConfigurationParser
     /**
      * @param list<int> $siteLanguages
      */
-    private function target(string $siteIdentifier, int $position, mixed $entry, ?string $mode, array $siteLanguages): Target|TargetConfigurationError
+    private function target(string $siteIdentifier, int $position, mixed $entry, ?string $mode, array $siteLanguages, bool $baseHasHost): Target|TargetConfigurationError
     {
         if (!is_array($entry)) {
             return new TargetConfigurationError($siteIdentifier, null, sprintf('entry %d is not a target definition', $position + 1));
@@ -192,6 +192,23 @@ final class TargetConfigurationParser
             );
         }
 
+        $files = FileDelivery::tryFrom(is_string($entry['files'] ?? null) ? $entry['files'] : '');
+        if (array_key_exists('files', $entry) && $files === null) {
+            return new TargetConfigurationError(
+                $siteIdentifier,
+                $identifier,
+                sprintf('"files" is "%s" or "%s"', FileDelivery::External->value, FileDelivery::Upload->value),
+            );
+        }
+        $files ??= FileDelivery::External;
+        if ($files === FileDelivery::External && $fileBaseUrl === null && !$baseHasHost) {
+            return new TargetConfigurationError(
+                $siteIdentifier,
+                $identifier,
+                'file addresses cannot be absolute: the site\'s base has no host and the target sets no base address for files',
+            );
+        }
+
         $label = $entry['label'] ?? null;
         if (!is_string($label) || trim($label) === '') {
             $label = $identifier;
@@ -210,7 +227,28 @@ final class TargetConfigurationParser
             $apiKey,
             $fileBaseUrl === null ? null : rtrim($fileBaseUrl, '/'),
             $languages,
+            $files,
         );
+    }
+
+    /**
+     * Whether file addresses can be completed with the site's base: its base has a host, or
+     * base variants may give one.
+     *
+     * @param array<array-key, mixed> $siteConfiguration
+     */
+    private static function baseHasHost(array $siteConfiguration): bool
+    {
+        if (($siteConfiguration['baseVariants'] ?? []) !== []) {
+            return true;
+        }
+        $base = $siteConfiguration['base'] ?? '';
+        if (!is_string($base)) {
+            return false;
+        }
+        $base = str_starts_with($base, '//') ? 'https:' . $base : $base;
+
+        return (parse_url($base, PHP_URL_HOST) ?? '') !== '';
     }
 
     private function isAbsoluteHttpUrl(string $url): bool

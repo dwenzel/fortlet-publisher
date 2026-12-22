@@ -11,7 +11,7 @@ namespace Dwenzel\FortletPublisher\Mapping;
  */
 final class FileUsageCollector
 {
-    /** @var list<array{files: array<int, true>, fields: array<string, array{string, int, string}>}> */
+    /** @var list<array{files: array<int, true>, fields: array<string, array{string, int, string}>, uploads: array<string, FileUpload>}> */
     private array $open = [];
 
     /**
@@ -21,7 +21,7 @@ final class FileUsageCollector
      */
     public function collect(\Closure $operation): array
     {
-        $this->open[] = ['files' => [], 'fields' => []];
+        $this->open[] = ['files' => [], 'fields' => [], 'uploads' => []];
         $level = array_key_last($this->open);
         try {
             $result = $operation();
@@ -33,7 +33,9 @@ final class FileUsageCollector
         sort($files);
         ksort($collected['fields']);
 
-        return [$result, new FileUsage($files, array_values($collected['fields']))];
+        ksort($collected['uploads']);
+
+        return [$result, new FileUsage($files, array_values($collected['fields']), $collected['uploads'])];
     }
 
     public function file(int $uid): void
@@ -43,6 +45,13 @@ final class FileUsageCollector
         }
         foreach (array_keys($this->open) as $level) {
             $this->open[$level]['files'][$uid] = true;
+        }
+    }
+
+    public function upload(FileUpload $upload): void
+    {
+        foreach (array_keys($this->open) as $level) {
+            $this->open[$level]['uploads'][$upload->key()] = $upload;
         }
     }
 

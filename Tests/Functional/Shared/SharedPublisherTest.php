@@ -10,11 +10,14 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Mapping\FileDigests;
+use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Shared\SharedPublisher;
 use Dwenzel\FortletPublisher\Shared\SharedResult;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use Dwenzel\FortletPublisher\Tests\Functional\Fixtures\Extensions\fortlet_test\Classes\FooterSource;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
@@ -29,6 +32,10 @@ final class SharedPublisherTest extends FunctionalTestCase
 
     protected array $pathsToLinkInTestInstance = [
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
+    ];
+
+    protected array $pathsToProvideInTestInstance = [
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Files/images/' => 'fileadmin/images/',
     ];
 
     private FakeTargetClient $client;
@@ -61,7 +68,7 @@ final class SharedPublisherTest extends FunctionalTestCase
         $target ??= $this->get(TargetRegistry::class)->forSite($this->site())->get('preview');
         self::assertNotNull($target);
 
-        return (new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client))->publish($this->site(), $this->mapping(), $target);
+        return (new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client, $this->get(FileUsageCollector::class), new FileUploader($this->client, $this->get(FileDigests::class))))->publish($this->site(), $this->mapping(), $target);
     }
 
     /**
@@ -87,7 +94,7 @@ final class SharedPublisherTest extends FunctionalTestCase
         self::assertNotNull($target);
         FooterSource::$lastTarget = null;
 
-        (new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client))->publish($site, $mapping, $target);
+        (new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client, $this->get(FileUsageCollector::class), new FileUploader($this->client, $this->get(FileDigests::class))))->publish($site, $mapping, $target);
 
         self::assertSame('live', FooterSource::$lastTarget);
     }
@@ -165,5 +172,34 @@ final class SharedPublisherTest extends FunctionalTestCase
 
         self::assertStringContainsString('missing.xlf" was not found', $last->outcome->message);
         self::assertNotContains('missing@de-DE', array_column($this->client->requests, 2));
+    }
+
+    #[Test]
+    public function filesOfSharedDocumentsAreUploadedBeforeTheDocument(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/images.csv');
+        $site = $this->get(SiteFinder::class)->getSiteByIdentifier('shared-footer');
+        $mapping = $this->get(MappingRegistry::class)->forSite($site);
+        self::assertNotNull($mapping);
+        $target = $this->get(TargetRegistry::class)->forSite($site)->get('uploads');
+        self::assertNotNull($target);
+        $digest = hash_file('sha256', $this->instancePath . '/fileadmin/images/logo.svg');
+        FooterSource::$logo = '1:/images/logo.svg';
+        $this->client->uploadAnswers[(string)$digest] = Outcome::failed(415, 'Type not allowed');
+
+        try {
+            $results = (new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client, $this->get(FileUsageCollector::class), new FileUploader($this->client, $this->get(FileDigests::class))))->publish($site, $mapping, $target);
+        } finally {
+            FooterSource::$logo = null;
+        }
+
+        self::assertSame([$digest], array_values(array_unique(array_map(static fn(array $upload): string => $upload[1], $this->client->uploads))));
+        $footer = array_values(array_filter($results, static fn(SharedResult $result): bool => $result->name === 'footer'));
+        self::assertNotSame([], $footer);
+        foreach ($footer as $result) {
+            self::assertFalse($result->outcome->isSuccess());
+            self::assertStringContainsString('logo.svg', $result->outcome->message);
+        }
+        self::assertSame([], array_filter($this->client->requests, static fn(array $request): bool => str_starts_with($request[2], 'footer')), 'the footer is not sent');
     }
 }

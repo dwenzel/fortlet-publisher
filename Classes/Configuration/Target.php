@@ -8,8 +8,9 @@ namespace Dwenzel\FortletPublisher\Configuration;
  * A Fortlet server that a site publishes to.
  *
  * The API key is only handed out through apiKey(); it is left out of
- * debug output so that it does not end up in logs. File addresses in the data sent
- * to the target are completed with $fileBaseUrl, if set.
+ * debug output so that it does not end up in logs. With external files, file addresses in
+ * the data sent to the target are completed with $fileBaseUrl, if set; with uploaded files,
+ * files are uploaded to the target and named by their managed address.
  */
 final readonly class Target
 {
@@ -22,7 +23,13 @@ final readonly class Target
         public ?string $fileBaseUrl = null,
         /** @var list<int> ids of the site languages published to this target; the default language always */
         public array $languages = [0],
+        public FileDelivery $files = FileDelivery::External,
     ) {}
+
+    public function uploadsFiles(): bool
+    {
+        return $this->files === FileDelivery::Upload;
+    }
 
     public function publishesLanguage(int $languageId): bool
     {
@@ -55,6 +62,7 @@ final readonly class Target
             'apiKey' => '***',
             'fileBaseUrl' => $this->fileBaseUrl,
             'languages' => implode(',', $this->languages),
+            'files' => $this->files->value,
         ];
     }
 }
