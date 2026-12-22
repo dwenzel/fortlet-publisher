@@ -85,7 +85,7 @@ final readonly class PagesSource implements MenuListSource
                 continue;
             }
             $computed = true;
-            $item = $this->entries->ofPage((int)$value, $context->idNamespace);
+            $item = $this->entries->ofPage((int)$value, $context->idNamespace, $context->languages);
             if ($item === null) {
                 continue;
             }

@@ -13,6 +13,7 @@ use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\ItemDocument;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\PageTranslations;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
@@ -46,7 +47,7 @@ final readonly class PageActionController
 {
     use AnswersActions;
 
-    private const ACTIONS = ['publish', 'remove', 'shared'];
+    private const ACTIONS = ['publish', 'publishWithTranslations', 'remove', 'shared'];
 
     public function __construct(
         private SiteFinder $siteFinder,
@@ -62,6 +63,7 @@ final readonly class PageActionController
         private SharedPublisher $sharedPublisher,
         private PublicationRepository $publications,
         private ReferencedItems $referencedItems,
+        private PageTranslations $pageTranslations,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -97,6 +99,7 @@ final readonly class PageActionController
 
         return match ($action) {
             'publish' => $this->publish($language, $pageUid, $title, $target),
+            'publishWithTranslations' => $this->publishWithTranslations($language, $pageUid, $title, $target),
             'shared' => $this->shared($language, $pageUid, $target),
             default => $this->remove($language, $pageUid, $title, $target),
         };
@@ -197,6 +200,109 @@ final readonly class PageActionController
         return $this->outcome($language, 'publish', $outcome, $title, $target, trim($this->leftOut($language, $document->leftOut) . ' ' . $itemsNote), $itemsNote);
     }
 
+    /**
+     * A page of the default language and its translations in the languages of the target, in
+     * one request; translations that cannot be published are named in the answer.
+     */
+    private function publishWithTranslations(LanguageService $language, int $pageUid, string $title, Target $target): ResponseInterface
+    {
+        $documents = [];
+        $notes = [];
+        foreach ([$pageUid, ...$this->translations($pageUid, $target->languages)] as $uid) {
+            try {
+                $documents[] = $this->pageMapper->map($uid, $target);
+            } catch (NotPublishable $e) {
+                if ($uid === $pageUid) {
+                    return $this->publish($language, $pageUid, $title, $target);
+                }
+                $notes[] = $this->title($uid) . ': ' . $this->label($language, $e->labelKey(), $e->arguments, false);
+            }
+        }
+        $types = null;
+        foreach ($documents as $document) {
+            if (!isset($document->document['type'])) {
+                continue;
+            }
+            $types ??= $this->client->types($target);
+            if ($types instanceof Outcome) {
+                return $this->outcome($language, 'publish', $types, $title, $target);
+            }
+            $problems = $this->typeCheck->problems(
+                $document->document,
+                $types,
+                array_map(static fn(ItemDocument $item): array => $item->document, $document->items),
+                array_merge($document->selectionTypes, ...array_map(static fn(ItemDocument $item): array => $item->selectionTypes, $document->items)),
+            );
+            if ($problems !== []) {
+                return $this->answer(
+                    false,
+                    $this->label($language, 'action.publish.failure.title'),
+                    $this->label($language, 'action.publish.failure', [$this->title($document->source->uid), $target->label])
+                        . ' ' . $this->label($language, 'check.missing', [$target->label, $this->missing($language, $problems)]),
+                );
+            }
+        }
+        $entries = [];
+        $planned = [];
+        foreach ($documents as $document) {
+            $due = $this->referencedItems->due($target, $document, $planned);
+            $planned = [...$planned, ...$due->planned];
+            array_push($entries, ...$due->entries);
+        }
+        $pages = [];
+        foreach ($documents as $document) {
+            $pages[count($entries)] = $document->source->uid;
+            $entries[] = new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files);
+        }
+        $result = $this->publisher->batch($target, $entries);
+        $failed = [];
+        foreach ($pages as $index => $uid) {
+            $outcome = $result->requestFailure ?? $result->outcomes[$index] ?? Outcome::failed(null, 'No result for the page');
+            if (!$outcome->isSuccess()) {
+                $failed[] = $this->title($uid) . ': ' . $outcome->message;
+            }
+        }
+        $note = $notes === [] ? '' : "\n" . $this->label($language, 'action.publishWithTranslations.leftOut', [implode('; ', $notes)]);
+        if ($failed === []) {
+            return $this->answer(
+                true,
+                $this->label($language, 'action.publish.success.title'),
+                $this->label($language, 'action.publishWithTranslations.success', [$title, $target->label, (string)(count($documents) - 1)]) . $note,
+            );
+        }
+
+        return $this->answer(
+            false,
+            $this->label($language, 'action.publish.failure.title'),
+            $this->label($language, 'action.publishWithTranslations.failure', [$title, $target->label]) . "\n" . implode("\n", $failed) . $note,
+        );
+    }
+
+    /**
+     * Live translations of a page, in the given languages or all.
+     *
+     * @param list<int>|null $languages
+     * @return list<int>
+     */
+    private function translations(int $pageUid, ?array $languages = null): array
+    {
+        return array_values($this->pageTranslations->of($pageUid, $languages));
+    }
+
+    private function title(int $uid): string
+    {
+        $page = BackendUtility::getRecord('pages', $uid, 'title', '', false);
+
+        return is_array($page) && is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $uid;
+    }
+
+    private function source(int $pageUid): RecordReference
+    {
+        $page = BackendUtility::getRecord('pages', $pageUid, 'sys_language_uid', '', false);
+
+        return new RecordReference('pages', $pageUid, is_array($page) && is_numeric($page['sys_language_uid'] ?? null) ? max(0, (int)$page['sys_language_uid']) : 0);
+    }
+
     private function itemName(SourcedEntry $entry): string
     {
         $data = $entry->entry->data;
@@ -231,7 +337,7 @@ final readonly class PageActionController
             return $this->refuse($language, 'unknownTarget', 400, [$target->identifier]);
         }
         $this->publications->recordWait(
-            new RecordReference('pages', $pageUid),
+            $this->source($pageUid),
             $target,
             $this->idGenerator->forUid($namespace, 'pages', $pageUid),
             PublicationKind::Page,
@@ -251,7 +357,7 @@ final readonly class PageActionController
         if ($namespace === null) {
             return $this->refuse($language, 'unknownTarget', 400, [$target->identifier]);
         }
-        $source = new RecordReference('pages', $pageUid);
+        $source = $this->source($pageUid);
         $record = $this->publications->find($source, $target->identifier);
         if ($record !== null && $record->isWaiting() && !$record->isPublished()) {
             $this->publications->endWait($source, $target->identifier);
@@ -262,19 +368,44 @@ final readonly class PageActionController
                 $this->label($language, 'action.remove.waitEnded', [$title, $target->label]),
             );
         }
-        $outcome = $this->publisher->removePage(
-            $target,
-            new RecordReference('pages', $pageUid),
-            $this->idGenerator->forUid($namespace, 'pages', $pageUid),
-        );
+        // a page of the default language takes its translations on the target with it
+        $translations = [];
+        if ($source->language === 0) {
+            foreach ($this->publications->findForSources('pages', $this->translations($pageUid)) as $publication) {
+                if ($publication->target === $target->identifier && $publication->isPublished()) {
+                    $translations[] = new SourcedEntry($publication->source, BatchEntry::removePage($publication->fortletId));
+                }
+            }
+        }
+        if ($translations === []) {
+            $outcome = $this->publisher->removePage($target, $source, $this->idGenerator->forUid($namespace, 'pages', $pageUid));
 
-        return $this->outcome($language, 'remove', $outcome, $title, $target);
+            return $this->outcome($language, 'remove', $outcome, $title, $target);
+        }
+        $result = $this->publisher->batch($target, [
+            ...$translations,
+            new SourcedEntry($source, BatchEntry::removePage($this->idGenerator->forUid($namespace, 'pages', $pageUid))),
+        ]);
+        $outcome = $result->requestFailure ?? $result->outcomes[count($translations)] ?? Outcome::failed(null, 'No result for the page');
+        $failed = [];
+        foreach ($translations as $index => $entry) {
+            $translationOutcome = $result->outcomes[$index] ?? null;
+            if ($result->requestFailure === null && $translationOutcome !== null && !$translationOutcome->isSuccess()) {
+                $failed[] = $this->title($entry->source->uid) . ': ' . $translationOutcome->message;
+            }
+        }
+        $note = $this->label($language, 'action.remove.translations', [(string)(count($translations) - count($failed))])
+            . ($failed === [] ? '' : ' ' . $this->label($language, 'action.remove.translationsFailed', [implode('; ', $failed)]));
+
+        return $this->outcome($language, 'remove', $outcome, $title, $target, $note, $failed === [] ? '' : $note);
     }
 
     private function target(int $pageUid, string $identifier): ?Target
     {
+        $page = BackendUtility::getRecord('pages', $pageUid, 'l10n_parent,sys_language_uid', '', false);
+        $defaultUid = is_array($page) && is_numeric($page['l10n_parent'] ?? null) && (int)$page['l10n_parent'] > 0 ? (int)$page['l10n_parent'] : $pageUid;
         try {
-            $site = $this->siteFinder->getSiteByPageId($pageUid);
+            $site = $this->siteFinder->getSiteByPageId($defaultUid);
         } catch (SiteNotFoundException) {
             return null;
         }

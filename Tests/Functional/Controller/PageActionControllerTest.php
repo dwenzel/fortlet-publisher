@@ -13,6 +13,7 @@ use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\PageTranslations;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
@@ -99,6 +100,7 @@ final class PageActionControllerTest extends FunctionalTestCase
             new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client),
             $this->get(PublicationRepository::class),
             new ReferencedItems($this->get(PublicationRepository::class), new CanonicalJson()),
+            $this->get(PageTranslations::class),
         );
         $response = $controller->handle(
             (new ServerRequest('https://www.example.org/typo3/ajax/fortlet-publisher/page', 'POST'))->withParsedBody($body),

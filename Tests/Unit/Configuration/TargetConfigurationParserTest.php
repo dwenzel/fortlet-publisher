@@ -286,6 +286,83 @@ final class TargetConfigurationParserTest extends UnitTestCase
         }
     }
 
+    /**
+     * @param list<mixed> $targets
+     * @param array<string, mixed> $extra
+     * @return array<string, mixed>
+     */
+    private static function multilingual(array $targets, array $extra = []): array
+    {
+        return [
+            ...self::configuration($targets),
+            'languages' => [
+                ['languageId' => 0, 'locale' => 'de_DE.UTF-8'],
+                ['languageId' => 1, 'locale' => 'en_US.UTF-8'],
+                ['languageId' => 2, 'locale' => 'fr_FR.UTF-8'],
+                ['languageId' => 3, 'locale' => 'it_IT.UTF-8', 'enabled' => false],
+            ],
+            ...$extra,
+        ];
+    }
+
+    #[Test]
+    public function targetsPublishTheDefaultLanguageAndTheLanguagesTheyList(): void
+    {
+        $result = $this->subject->parse('main', self::multilingual([
+            [...self::entry('preview'), 'languages' => [2, 1]],
+            self::entry('production'),
+        ]));
+
+        self::assertSame([], $result->errors);
+        self::assertSame([0, 1, 2], $result->get('preview')?->languages, 'in the order of the site');
+        self::assertSame([0], $result->get('production')?->languages);
+        self::assertTrue($result->get('preview')->publishesLanguage(1));
+        self::assertFalse($result->get('production')->publishesLanguage(1));
+    }
+
+    #[Test]
+    public function siteMayPublishAllItsEnabledLanguagesToEveryTarget(): void
+    {
+        $result = $this->subject->parse('main', self::multilingual([self::entry('preview')], ['fortletLanguages' => 'all']));
+
+        self::assertSame([0, 1, 2], $result->get('preview')?->languages);
+    }
+
+    /**
+     * @return array<string, array{array<string, mixed>, mixed, string}>
+     */
+    public static function invalidLanguages(): array
+    {
+        return [
+            'unknown language' => [[], [7], 'the site has no language 7'],
+            'disabled language' => [[], [3], 'the site has no language 3'],
+            'not a list' => [[], '1', '"languages" lists ids of site languages'],
+            'listed with all' => [['fortletLanguages' => 'all'], [1], '"languages" is not used with "fortletLanguages: all"'],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $extra
+     */
+    #[Test]
+    #[DataProvider('invalidLanguages')]
+    public function invalidLanguagesMakeTheTargetUnusable(array $extra, mixed $languages, string $message): void
+    {
+        $result = $this->subject->parse('main', self::multilingual([[...self::entry('preview'), 'languages' => $languages]], $extra));
+
+        self::assertSame([], $result->targets);
+        self::assertSame([$message], array_map(static fn($error): string => $error->message, $result->errors));
+    }
+
+    #[Test]
+    public function unknownLanguageModeIsReportedAndPublishesTheDefaultLanguage(): void
+    {
+        $result = $this->subject->parse('main', self::multilingual([[...self::entry('preview'), 'languages' => [1]]], ['fortletLanguages' => 'some']));
+
+        self::assertSame([0], $result->get('preview')?->languages);
+        self::assertSame(['"fortletLanguages" is "perTarget" or "all"; only the default language is published'], array_map(static fn($error): string => $error->message, $result->errors));
+    }
+
     #[Test]
     public function debugOutputOfTargetHidesTheApiKey(): void
     {

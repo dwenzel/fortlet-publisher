@@ -58,6 +58,7 @@ The decisions below were taken with the user:
   - its locale comes from `LocaleFormat`;
   - its navigation is `section: true, hidden: true`.
 - Paths for links and menus come from the same walk, so a link and the published page agree.
+- A parent translation that is not on the target is not sent along: the target refuses the page, as it does for default-language pages, and the editor publishes the parent first or uses "with subpages".
 - Using the parent as the target holds it was rejected: the result would depend on the publishing order.
 
 ### Content in the language
@@ -109,4 +110,4 @@ None. Without `fortletLanguages` and `languages`, targets publish the default la
 
 ## Open Questions
 
-None at proposal time. The number of slug collisions is measured during implementation (task 2.4).
+None at proposal time. Measured during implementation (task 2.4) on a site with 643 translations in one language: 426 are publishable, and none of their paths collide. The README still names the case.

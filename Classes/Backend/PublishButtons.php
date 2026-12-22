@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Backend;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\PageTranslations;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\SubtreeSelector;
@@ -16,6 +17,7 @@ use Dwenzel\FortletPublisher\Status\PageTargetState;
 use Dwenzel\FortletPublisher\Status\StateLabels;
 use Dwenzel\FortletPublisher\Status\TargetState;
 use Psr\Http\Message\ServerRequestInterface;
+use TYPO3\CMS\Backend\Module\ModuleData;
 use TYPO3\CMS\Backend\Module\ModuleInterface;
 use TYPO3\CMS\Backend\Routing\Route;
 use TYPO3\CMS\Backend\Template\Components\Buttons\DropDown\DropDownDivider;
@@ -51,6 +53,7 @@ final readonly class PublishButtons
         private IconFactory $iconFactory,
         private SharedOffer $sharedOffer,
         private SubtreeSelector $subtrees,
+        private PageTranslations $translations,
     ) {}
 
     /**
@@ -67,8 +70,12 @@ final readonly class PublishButtons
             $body = $request->getParsedBody();
             $id = $request->getQueryParams()['id'] ?? (is_array($body) ? ($body['id'] ?? null) : null);
             $uid = filter_var($id, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (!is_int($uid) || !$this->isLiveDefaultLanguagePage($uid)) {
+                return null;
+            }
+            $language = $module->getIdentifier() === 'web_layout' ? $this->selectedLanguage($request) : 0;
 
-            return is_int($uid) && $this->isLiveDefaultLanguagePage($uid) ? $uid : null;
+            return $language > 0 ? $this->translation($uid, $language) : $uid;
         }
 
         return null;
@@ -96,6 +103,19 @@ final readonly class PublishButtons
                 $state = $states[$target->identifier] ?? null;
                 $text = $this->labels->state($language, $state->state ?? TargetState::NotPublished, $state);
                 $publish->addItem($this->item($language, $pageUid, $target, 'publish', $target->label . ' (' . $text . ')'));
+            }
+            $withTranslations = $this->targetsWithTranslations($pageUid, $targets);
+            if ($withTranslations !== []) {
+                $publish->addItem(GeneralUtility::makeInstance(DropDownDivider::class));
+                foreach ($withTranslations as $target) {
+                    $publish->addItem($this->item(
+                        $language,
+                        $pageUid,
+                        $target,
+                        'publishWithTranslations',
+                        sprintf($language->sL(StateLabels::LANGUAGE_FILE . ':button.withTranslations'), $target->label),
+                    ));
+                }
             }
             if ($hasSubpages) {
                 $publish->addItem(GeneralUtility::makeInstance(DropDownDivider::class));
@@ -151,7 +171,39 @@ final readonly class PublishButtons
             return null;
         }
 
-        return $this->isLiveDefaultLanguagePage($uid) ? $uid : null;
+        $page = BackendUtility::getRecord('pages', $uid, 'uid,sys_language_uid,t3ver_oid');
+
+        return is_array($page) && (int)self::scalar($page['sys_language_uid'] ?? -1) >= 0 && (int)self::scalar($page['t3ver_oid'] ?? 1) === 0
+            ? $uid
+            : null;
+    }
+
+    /**
+     * The targets that publish a language the default-language page has a translation in.
+     *
+     * @param list<Target> $targets
+     * @return list<Target>
+     */
+    private function targetsWithTranslations(int $pageUid, array $targets): array
+    {
+        $page = BackendUtility::getRecord('pages', $pageUid, 'sys_language_uid');
+        if (!is_array($page) || (int)self::scalar($page['sys_language_uid'] ?? 0) !== 0) {
+            return [];
+        }
+        $languages = array_keys($this->translations->of($pageUid));
+
+        return array_values(array_filter(
+            $targets,
+            static fn(Target $target): bool => array_intersect($languages, array_diff($target->languages, [0])) !== [],
+        ));
+    }
+
+    private function defaultUid(int $uid): int
+    {
+        $page = BackendUtility::getRecord('pages', $uid, 'l10n_parent,sys_language_uid');
+        $parent = is_array($page) ? (int)self::scalar($page['l10n_parent'] ?? 0) : 0;
+
+        return is_array($page) && (int)self::scalar($page['sys_language_uid'] ?? 0) > 0 && $parent > 0 ? $parent : $uid;
     }
 
     private function isLiveDefaultLanguagePage(int $uid): bool
@@ -164,19 +216,42 @@ final readonly class PublishButtons
     }
 
     /**
+     * The language the page module shows; 0 for the default language and for all languages.
+     */
+    private function selectedLanguage(ServerRequestInterface $request): int
+    {
+        $moduleData = $request->getAttribute('moduleData');
+        $language = $moduleData instanceof ModuleData ? $moduleData->get('language') : null;
+        $language ??= $request->getQueryParams()['language'] ?? null;
+
+        return is_numeric($language) ? max(0, (int)$language) : 0;
+    }
+
+    /**
+     * The live translation of a page in a language, if there is one.
+     */
+    private function translation(int $defaultUid, int $language): ?int
+    {
+        return $this->translations->of($defaultUid, [$language])[$language] ?? null;
+    }
+
+    /**
      * @return list<Target>
      */
     private function permittedTargets(int $pageUid, BackendUserAuthentication $user): array
     {
         try {
-            $site = $this->siteFinder->getSiteByPageId($pageUid);
+            $site = $this->siteFinder->getSiteByPageId($this->defaultUid($pageUid));
         } catch (SiteNotFoundException) {
             return [];
         }
 
+        $page = BackendUtility::getRecord('pages', $pageUid, 'sys_language_uid');
+        $language = is_array($page) ? (int)self::scalar($page['sys_language_uid'] ?? 0) : 0;
+
         return array_values(array_filter(
             $this->targetRegistry->forSite($site)->targets,
-            fn(Target $target): bool => $this->permission->mayPublish($user, $target),
+            fn(Target $target): bool => $target->publishesLanguage($language) && $this->permission->mayPublish($user, $target),
         ));
     }
 

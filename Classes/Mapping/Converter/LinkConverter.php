@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping\Converter;
 
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\LanguageChain;
 use Dwenzel\FortletPublisher\Mapping\LinkResolver;
 use TYPO3\CMS\Core\LinkHandling\TypoLinkCodecService;
 
@@ -29,6 +30,6 @@ final class LinkConverter extends OptionsConverter
         if (!is_string($value) || trim($value) === '') {
             return null;
         }
-        return $this->links->resolve($this->codec->decode($value)['url'], $context->site, $context->target);
+        return $this->links->resolve($this->codec->decode($value)['url'], $context->site, $context->target, LanguageChain::languageOf($context->table, $context->record));
     }
 }

@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Menu;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use Dwenzel\FortletPublisher\Mapping\DataMapper;
+use Dwenzel\FortletPublisher\Mapping\LanguageChain;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use TYPO3\CMS\Core\Site\Entity\Site;
 
@@ -19,6 +20,7 @@ final readonly class MenuLists
     public function __construct(
         private MenuListSourceRegistry $sources,
         private DataMapper $dataMapper,
+        private LanguageChain $languageChain,
     ) {}
 
     /**
@@ -37,6 +39,7 @@ final readonly class MenuLists
             $site,
             $namespace,
             fn(PropertyMapping $property): mixed => $this->dataMapper->map('pages', $page, ['value' => $property], $site)['value'] ?? null,
+            $this->languageChain->of($site, LanguageChain::languageOf('pages', $page)),
         );
         $lists = [];
         foreach ($mapping->menus as $name => $menu) {

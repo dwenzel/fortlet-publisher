@@ -16,7 +16,9 @@ fortletTargets:
     label: Preview
     baseUrl: 'https://preview.example.org'
     apiKey: key-preview
+    languages: [1]
   - identifier: live
     label: Live
     baseUrl: 'https://www.example.org'
     apiKey: key-live
+    languages: [1]

@@ -30,27 +30,97 @@ final readonly class SubtreeSelector
     ) {}
 
     /**
+     * The page and the pages below it for an action. For a translation these are the
+     * translations of the pages below its default page in its language; removing a page of the
+     * default language also removes its translations from the target.
+     *
      * @param int $depth levels below the page to walk; 0 for all levels
      */
     public function select(int $pageUid, QueueAction $action, string $targetIdentifier, BackendUserAuthentication $user, int $depth = 0): Subtree
     {
-        if (!$user->isAdmin() && $user->isInWebMount($pageUid) === null) {
+        [$defaultUid, $language] = $this->language($pageUid);
+        if (!$user->isAdmin() && $user->isInWebMount($defaultUid) === null) {
             return new Subtree([], [[0, self::NO_ACCESS]]);
         }
-        $levels = $this->walk($pageUid, $user, $depth);
+        $levels = $this->walk($defaultUid, $user, $depth);
         if ($levels === []) {
             return new Subtree([], [[0, self::NO_ACCESS]]);
+        }
+        if ($language > 0) {
+            $levels = $this->inLanguage($levels, $language);
+        } elseif ($action === QueueAction::Remove) {
+            $levels += $this->inLanguage($levels, null);
         }
 
         return $action === QueueAction::Publish ? $this->publishable($levels) : $this->onTarget($levels, $targetIdentifier);
     }
 
     /**
-     * Whether the page has subpages in the default language.
+     * Whether the page has subpages: in the default language, or for a translation with a
+     * translation in its language.
      */
     public function hasSubpages(int $pageUid): bool
     {
-        return $this->children([$pageUid]) !== [];
+        [$defaultUid, $language] = $this->language($pageUid);
+        $children = $this->children([$defaultUid]);
+
+        return $language > 0 ? $this->inLanguage(array_fill_keys($children, 1), $language) !== [] : $children !== [];
+    }
+
+    /**
+     * The default page and the language of a page.
+     *
+     * @return array{int, int}
+     */
+    private function language(int $pageUid): array
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+        $row = $queryBuilder
+            ->select('l10n_parent', 'sys_language_uid')
+            ->from('pages')
+            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($pageUid, \Doctrine\DBAL\ParameterType::INTEGER)))
+            ->executeQuery()
+            ->fetchAssociative();
+        $language = is_array($row) && is_numeric($row['sys_language_uid'] ?? null) ? (int)$row['sys_language_uid'] : 0;
+        $parent = is_array($row) && is_numeric($row['l10n_parent'] ?? null) ? (int)$row['l10n_parent'] : 0;
+
+        return $language > 0 && $parent > 0 ? [$parent, $language] : [$pageUid, 0];
+    }
+
+    /**
+     * The translations of pages, at the levels of their default pages.
+     *
+     * @param array<int, int> $levels level by default page uid
+     * @param int|null $language the language; null for all languages
+     * @return array<int, int> level by translation uid
+     */
+    private function inLanguage(array $levels, ?int $language): array
+    {
+        $translations = [];
+        foreach (array_chunk(array_keys($levels), 500) as $chunk) {
+            $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+            $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+            $expr = $queryBuilder->expr();
+            $queryBuilder
+                ->select('uid', 'l10n_parent')
+                ->from('pages')
+                ->where(
+                    $expr->in('l10n_parent', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                    $expr->eq('t3ver_wsid', 0),
+                    $language === null
+                        ? $expr->gt('sys_language_uid', 0)
+                        : $expr->eq('sys_language_uid', $queryBuilder->createNamedParameter($language, \Doctrine\DBAL\ParameterType::INTEGER)),
+                );
+            foreach ($queryBuilder->executeQuery()->fetchAllAssociative() as $row) {
+                $default = is_numeric($row['l10n_parent'] ?? null) ? (int)$row['l10n_parent'] : 0;
+                if (isset($levels[$default]) && is_numeric($row['uid'] ?? null)) {
+                    $translations[(int)$row['uid']] = $levels[$default];
+                }
+            }
+        }
+
+        return $translations;
     }
 
     /**

@@ -102,6 +102,29 @@ final class NotPublishable extends \RuntimeException
         return new self('notLive', 'Only the live version in the default language is published');
     }
 
+    public static function languageNotPublished(string $language, string $target): self
+    {
+        return new self('languageNotPublished', sprintf('The target "%s" does not publish the language "%s"', $target, $language), [$target, $language]);
+    }
+
+    public static function languageWithoutPath(string $language): self
+    {
+        return new self(
+            'languageWithoutPath',
+            sprintf('The language "%s" has no path of its own on the target: its base needs one path segment on the domain of the site', $language),
+            [$language],
+        );
+    }
+
+    public static function languageStartPageMissing(string $language): self
+    {
+        return new self(
+            'languageStartPageMissing',
+            sprintf('The start page of the language "%s" is missing: the root page has no visible translation in it', $language),
+            [$language],
+        );
+    }
+
     public static function noSite(): self
     {
         return new self('noSite', 'The page belongs to no site');

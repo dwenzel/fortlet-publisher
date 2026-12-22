@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Mapping\Converter;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\LanguageChain;
 use Dwenzel\FortletPublisher\Mapping\RecordVisibility;
 use Dwenzel\FortletPublisher\Mapping\RelationResolver;
 use Dwenzel\FortletPublisher\Mapping\Tca;
@@ -34,6 +35,7 @@ abstract class RelatedIdsConverter extends OptionsConverter
         private readonly RecordVisibility $visibility,
         private readonly FortletIdGenerator $idGenerator,
         private readonly TargetRegistry $targetRegistry,
+        private readonly LanguageChain $languageChain,
     ) {}
 
     protected function options(): array
@@ -65,13 +67,15 @@ abstract class RelatedIdsConverter extends OptionsConverter
         if ($namespace === null) {
             return [];
         }
-        $languages = $property->option('translated') === true ? $this->languages($context) : [0];
+        $languages = $property->option('translated') === true
+            ? $this->languageChain->of($context->site, LanguageChain::languageOf($context->table, $context->record))
+            : [0];
         $ids = [];
         foreach ($this->records($value, $property, $context) as ['table' => $table, 'record' => $record]) {
             if ($this->visibility->leftOutReason($table, $record) !== null) {
                 continue;
             }
-            $uid = $this->uidIn($table, self::defaultLanguageUid($table, $record), $languages);
+            $uid = $this->languageChain->uidIn($table, self::defaultLanguageUid($table, $record), $languages);
             if ($uid === null) {
                 continue;
             }
@@ -111,51 +115,6 @@ abstract class RelatedIdsConverter extends OptionsConverter
         }
 
         return $this->relations->related($context->table, $context->record, $property->field, true);
-    }
-
-    /**
-     * The languages to look for a related record in, in order: the language of the mapped record
-     * and, unless its site language is strict, its fallbacks. The default language is 0.
-     *
-     * @return list<int>
-     */
-    private function languages(ConversionContext $context): array
-    {
-        $field = Tca::ctrlField($context->table, 'languageField');
-        $language = $field !== null ? Tca::int($context->record[$field] ?? null) : 0;
-        if ($language <= 0) {
-            return [0];
-        }
-        try {
-            $siteLanguage = $context->site->getLanguageById($language);
-        } catch (\InvalidArgumentException) {
-            return [$language];
-        }
-        if ($siteLanguage->getFallbackType() === 'strict') {
-            return [$language];
-        }
-
-        return array_values(array_unique([$language, ...array_map('intval', $siteLanguage->getFallbackLanguageIds())]));
-    }
-
-    /**
-     * The uid of the first version of a record in the given languages that would be published.
-     *
-     * @param list<int> $languages
-     */
-    private function uidIn(string $table, int $defaultUid, array $languages): ?int
-    {
-        foreach ($languages as $language) {
-            if ($language <= 0) {
-                return $defaultUid;
-            }
-            $translation = $this->relations->translation($table, $defaultUid, $language);
-            if ($translation !== null && $this->visibility->leftOutReason($table, $translation) === null) {
-                return Tca::int($translation['uid'] ?? null);
-            }
-        }
-
-        return null;
     }
 
     /**

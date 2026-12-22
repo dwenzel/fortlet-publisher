@@ -31,7 +31,9 @@ final readonly class SharedPublisher
         $results = [];
         foreach ($mapping->shared as $document) {
             $source = $this->sources->get($document->source);
-            $languages = $document->perLanguage ? $site->getLanguages() : [$site->getDefaultLanguage()];
+            $languages = $document->perLanguage
+                ? array_filter($site->getLanguages(), static fn($language): bool => $target->publishesLanguage($language->getLanguageId()))
+                : [$site->getDefaultLanguage()];
             foreach ($languages as $language) {
                 $locale = $document->perLanguage ? LocaleFormat::of($language) : null;
                 $warnings = [];

@@ -103,7 +103,7 @@ final class StructurePageMapperTest extends FunctionalTestCase
             'shortcut' => [9, 'pageType'],
             'hidden page' => [5, 'hidden'],
             'slug with uppercase and umlaut' => [6, 'slug'],
-            'translation' => [7, 'notLive'],
+            'translation without start page of its language' => [7, 'languageStartPageMissing'],
             'deleted page' => [8, 'pageNotFound'],
             'unknown page' => [99, 'pageNotFound'],
             'site without namespace' => [21, 'noNamespace'],

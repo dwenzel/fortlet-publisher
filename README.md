@@ -11,7 +11,8 @@ Status: early development. Pages can be published one at a time or with their
 subpages, from the page tree, the edit form, the page module and the list
 module, with their content, images and files as configured in a mapping file
 per site. Records that appear on many pages, such as contacts, can be published
-as independent items that pages refer to.
+as independent items that pages refer to. Page translations can be published
+to the targets that receive their language.
 
 ## Planned features
 
@@ -75,6 +76,10 @@ fortletTargets:
   the scheme and host of the site's base URL are used. Addresses a storage
   gives as absolute (for example a storage on a content delivery host) are
   sent unchanged.
+
+- `languages` (optional): ids of the site languages the target receives
+  besides the default language, which every target receives, for example
+  `languages: [1]`. See [Translations](#translations).
 
 A target with an invalid entry, or with an API key that is empty after the
 placeholder is resolved, cannot be used. The reason names the site and the
@@ -202,14 +207,17 @@ targets.
 A page counts as edited on a target when, after its publication there:
 
 - the page or one of its content elements was saved, including nested and
-  deleted elements (translations do not count);
+  deleted elements (for a page translation: the translation, its default page,
+  and the elements of its language and of all languages);
 - a file reference in a field its data was read from was added, changed (for
   example its crop or alternative text) or deleted. This covers the page, its
   content elements, records published with them and data mapped from other
   records, such as a section's root page;
 - the metadata of a file its data contains, in the default language, was
   changed (translations of the metadata do not count);
-- such a file was replaced, renamed, moved, given new contents, or removed.
+- such a file was replaced, renamed, moved, given new contents, or removed;
+- for a page translation: its place changed, because a translation above it
+  became publishable or stopped being so (see [Translations](#translations)).
 
 The files and file reference fields are recorded with each publication while
 the page is mapped, including files linked in texts and link fields. Files a
@@ -263,6 +271,77 @@ error code if anything failed.
 Without the command, pages outside their time window are still refused when
 publishing, but waiting pages are not published and ended pages stay on the
 target.
+
+## Translations
+
+By default a target receives the default language only. A site chooses how
+targets receive other languages with `fortletLanguages`:
+
+```yaml
+fortletLanguages: perTarget   # default: each target lists its languages
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: '%env(FORTLET_PREVIEW_KEY)%'
+    languages: [1]
+```
+
+With `fortletLanguages: all`, every target receives every enabled language of
+the site, and targets must not list `languages`.
+
+A page translation is published as a page of its own, with an id derived from
+its own uid. It can be published when its default page can be (type,
+visibility, start and end time of the default page and the pages above it), and
+when the translation itself is visible and inside its start and end time. The
+root page's translation is the start page of the language: it is placed below
+the root page, with the language's path segment as slug (`en` for the base
+`/en/`) and the language's locale. A language needs a base of one path segment
+on the domain of the default language; languages on other domains are not
+published.
+
+The place of a translation follows its default page: it is placed below the
+translation of the nearest page above (folders and spacers skipped) that has a
+publishable translation in its language, otherwise below the start page of the
+language. Its slug is the last segment of its own URL path. In TYPO3 the
+translated parent may be missing; the page then moves up on the target, and
+menus hide it as TYPO3's menus of the language would not reach it. As for the
+default language, the target refuses a page whose parent it does not hold yet:
+publish the parent first, or use "with subpages". Two translations lifted to
+the same parent can meet with the same slug; the target refuses the second, and
+the message names it. Rename one of the URL paths in that case.
+
+When a translation becomes publishable or stops being so (created, shown,
+hidden, deleted, moved, or at its start and end time), the published
+translations below it whose place changes are queued for the targets that hold
+them, and count as edited until they are sent.
+
+The content of a translation follows the fallback type of the site language,
+as TYPO3 shows it:
+
+- `strict`: the translations of the default elements, in the default order,
+  and elements of the language without a default element; untranslated
+  elements are left out.
+- `fallback`: as `strict`, with the untranslated default elements.
+- `free`: the elements of the language alone, in their own order.
+
+Elements of all languages appear in every language. Children of containers may
+name the default container or its translation as parent. A translated element
+has its own file references. Records the content refers to (for example
+contacts) are used in their translation; in a `strict` language a record
+without translation is left out, otherwise the fallbacks of the site language
+apply. Translated records are items of their own. Links to pages lead to the
+page's translation, or follow the fallbacks; in a `strict` language a link to
+a page without translation has no address. Menu lists hold the translations of
+their pages by the same rule.
+
+In the backend, the edit form of a translation and the page module showing one
+language offer the buttons for the translation, with entries for the targets
+that receive its language. A default-language page offers "with translations"
+per target, which publishes the page and its translations in the target's
+languages in one request. Removing a default-language page from a target also
+removes its translations there. "With subpages" on a translation covers the
+translations of the pages below in the same language.
 
 ## Page data
 
@@ -761,7 +840,8 @@ shared:
 
 The name (here `lang`) must be one the template set on the target declares as
 shared data; letters, digits, `-` and `_` are allowed. A document is published
-once per language of the site, with the language's locale, such as `de-DE`.
+once per language of the site that the target receives, with the language's
+locale, such as `de-DE`.
 With `perLanguage: false` it is published once without a locale and applies
 to every locale; it is then computed for the default language.
 
