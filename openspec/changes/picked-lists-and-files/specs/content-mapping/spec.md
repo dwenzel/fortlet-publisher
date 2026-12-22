@@ -1,12 +1,17 @@
 ## ADDED Requirements
 
 ### Requirement: Ids of translations
-With the option `translated: true`, `ids` and `id` SHALL give, for a record mapped in a language other than the default, the ids of the related records' translations in that language, in the order of the relation. A related record without a published translation in that language SHALL be left out. In the default language, the option SHALL change nothing. The rules of which related records give ids SHALL apply to the translations.
+With the option `translated: true`, `ids` and `id` SHALL give, for a record mapped in a language other than the default, the ids of the related records in that language, in the order of the relation. A published translation SHALL give its id. Without one, the fallbacks of the site language SHALL be tried in order; in a `strict` language the record SHALL be left out. In the default language, the option SHALL change nothing.
 
-#### Scenario: Picked pages of a translated element
-- **GIVEN** a translated element in English picks the pages 12 and 7, and page 12 has an English translation 112 while page 7 has none
+#### Scenario: Picked pages of a translated element, strict language
+- **GIVEN** the site language English has the fallback type `strict`, and a translated element in English picks the pages 12 and 7, of which page 12 has an English translation 112 and page 7 has none
 - **WHEN** the element is published with `{ field: selected_pages, as: ids, translated: true }`
 - **THEN** the property holds only the id of page 112
+
+#### Scenario: Picked pages of a translated element, with fallback
+- **GIVEN** the site language English has the fallback type `fallback` with the fallback to the default language, and the same picks
+- **WHEN** the element is published with `translated: true`
+- **THEN** the property holds the ids of page 112 and page 7
 
 #### Scenario: Element in the default language
 - **GIVEN** an element in the default language picks the pages 12 and 7

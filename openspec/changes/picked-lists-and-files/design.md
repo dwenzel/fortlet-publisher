@@ -39,9 +39,16 @@ A list of picked pages is sent as `{ pick: pages, ids: [...] }` (optionally `typ
 
 ### Ids in the element's language
 
-`ids` with `translated: true` looks up, for each related record, its translation in the language of the record being mapped (`sys_language_uid` of the context record). It uses the overlay of the table: `PageRepository::getPageOverlay` for pages and the record overlay for other tables. It gives the translation's id, and leaves the record out when no visible translation exists. This matches how translated pages are published: with their own uid, under their own id. In the default language the option changes nothing. Without the option, the current behaviour (default-language ids, used for categories) stays.
+`ids` with `translated: true` looks up each related record in the language of the record being mapped (`sys_language_uid` of the context record), using the overlay of the table: `PageRepository::getPageOverlay` for pages and the record overlay for other tables. A visible translation gives its id. This matches how translated pages are published: with their own uid, under their own id. In the default language the option changes nothing. Without the option, the current behaviour (default-language ids, used for categories) stays.
 
-Strict, not with fallback to the default language: a page in another language would otherwise show a teaser in the wrong language. It is the behaviour of a site language with `fallbackType: strict`. Sites with fallbacks can map without `translated`.
+What happens without a translation follows the site language's configuration, because sites differ:
+
+- **`strict`:** the record is left out, so a page in another language never shows a teaser in the wrong language.
+- **`fallback`** (and `free` with fallbacks): the languages in `fallbacks` are tried in their order, and the first visible version gives the id. That is the default-language record when it is the fallback.
+
+The site language is read from the site of the mapped record, as the publisher already does for locales.
+
+A fallback id names a page in another language. The server drops pages of another locale from a page's selections, so such a pick is shown only if the server's rule allows listed pages of a fallback language. That is an open question for the server change.
 
 ### `file`, `files` and `fileUrl`
 
@@ -59,7 +66,7 @@ Strict, not with fallback to the default language: a page in another language wo
 
 - **Targets without `ids` support reject elements with picked lists.** Only mappings that use `ids` send it. The README states the server version that is needed.
 - **A picked page that is not published on the target is missing from the list.** The same is true of selections. The publication result does not warn about it, because pages are published independently.
-- **Translated picks without a translation disappear.** This is intended (strict), and documented with the option.
+- **Translated picks without a translation** disappear in strict languages, and point to the fallback language's page otherwise; the server's locale rule decides whether those are shown (see Open Questions).
 - **`stripTags` on texts with intended line breaks** joins them into one line. It is meant for teaser texts and short fields, not for rich text, which keeps `richtext`.
 
 ## Open Questions
@@ -73,3 +80,4 @@ Strict, not with fallback to the default language: a page in another language wo
 
   The publisher sends a subset: `ids` with an optional `type` and `limit`. Filters, ordering and `below` next to `ids` stay invalid in the mapping until a use case needs them.
 - File sizes are sent in bytes; the server formats them with a helper, as it does dates.
+- Fallback picks: for a site language with fallbacks, the publisher sends the id of the fallback language's page. Under the server's current rule, a page's selections pick only pages of its locale, so that page would be dropped. Either the server lets listed ids of a fallback locale through, or such sites see the same result as `strict` until it does. To be decided with the server change.

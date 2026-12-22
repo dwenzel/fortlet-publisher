@@ -19,9 +19,9 @@
 - [ ] 1.4 Add the option `translated` to `ids` and `id`. In a language other than the default:
   - look up each related record's translation in the language of the mapped record (page overlay for pages, record overlay for other tables);
   - give the translation's id;
-  - leave out records without a visible translation.
+  - without one, follow the site language's `fallbackType` and `fallbacks`: in `strict`, leave the record out; otherwise give the id of the first visible version in the fallback languages, in their order.
 
-  Verify with functional tests for "Picked pages of a translated element" and "Element in the default language" (fixture pages with an English translation).
+  Verify with functional tests for both "Picked pages of a translated element" scenarios (strict and fallback, using two fixture site languages) and for "Element in the default language".
 
 ## 2. Files
 
