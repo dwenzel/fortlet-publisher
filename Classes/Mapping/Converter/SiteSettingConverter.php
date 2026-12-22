@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping\Converter;
 
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\LanguageChain;
 
 /**
  * A value from the site settings, by a dotted path: `{ as: siteSetting, setting: footer.folder }`.
@@ -33,8 +34,8 @@ final class SiteSettingConverter extends OptionsConverter implements ReadsNoFiel
     public function convert(mixed $value, PropertyMapping $property, ConversionContext $context): mixed
     {
         $setting = $property->option('setting');
-        $uid = $context->record['uid'] ?? null;
-        if ($context->table !== 'pages' || !is_string($setting) || !is_numeric($uid) || (int)$uid !== $context->site->getRootPageId()) {
+        // the root page in any language: a translation names its default page in l10n_parent
+        if ($context->table !== 'pages' || !is_string($setting) || LanguageChain::defaultUid('pages', $context->record) !== $context->site->getRootPageId()) {
             return null;
         }
 
