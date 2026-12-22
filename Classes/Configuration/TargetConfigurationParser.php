@@ -21,6 +21,9 @@ final class TargetConfigurationParser
 {
     public const TARGETS_KEY = 'fortletTargets';
     public const NAMESPACE_KEY = 'fortletIdNamespace';
+    public const LANGUAGES_KEY = 'fortletLanguages';
+    public const LANGUAGES_PER_TARGET = 'perTarget';
+    public const LANGUAGES_ALL = 'all';
 
     private const IDENTIFIER_PATTERN = '/^[a-z0-9_-]+$/';
     private const UUID_PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
@@ -45,9 +48,19 @@ final class TargetConfigurationParser
         }
 
         $errors = [];
+        $mode = $siteConfiguration[self::LANGUAGES_KEY] ?? self::LANGUAGES_PER_TARGET;
+        if (!in_array($mode, [self::LANGUAGES_PER_TARGET, self::LANGUAGES_ALL], true)) {
+            $errors[] = new TargetConfigurationError(
+                $siteIdentifier,
+                null,
+                sprintf('"%s" is "%s" or "%s"; only the default language is published', self::LANGUAGES_KEY, self::LANGUAGES_PER_TARGET, self::LANGUAGES_ALL),
+            );
+            $mode = null;
+        }
+        $siteLanguages = self::siteLanguages($siteConfiguration);
         $candidates = [];
         foreach ($entries as $position => $entry) {
-            $result = $this->target($siteIdentifier, $position, $entry);
+            $result = $this->target($siteIdentifier, $position, $entry, $mode, $siteLanguages);
             if ($result instanceof TargetConfigurationError) {
                 $errors[] = $result;
             } else {
@@ -93,7 +106,54 @@ final class TargetConfigurationParser
         return strtolower($value);
     }
 
-    private function target(string $siteIdentifier, int $position, mixed $entry): Target|TargetConfigurationError
+    /**
+     * Ids of the enabled languages of the site, the default language first.
+     *
+     * @param array<array-key, mixed> $siteConfiguration
+     * @return list<int>
+     */
+    private static function siteLanguages(array $siteConfiguration): array
+    {
+        $ids = [0];
+        foreach (is_array($siteConfiguration['languages'] ?? null) ? $siteConfiguration['languages'] : [] as $language) {
+            if (!is_array($language) || !is_numeric($language['languageId'] ?? null) || ($language['enabled'] ?? true) === false) {
+                continue;
+            }
+            $ids[] = (int)$language['languageId'];
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * @param list<int> $siteLanguages
+     * @return list<int>|TargetConfigurationError
+     */
+    private function languages(string $siteIdentifier, string $identifier, mixed $listed, ?string $mode, array $siteLanguages): array|TargetConfigurationError
+    {
+        if ($mode === self::LANGUAGES_ALL) {
+            return $listed === null
+                ? $siteLanguages
+                : new TargetConfigurationError($siteIdentifier, $identifier, sprintf('"languages" is not used with "%s: %s"', self::LANGUAGES_KEY, self::LANGUAGES_ALL));
+        }
+        if ($listed === null || $mode === null) {
+            return [0];
+        }
+        if (!is_array($listed) || !array_is_list($listed) || array_filter($listed, 'is_int') !== $listed) {
+            return new TargetConfigurationError($siteIdentifier, $identifier, '"languages" lists ids of site languages');
+        }
+        $unknown = array_diff($listed, $siteLanguages);
+        if ($unknown !== []) {
+            return new TargetConfigurationError($siteIdentifier, $identifier, sprintf('the site has no language %s', implode(', ', $unknown)));
+        }
+
+        return array_values(array_intersect($siteLanguages, [0, ...$listed]));
+    }
+
+    /**
+     * @param list<int> $siteLanguages
+     */
+    private function target(string $siteIdentifier, int $position, mixed $entry, ?string $mode, array $siteLanguages): Target|TargetConfigurationError
     {
         if (!is_array($entry)) {
             return new TargetConfigurationError($siteIdentifier, null, sprintf('entry %d is not a target definition', $position + 1));
@@ -137,6 +197,11 @@ final class TargetConfigurationParser
             $label = $identifier;
         }
 
+        $languages = $this->languages($siteIdentifier, $identifier, $entry['languages'] ?? null, $mode, $siteLanguages);
+        if ($languages instanceof TargetConfigurationError) {
+            return $languages;
+        }
+
         return new Target(
             $siteIdentifier,
             $identifier,
@@ -144,6 +209,7 @@ final class TargetConfigurationParser
             rtrim($baseUrl, '/'),
             $apiKey,
             $fileBaseUrl === null ? null : rtrim($fileBaseUrl, '/'),
+            $languages,
         );
     }
 

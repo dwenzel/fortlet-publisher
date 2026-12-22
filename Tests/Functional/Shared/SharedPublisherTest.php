@@ -6,6 +6,7 @@ namespace Dwenzel\FortletPublisher\Tests\Functional\Shared;
 
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
@@ -55,9 +56,9 @@ final class SharedPublisherTest extends FunctionalTestCase
     /**
      * @return list<SharedResult>
      */
-    private function publish(): array
+    private function publish(?Target $target = null): array
     {
-        $target = $this->get(TargetRegistry::class)->forSite($this->site())->get('preview');
+        $target ??= $this->get(TargetRegistry::class)->forSite($this->site())->get('preview');
         self::assertNotNull($target);
 
         return (new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client))->publish($this->site(), $this->mapping(), $target);
@@ -105,6 +106,16 @@ final class SharedPublisherTest extends FunctionalTestCase
             ['aria' => ['breadcrumb' => 'Breadcrumb'], 'label' => ['close' => 'Close', 'menu' => ['open' => 'Open menu'], 'search' => 'Site search']],
             $this->sent('lang@en-US'),
         );
+    }
+
+    #[Test]
+    public function documentsPerLanguageOnlyForTheLanguagesOfTheTarget(): void
+    {
+        $this->publish(new Target('shared', 'german', 'German', 'https://de.example.org', 'key-de'));
+
+        $ids = array_column(array_filter($this->client->requests, static fn(array $request): bool => $request[0] === 'publishShared'), 2);
+        self::assertContains('lang@de-DE', $ids);
+        self::assertNotContains('lang@en-US', $ids, 'the target publishes the default language only');
     }
 
     #[Test]

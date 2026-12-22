@@ -21,6 +21,7 @@ use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
+use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
 use Dwenzel\FortletPublisher\Scheduling\GoneItems;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
@@ -124,6 +125,7 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
             ),
             $this->get(ReferencedItems::class),
             $this->get(GoneItems::class),
+            $this->get(TranslationPlaces::class),
         );
         $tester = new CommandTester(new PublishScheduledCommand($this->get(SiteFinder::class), $this->get(TargetRegistry::class), $run));
         $status = $tester->execute($arguments);

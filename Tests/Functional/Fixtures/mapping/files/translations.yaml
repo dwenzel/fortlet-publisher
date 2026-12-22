@@ -1,0 +1,43 @@
+# Mapping of the functional tests for translations; the type names are made up.
+pages:
+  default:
+    type: page
+    data:
+      title: title
+    slots:
+      main: { column: 0 }
+  navigation:
+    title: nav_title
+    hidden: { field: nav_hide, as: boolean }
+    menus:
+      footer:
+        as: folder
+        folder: { value: 910 }
+content:
+  types:
+    text:
+      type: text
+      data:
+        headline: header
+    contacts:
+      type: contacts
+      data:
+        headline: header
+      slots:
+        people: { relation: tx_test_contacts, independent: true }
+    linked:
+      type: linked
+      data:
+        headline: header
+        link: { field: header_link, as: link }
+    fortlet_columns:
+      type: columns
+      slots:
+        left: { parentField: tx_test_parent, column: 201 }
+        right: { parentField: tx_test_parent, column: 202 }
+records:
+  tx_fortlettest_contact:
+    type: person
+    data:
+      name: name
+      email: email

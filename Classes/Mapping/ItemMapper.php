@@ -89,7 +89,7 @@ final readonly class ItemMapper
         $id = $item['id'] ?? null;
 
         return new ItemDocument(
-            new RecordReference($table, Tca::int($record['uid'] ?? null)),
+            new RecordReference($table, Tca::int($record['uid'] ?? null), LanguageChain::languageOf($table, $record)),
             $site->getIdentifier(),
             is_string($id) ? $id : '',
             $item,

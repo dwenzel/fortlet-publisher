@@ -6,6 +6,7 @@ namespace Dwenzel\FortletPublisher\Scheduling;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use Dwenzel\FortletPublisher\Mapping\ChainPage;
 use Dwenzel\FortletPublisher\Mapping\PageChainReader;
 use Dwenzel\FortletPublisher\Mapping\Tca;
 use Dwenzel\FortletPublisher\Publication\Publication;
@@ -53,13 +54,16 @@ final readonly class DueSelector
             return new DueWork($waiting);
         }
 
+        // a translation depends on its own times and on those of its default page and the pages above
+        $defaultUids = $this->defaultUids($published);
         $byPageTimes = [];
         $timed = array_flip($this->pagesWithTimesIn('pages', $from, $to));
         if ($timed !== []) {
             foreach ($published as $publication) {
-                $chain = $this->chainReader->read($publication->source->uid, $site->getRootPageId());
-                foreach ($chain->pages ?? [] as $page) {
-                    if (isset($timed[$page->uid])) {
+                $uid = $publication->source->uid;
+                $chain = $this->chainReader->read($defaultUids[$uid] ?? $uid, $site->getRootPageId());
+                foreach ([$uid, ...array_map(static fn(ChainPage $page): int => $page->uid, $chain->pages ?? [])] as $page) {
+                    if (isset($timed[$page])) {
                         $byPageTimes[] = $publication;
                         $seen[$publication->source->uid] = true;
                         break;
@@ -69,9 +73,12 @@ final readonly class DueSelector
         }
 
         $byContentTimes = [];
-        $withContent = array_flip($this->pagesWithTimesIn('tt_content', $from, $to));
+        $withContent = $this->contentWithTimesIn($from, $to);
         foreach ($published as $publication) {
-            if (isset($withContent[$publication->source->uid]) && !isset($seen[$publication->source->uid])) {
+            $uid = $publication->source->uid;
+            $languages = $withContent[$defaultUids[$uid] ?? $uid] ?? [];
+            $language = $publication->source->language;
+            if (!isset($seen[$uid]) && (isset($languages[-1]) || isset($languages[$language]) || ($language === 0 && isset($languages[0])))) {
                 $byContentTimes[] = $publication;
             }
         }
@@ -80,8 +87,8 @@ final readonly class DueSelector
     }
 
     /**
-     * Pages whose own start or end time (table pages), or the pages of content elements whose
-     * start or end time (table tt_content), lie in the window; hidden records included.
+     * Pages, translations included, whose own start or end time lies in the window; hidden pages
+     * included.
      *
      * @return list<int>
      */
@@ -91,17 +98,76 @@ final readonly class DueSelector
         $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
         $expr = $queryBuilder->expr();
         $rows = $queryBuilder
-            ->select($table === 'pages' ? 'uid' : 'pid')
+            ->select('uid')
             ->from($table)
             ->where(
                 $expr->or(self::within($queryBuilder, 'starttime', $from, $to), self::within($queryBuilder, 'endtime', $from, $to)),
-                $expr->in('sys_language_uid', $queryBuilder->createNamedParameter([0, -1], ArrayParameterType::INTEGER)),
                 $expr->eq('t3ver_wsid', 0),
             )
             ->executeQuery()
             ->fetchFirstColumn();
 
         return array_values(array_unique(array_map(static fn(mixed $uid): int => Tca::int($uid), $rows)));
+    }
+
+    /**
+     * The languages of content elements whose start or end time lies in the window, by page;
+     * hidden elements included.
+     *
+     * @return array<int, array<int, true>>
+     */
+    private function contentWithTimesIn(int $from, int $to): array
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('tt_content');
+        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+        $expr = $queryBuilder->expr();
+        $rows = $queryBuilder
+            ->select('pid', 'sys_language_uid')
+            ->from('tt_content')
+            ->where(
+                $expr->or(self::within($queryBuilder, 'starttime', $from, $to), self::within($queryBuilder, 'endtime', $from, $to)),
+                $expr->eq('t3ver_wsid', 0),
+            )
+            ->executeQuery()
+            ->fetchAllAssociative();
+        $pages = [];
+        foreach ($rows as $row) {
+            $pages[Tca::int($row['pid'] ?? null)][Tca::int($row['sys_language_uid'] ?? null)] = true;
+        }
+
+        return $pages;
+    }
+
+    /**
+     * The default pages of the published translations.
+     *
+     * @param list<Publication> $published
+     * @return array<int, int> default page uid by translation uid
+     */
+    private function defaultUids(array $published): array
+    {
+        $translations = [];
+        foreach ($published as $publication) {
+            if ($publication->source->language > 0) {
+                $translations[] = $publication->source->uid;
+            }
+        }
+        $defaults = [];
+        foreach (array_chunk($translations, 500) as $chunk) {
+            $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+            $queryBuilder->getRestrictions()->removeAll();
+            $rows = $queryBuilder
+                ->select('uid', 'l10n_parent')
+                ->from('pages')
+                ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)))
+                ->executeQuery()
+                ->fetchAllAssociative();
+            foreach ($rows as $row) {
+                $defaults[Tca::int($row['uid'] ?? null)] = Tca::int($row['l10n_parent'] ?? null);
+            }
+        }
+
+        return array_filter($defaults, static fn(int $uid): bool => $uid > 0);
     }
 
     private static function within(QueryBuilder $queryBuilder, string $field, int $from, int $to): string

@@ -13,6 +13,9 @@ use TYPO3\CMS\Core\Database\ConnectionPool;
  */
 final readonly class QueueRepository
 {
+    /** Reason of entries queued because the parent of a page on the target changed */
+    public const REASON_MOVED = 'moved';
+
     public const JOBS = 'tx_fortletpublisher_job';
     public const ENTRIES = 'tx_fortletpublisher_job_entry';
 
@@ -29,6 +32,7 @@ final readonly class QueueRepository
      *
      * @param int $depth levels below the page; 0 for all levels
      * @param array<int, int> $pages level below the job's page, by page uid
+     * @param string $reason why the entries were queued without an editor asking, as `moved`
      * @return int the job's uid
      */
     public function enqueue(
@@ -40,6 +44,7 @@ final readonly class QueueRepository
         int $user,
         array $pages,
         \DateTimeImmutable $at,
+        string $reason = '',
     ): int {
         $time = $at->getTimestamp();
         $this->cancelQueued($site, $target, array_keys($pages), $time);
@@ -60,7 +65,7 @@ final readonly class QueueRepository
 
         $rows = [];
         foreach ($pages as $uid => $level) {
-            $rows[] = [$job, $site, $target, $uid, $level, $action->value, EntryState::Queued->value, '', $time];
+            $rows[] = [$job, $site, $target, $uid, $level, $action->value, EntryState::Queued->value, $reason, $time];
         }
         $entries = $this->connectionPool->getConnectionForTable(self::ENTRIES);
         foreach (array_chunk($rows, self::CHUNK) as $chunk) {
@@ -145,6 +150,38 @@ final readonly class QueueRepository
         }
 
         return $result;
+    }
+
+    /**
+     * When pages were queued because their place on a target changed, for those still queued.
+     *
+     * @param list<int> $pageUids
+     * @return array<int, array<string, int>> time by target identifier, by page uid
+     */
+    public function movedSince(array $pageUids): array
+    {
+        $moved = [];
+        $connection = $this->connectionPool->getConnectionForTable(self::ENTRIES);
+        foreach (array_chunk(array_values(array_unique($pageUids)), self::CHUNK) as $chunk) {
+            $queryBuilder = $connection->createQueryBuilder();
+            $rows = $queryBuilder
+                ->select('page', 'target', 'changed_at')
+                ->from(self::ENTRIES)
+                ->where(
+                    $queryBuilder->expr()->eq('state', $queryBuilder->createNamedParameter(EntryState::Queued->value)),
+                    $queryBuilder->expr()->eq('reason', $queryBuilder->createNamedParameter(self::REASON_MOVED)),
+                    $queryBuilder->expr()->in('page', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                )
+                ->executeQuery()
+                ->fetchAllAssociative();
+            foreach ($rows as $row) {
+                $page = (int)self::scalar($row['page']);
+                $target = (string)self::scalar($row['target']);
+                $moved[$page][$target] = max($moved[$page][$target] ?? 0, (int)self::scalar($row['changed_at']));
+            }
+        }
+
+        return $moved;
     }
 
     /**

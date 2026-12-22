@@ -20,7 +20,14 @@ final readonly class Target
         public string $baseUrl,
         private string $apiKey,
         public ?string $fileBaseUrl = null,
+        /** @var list<int> ids of the site languages published to this target; the default language always */
+        public array $languages = [0],
     ) {}
+
+    public function publishesLanguage(int $languageId): bool
+    {
+        return in_array($languageId, $this->languages, true);
+    }
 
     public function apiKey(): string
     {
@@ -47,6 +54,7 @@ final readonly class Target
             'baseUrl' => $this->baseUrl,
             'apiKey' => '***',
             'fileBaseUrl' => $this->fileBaseUrl,
+            'languages' => implode(',', $this->languages),
         ];
     }
 }

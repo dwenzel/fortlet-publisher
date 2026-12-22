@@ -1,0 +1,62 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","description","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody","starttime","endtime"
+,900,0,"Start","/",1,0,"",0,0,1,0,1,0,0
+,9001,0,"Home","/",1,0,"",1,900,1,0,1,0,0
+,9002,0,"Accueil","/",1,0,"",2,900,1,0,1,0,0
+,9003,0,"Inizio","/",1,0,"",3,900,1,0,1,0,0
+,9004,0,"Inicio","/",1,0,"",4,900,1,0,1,0,0
+,901,900,"Über uns","/ueber-uns",1,0,"",0,0,0,0,1,0,0
+,9011,900,"About","/about-us",1,0,"Who we are",1,901,0,0,1,0,0
+,902,901,"Team","/ueber-uns/team",1,0,"",0,0,0,0,1,0,0
+,9021,901,"Team","/about-us/our-team",1,0,"",1,902,0,0,1,0,0
+,9022,901,"Équipe","/a-propos/equipe",1,0,"",2,902,0,0,1,0,0
+,9023,901,"Squadra","/chi-siamo/squadra",1,0,"",3,902,0,0,1,0,0
+,9024,901,"Equipo","/equipo",1,0,"",4,902,0,0,1,0,0
+,903,900,"Infocenter","/infocenter",1,0,"",0,0,0,0,1,0,0
+,904,903,"Presse","/infocenter/presse",1,0,"",0,0,0,0,1,0,0
+,9041,903,"Press area","/infocenter/press-area",1,0,"",1,904,0,0,1,0,0
+,905,900,"Landingpages","/landingpages",254,0,"",0,0,0,0,1,0,0
+,9051,900,"Landing pages","/landing-pages",254,0,"",1,905,0,0,1,0,0
+,906,905,"Veranstaltung","/veranstaltung",1,0,"",0,0,0,0,1,0,0
+,9061,905,"Event","/event",1,0,"",1,906,0,0,1,0,0
+,907,900,"Archiv","/archiv",1,1,"",0,0,0,0,1,0,0
+,9071,900,"Archive","/archive",1,0,"",1,907,0,0,1,0,0
+,908,900,"Jobs","/jobs",1,0,"",0,0,0,0,1,0,0
+,9081,900,"Jobs","/jobs",1,1,"",1,908,0,0,1,0,0
+,909,904,"Mitteilungen","/infocenter/presse/mitteilungen",1,0,"",0,0,0,0,1,0,0
+,9091,904,"Releases","/infocenter/press-area/releases",1,0,"",1,909,0,0,1,0,0
+,9042,903,"Presse FR","/infocenter/presse-fr",1,0,"",2,904,0,0,1,0,0
+,910,900,"Footer","/footer",254,0,"",0,0,0,0,1,0,0
+,911,910,"Impressum","/impressum",1,0,"",0,0,0,0,1,0,0
+,9111,910,"Imprint","/imprint",1,0,"",1,911,0,0,1,0,0
+,912,910,"Karriere","/karriere",1,0,"",0,0,0,0,1,0,0
+"tt_content"
+,"uid","pid","colPos","sorting","CType","header","hidden","tx_test_parent","sys_language_uid","l18n_parent","deleted","tx_test_contacts","header_link"
+,1001,902,0,100,"contacts","Intro",0,0,0,0,0,,""
+,1002,902,0,200,"text","Facts",0,0,0,0,0,,""
+,1003,902,0,300,"contacts","Contact",0,0,0,0,0,"1201,1202",""
+,1004,902,0,400,"fortlet_columns","Box",0,0,0,0,0,,""
+,1005,902,201,100,"text","Left",0,1004,0,0,0,,""
+,1009,902,0,900,"text","Everywhere",0,0,-1,0,0,,""
+,1011,902,0,100,"text","Intro EN",0,0,1,1001,0,,""
+,1013,902,0,300,"contacts","Contact EN",0,0,1,1003,0,"1201,1202",""
+,1014,902,0,350,"text","Note EN",0,0,1,0,0,,""
+,1015,902,0,400,"fortlet_columns","Box EN",0,0,1,1004,0,,""
+,1016,902,201,100,"text","Left EN",0,1004,1,1005,0,,""
+,1017,902,202,200,"text","Right EN",0,1015,1,0,0,,""
+,1021,902,0,100,"contacts","Intro FR",0,0,2,1001,0,"1201,1202",""
+,1041,902,0,500,"text","Nota ES",0,0,4,0,0,,""
+,1042,902,0,50,"text","Intro ES",0,0,4,1001,0,,""
+,1051,904,0,100,"linked","Team link",0,0,1,0,0,"","t3://page?uid=902"
+,1052,904,0,200,"linked","Infocenter link",0,0,1,0,0,"","t3://page?uid=903"
+,1053,904,0,300,"linked","Infocenter FR",0,0,2,0,0,"","t3://page?uid=903"
+,1054,904,0,400,"linked","Team FR",0,0,2,0,0,"","t3://page?uid=902"
+"sys_file_reference"
+,"uid","pid","uid_local","uid_foreign","tablenames","fieldname","sorting_foreign","sys_language_uid","l10n_parent","hidden","deleted"
+,1101,902,1,1003,"tt_content","image",1,0,0,0,0
+,1102,902,2,1013,"tt_content","image",1,1,1101,0,0
+"tx_fortlettest_contact"
+,"uid","pid","name","email","sys_language_uid","l10n_parent","hidden","deleted"
+,1201,900,"Jane Doe","jane@example.org",0,0,0,0
+,1202,900,"Max Muster","max@example.org",0,0,0,0
+,1211,900,"Jane Doe (EN)","other@example.org",1,1201,0,0

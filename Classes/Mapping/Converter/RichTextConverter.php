@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping\Converter;
 
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\LanguageChain;
 use Dwenzel\FortletPublisher\Mapping\LinkResolver;
 
 /**
@@ -46,7 +47,7 @@ final class RichTextConverter extends OptionsConverter
             if (!$anchor->hasAttribute('href')) {
                 continue;
             }
-            $href = $this->links->resolve($anchor->getAttribute('href'), $context->site, $context->target);
+            $href = $this->links->resolve($anchor->getAttribute('href'), $context->site, $context->target, LanguageChain::languageOf($context->table, $context->record));
             if ($href !== null) {
                 $anchor->setAttribute('href', $href);
                 continue;

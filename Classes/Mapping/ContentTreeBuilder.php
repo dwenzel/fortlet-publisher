@@ -30,12 +30,20 @@ use TYPO3\CMS\Core\Site\Entity\Site;
  * to user groups, of a content type without mapping, or in a column no slot
  * is fed from are left out with everything nested in them, and counted by
  * reason.
+ *
+ * A page translation gets the elements of its page in its language, as TYPO3 selects them for
+ * the fallback type of the site language: `strict` overlays the default elements with their
+ * translations, drops the untranslated ones and keeps elements of the language without a default
+ * one; `fallback` keeps the untranslated default elements as well; `free` takes the elements of
+ * the language alone. Elements of all languages appear in every language. Children of
+ * containers may name the default container or its translation as parent.
  */
 final class ContentTreeBuilder
 {
     public const CONTENT_TABLE = 'tt_content';
     public const LEFT_OUT_UNMAPPED = 'unmapped';
     public const LEFT_OUT_NO_SLOT = 'noSlot';
+    public const LEFT_OUT_NOT_TRANSLATED = 'notTranslated';
 
     /** @var array<int, list<array<string, mixed>>> content elements by page uid */
     private array $elements = [];
@@ -54,12 +62,16 @@ final class ContentTreeBuilder
     private ?Target $target = null;
     private string $namespace;
 
+    /** the language the elements are selected in; 0 for the default language */
+    private int $language = 0;
+
     public function __construct(
         private readonly ConnectionPool $connectionPool,
         private readonly FortletIdGenerator $idGenerator,
         private readonly DataMapper $dataMapper,
         private readonly RecordVisibility $visibility,
         private readonly RelationResolver $relations,
+        private readonly LanguageChain $languageChain,
     ) {}
 
     /**
@@ -68,9 +80,10 @@ final class ContentTreeBuilder
     public function build(array $page, TypeMapping $pageMapping, MappingConfiguration $mapping, Site $site, string $namespace, ?Target $target = null): ContentTree
     {
         $this->reset($mapping, $site, $namespace, $target);
+        $this->language = LanguageChain::languageOf('pages', $page);
 
         $topLevel = array_values(array_filter(
-            $this->elementsOn(Tca::int($page['uid'] ?? null)),
+            $this->elementsOn(LanguageChain::defaultUid('pages', $page)),
             fn(array $element): bool => !$this->hasParent($element),
         ));
         $columns = [];
@@ -107,6 +120,7 @@ final class ContentTreeBuilder
     public function record(string $table, array $record, TypeMapping $typeMapping, MappingConfiguration $mapping, Site $site, string $namespace, ?Target $target = null): array
     {
         $this->reset($mapping, $site, $namespace, $target);
+        $this->language = LanguageChain::languageOf($table, $record);
         $item = $this->item($table, $record, (string)$typeMapping->type, $typeMapping->data, $typeMapping->slots);
 
         return [$item, $this->leftOut];
@@ -122,6 +136,7 @@ final class ContentTreeBuilder
         $this->mapping = $mapping;
         $this->site = $site;
         $this->namespace = $namespace;
+        $this->language = 0;
     }
 
     /**
@@ -210,11 +225,12 @@ final class ContentTreeBuilder
         if ($slot->parentField === null) {
             return [];
         }
-        $uid = Tca::int($holder['uid'] ?? null);
+        // children of a translated holder may name its default version
+        $uids = array_unique([Tca::int($holder['uid'] ?? null), LanguageChain::defaultUid(self::CONTENT_TABLE, $holder)]);
 
         return $this->items(array_values(array_filter(
             $this->elementsOn(Tca::int($holder['pid'] ?? null)),
-            static fn(array $element): bool => Tca::int($element[$slot->parentField] ?? null) === $uid
+            static fn(array $element): bool => in_array(Tca::int($element[$slot->parentField] ?? null), $uids, true)
                 && ($slot->column === null || Tca::int($element['colPos'] ?? null) === $slot->column),
         )));
     }
@@ -232,6 +248,10 @@ final class ContentTreeBuilder
             $reason = $this->visibility->leftOutReason($related['table'], $related['record']);
             if ($reason !== null) {
                 $this->count($reason);
+                continue;
+            }
+            $related = $this->inLanguage($related);
+            if ($related === null) {
                 continue;
             }
             $items[] = $this->item($related['table'], $related['record'], (string)$slot->itemType, $slot->data, $slot->slots);
@@ -261,12 +281,41 @@ final class ContentTreeBuilder
                 $this->count(self::LEFT_OUT_UNMAPPED);
                 continue;
             }
+            $related = $this->inLanguage($related);
+            if ($related === null) {
+                continue;
+            }
             $uid = Tca::int($related['record']['uid'] ?? null);
             $references[] = ['ref' => $this->idGenerator->forUid($this->namespace, $related['table'], $uid)];
             $this->referenced[$related['table'] . ':' . $uid] ??= $related;
         }
 
         return $references;
+    }
+
+    /**
+     * The version of a related record in the language of the tree, following the fallbacks of
+     * the site language; null, counted as not translated, if there is none. A translation is
+     * its own record, with its own id.
+     *
+     * @param array{table: string, record: array<string, mixed>} $related
+     * @return array{table: string, record: array<string, mixed>}|null
+     */
+    private function inLanguage(array $related): ?array
+    {
+        if ($this->language === 0 || LanguageChain::languageOf($related['table'], $related['record']) !== 0
+            || Tca::ctrlField($related['table'], 'transOrigPointerField') === null
+        ) {
+            return $related;
+        }
+        $version = $this->languageChain->version($related['table'], $related['record'], $this->languageChain->of($this->site, $this->language));
+        if ($version === null) {
+            $this->count(self::LEFT_OUT_NOT_TRANSLATED);
+
+            return null;
+        }
+
+        return ['table' => $related['table'], 'record' => $version];
     }
 
     /**
@@ -323,7 +372,7 @@ final class ContentTreeBuilder
     }
 
     /**
-     * Live content elements of a page in the default language or all languages, in their order.
+     * Live content elements of a page in the language of the tree, in their order.
      *
      * @return list<array<string, mixed>>
      */
@@ -332,24 +381,76 @@ final class ContentTreeBuilder
         if (isset($this->elements[$pageUid])) {
             return $this->elements[$pageUid];
         }
+        if ($this->language === 0) {
+            return $this->elements[$pageUid] = $this->rowsOn($pageUid, [0, -1]);
+        }
+        $fallbackType = $this->fallbackType();
+        if ($fallbackType === 'free') {
+            return $this->elements[$pageUid] = $this->rowsOn($pageUid, [$this->language, -1]);
+        }
+        $translations = [];
+        $elements = [];
+        foreach ($this->rowsOn($pageUid, [0, -1, $this->language]) as $row) {
+            $origin = Tca::int($row['l18n_parent'] ?? null);
+            if (Tca::int($row['sys_language_uid'] ?? null) === $this->language && $origin > 0) {
+                $translations[$origin] ??= $row;
+                continue;
+            }
+            $elements[] = $row;
+        }
+        $selected = [];
+        foreach ($elements as $row) {
+            if (Tca::int($row['sys_language_uid'] ?? null) !== 0) {
+                // elements of all languages, and elements of the language without a default one
+                $selected[] = $row;
+                continue;
+            }
+            $translation = $translations[Tca::int($row['uid'] ?? null)] ?? null;
+            if ($translation !== null) {
+                $selected[] = Tca::withExcludedFields(self::CONTENT_TABLE, $translation, $row);
+            } elseif ($fallbackType !== 'strict') {
+                $selected[] = $row;
+            }
+        }
+
+        return $this->elements[$pageUid] = $selected;
+    }
+
+    /**
+     * @param list<int> $languages
+     * @return list<array<string, mixed>>
+     */
+    private function rowsOn(int $pageUid, array $languages): array
+    {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable(self::CONTENT_TABLE);
         $queryBuilder->getRestrictions()->removeAll();
         $expr = $queryBuilder->expr();
-        $rows = $queryBuilder
+
+        return $queryBuilder
             ->select('*')
             ->from(self::CONTENT_TABLE)
             ->where(
                 $expr->eq('pid', $queryBuilder->createNamedParameter($pageUid, ParameterType::INTEGER)),
                 $expr->eq('deleted', 0),
                 $expr->eq('t3ver_wsid', 0),
-                $expr->in('sys_language_uid', $queryBuilder->createNamedParameter([0, -1], ArrayParameterType::INTEGER)),
+                $expr->in('sys_language_uid', $queryBuilder->createNamedParameter($languages, ArrayParameterType::INTEGER)),
             )
             ->orderBy('sorting')
             ->addOrderBy('uid')
             ->executeQuery()
             ->fetchAllAssociative();
+    }
 
-        return $this->elements[$pageUid] = $rows;
+    /**
+     * The fallback type of the tree's language: strict, fallback or free.
+     */
+    private function fallbackType(): string
+    {
+        try {
+            return $this->site->getLanguageById($this->language)->getFallbackType();
+        } catch (\InvalidArgumentException) {
+            return 'strict';
+        }
     }
 
     private function count(string $reason): void

@@ -52,7 +52,7 @@ A page translation other than the start page SHALL have as parent the translatio
 #### Scenario: Parent translation not yet on the target
 - **GIVEN** the English "About" is publishable but not published to the target
 - **WHEN** the English "Team" is published
-- **THEN** its parent is still the English "About", and the English "About" is published in the same batch first, as pages above a page are for the default language
+- **THEN** its parent is still the English "About", the target refuses the page because its parent is not stored there, and the editor sees the target's message, as for default-language pages
 
 ### Requirement: Places that change
 When a page translation becomes publishable or stops being publishable (created, shown, hidden, deleted, moved, or its default page changes so), the translations below it in the same language that are published to a target and whose parent changes SHALL be queued for publishing again to that target. Until they are sent, their status SHALL show them as edited.
@@ -65,7 +65,12 @@ When a page translation becomes publishable or stops being publishable (created,
 #### Scenario: Ancestor translation hidden
 - **GIVEN** the English "Team" is published below the English "About"
 - **WHEN** the English "About" is hidden
-- **THEN** the English "About" is removed by the scheduled run, and the English "Team" is queued and published again below the English start page
+- **THEN** the English "Team" is queued and published again below the English start page, and the English "About" stays on the target until the editor unpublishes it, as for default-language pages
+
+#### Scenario: Translation that cannot be published any more
+- **GIVEN** the English "Team" is published
+- **WHEN** the German "About" above it is hidden
+- **THEN** the English "Team" is not queued, as it cannot be published; the editor unpublishes it
 
 ### Requirement: Content of a translation
 A page translation SHALL carry the content elements of its page in its language, chosen and ordered as TYPO3 does for the fallback type of the site language, children of containers included. Each element SHALL be mapped from its record in that language.
@@ -90,9 +95,10 @@ A page translation SHALL carry the content elements of its page in its language,
 - **WHEN** the English page is mapped
 - **THEN** the English container holds the English children in the default order
 
-#### Scenario: Labels in the language
-- **WHEN** an English element maps a label from a translation file
-- **THEN** the English text of the label is used
+#### Scenario: Files of the translation
+- **GIVEN** the English "Contact" has an image of its own
+- **WHEN** the English page is mapped
+- **THEN** the English "Contact" carries its own image, not the image of the German one
 
 ### Requirement: Items in a language
 A translated record mapped as an independent item SHALL be published as its own item, with the id derived from its own uid. A page in a language SHALL refer to the version of the related record in that language, following the fallbacks of the site language as the option `translated` of `ids` does; a record without such a version SHALL be left out of the slot.
@@ -125,12 +131,24 @@ A link to a page in a record of a language other than the default SHALL give the
 - **THEN** its footer list holds the English "Imprint" only
 
 ### Requirement: Publishing translations from the backend
-The Publish and Unpublish buttons SHALL act on a page translation in its edit form and in the language view of the page and list modules, with the translation's state per target. The buttons of a default-language page SHALL offer the entry "with translations" per target, which also publishes or removes the page's translations in the target's languages. Publishing or removing with subpages SHALL cover the pages of the language the editor acts on.
+The Publish and Unpublish buttons SHALL act on a page translation in its edit form and in the language view of the page module, with the translation's state per target. Publishing or removing with subpages SHALL cover the pages of the language the editor acts on. Removing a default-language page from a target SHALL also remove its translations from that target.
 
 #### Scenario: Language view
 - **GIVEN** the editor shows the page "Team" in English in the page module
 - **WHEN** the editor chooses Publish to "Preview"
 - **THEN** the English translation of "Team" is published to "Preview"
+
+#### Scenario: Subpages of a translation
+- **WHEN** the editor publishes the English "About" with subpages
+- **THEN** the English translations of the pages below "About" are queued
+
+#### Scenario: Removing the default page
+- **GIVEN** the German and the English "Team" are published to "Preview"
+- **WHEN** the editor unpublishes the German "Team" from "Preview"
+- **THEN** both are removed from "Preview"
+
+### Requirement: Publishing a page with its translations
+The buttons and the context menu of a default-language page SHALL offer the entry "with translations" for each target that receives a language the page has a translation in; it SHALL publish the page and those translations in one request, and name the translations that cannot be published.
 
 #### Scenario: With translations
 - **GIVEN** "Team" has English and French translations and "Preview" publishes German and English

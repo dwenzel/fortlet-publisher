@@ -36,7 +36,7 @@ final class RelationResolver
         foreach ($handler->getResolvedItemArray() as $item) {
             $relatedTable = $item['table'] ?? null;
             $related = $item['record'] ?? null;
-            if (is_string($relatedTable) && is_array($related) && self::isLive($relatedTable, $related, $translations)) {
+            if (is_string($relatedTable) && is_array($related) && self::isLive($relatedTable, $related, $translations, LanguageChain::languageOf($table, $record))) {
                 /** @var array<string, mixed> $related */
                 $result[] = ['table' => $relatedTable, 'record' => $related];
             }
@@ -120,7 +120,7 @@ final class RelationResolver
     /**
      * @param array<array-key, mixed> $record
      */
-    private static function isLive(string $table, array $record, bool $translations): bool
+    private static function isLive(string $table, array $record, bool $translations, int $holderLanguage = 0): bool
     {
         $deleted = Tca::ctrlField($table, 'delete');
         if ($deleted !== null && Tca::int($record[$deleted] ?? null) !== 0) {
@@ -131,6 +131,12 @@ final class RelationResolver
         }
         $language = Tca::ctrlField($table, 'languageField');
 
-        return $translations || $language === null || Tca::int($record[$language] ?? null) <= 0;
+        if ($translations || $language === null) {
+            return true;
+        }
+        // a translated holder has its own file references and inline records in its language
+        $recordLanguage = Tca::int($record[$language] ?? null);
+
+        return $recordLanguage <= 0 || ($holderLanguage > 0 && $recordLanguage === $holderLanguage);
     }
 }

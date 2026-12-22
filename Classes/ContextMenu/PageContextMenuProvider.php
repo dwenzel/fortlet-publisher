@@ -7,11 +7,13 @@ namespace Dwenzel\FortletPublisher\ContextMenu;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\PageTranslations;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\SubtreeSelector;
 use Dwenzel\FortletPublisher\Shared\SharedOffer;
 use TYPO3\CMS\Backend\ContextMenu\ItemProviders\AbstractProvider;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
@@ -31,6 +33,7 @@ final class PageContextMenuProvider extends AbstractProvider
     private const SHARED = 'fortletShared_';
     private const PUBLISH_TREE = 'fortletPublishTree_';
     private const REMOVE_TREE = 'fortletRemoveTree_';
+    private const PUBLISH_TRANSLATIONS = 'fortletPublishTranslations_';
 
     /** @var list<Target>|null */
     private ?array $targets = null;
@@ -42,6 +45,7 @@ final class PageContextMenuProvider extends AbstractProvider
         private readonly PageMapper $pageMapper,
         private readonly SharedOffer $sharedOffer,
         private readonly SubtreeSelector $subtrees,
+        private readonly PageTranslations $translations,
     ) {
         parent::__construct();
     }
@@ -66,11 +70,19 @@ final class PageContextMenuProvider extends AbstractProvider
         $publishable = $this->pageMapper->isPublishable($this->pageUid());
         $shared = $this->sharedOffer->forPage($this->pageUid()) !== null;
         $hasSubpages = $this->subtrees->hasSubpages($this->pageUid());
+        $translated = array_keys($this->translations->of($this->pageUid()));
         $children = [];
         foreach ($this->permittedTargets() as $target) {
             if ($publishable) {
                 $children[self::PUBLISH . $target->identifier] = [
                     'label' => $this->label('contextMenu.publish', $target->label),
+                    'iconIdentifier' => 'actions-upload',
+                    'callbackAction' => 'publishPage',
+                ];
+            }
+            if ($publishable && $this->language() === 0 && array_intersect($translated, array_diff($target->languages, [0])) !== []) {
+                $children[self::PUBLISH_TRANSLATIONS . $target->identifier] = [
+                    'label' => $this->label('contextMenu.publishTranslations', $target->label),
                     'iconIdentifier' => 'actions-upload',
                     'callbackAction' => 'publishPage',
                 ];
@@ -121,6 +133,7 @@ final class PageContextMenuProvider extends AbstractProvider
     protected function getAdditionalAttributes(string $itemName): array
     {
         $prefixes = [
+            self::PUBLISH_TRANSLATIONS => 'publishWithTranslations',
             self::PUBLISH_TREE => 'publish',
             self::REMOVE_TREE => 'remove',
             self::PUBLISH => 'publish',
@@ -145,6 +158,13 @@ final class PageContextMenuProvider extends AbstractProvider
         return !in_array($itemName, $this->disabledItems, true);
     }
 
+    private function language(): int
+    {
+        $page = BackendUtility::getRecord('pages', $this->pageUid(), 'sys_language_uid', '', false);
+
+        return is_array($page) && is_numeric($page['sys_language_uid'] ?? null) ? max(0, (int)$page['sys_language_uid']) : 0;
+    }
+
     /**
      * @return list<Target>
      */
@@ -158,13 +178,15 @@ final class PageContextMenuProvider extends AbstractProvider
         if ($uid <= 0) {
             return $this->targets;
         }
+        $page = BackendUtility::getRecord('pages', $uid, 'l10n_parent,sys_language_uid', '', false);
+        $defaultUid = is_array($page) && is_numeric($page['l10n_parent'] ?? null) && (int)$page['l10n_parent'] > 0 ? (int)$page['l10n_parent'] : $uid;
         try {
-            $site = $this->siteFinder->getSiteByPageId($uid);
+            $site = $this->siteFinder->getSiteByPageId($defaultUid);
         } catch (SiteNotFoundException) {
             return $this->targets;
         }
         foreach ($this->targetRegistry->forSite($site)->targets as $target) {
-            if ($this->permission->mayPublish($this->backendUser, $target)) {
+            if ($target->publishesLanguage($this->language()) && $this->permission->mayPublish($this->backendUser, $target)) {
                 $this->targets[] = $target;
             }
         }

@@ -43,6 +43,39 @@ final readonly class PageChainReader
         return null;
     }
 
+    /**
+     * The chain of a default-language page with the live translations of its pages in a language.
+     */
+    public function readTranslated(int $defaultUid, int $rootPageId, int $language): ?TranslatedPageChain
+    {
+        $chain = $this->read($defaultUid, $rootPageId);
+        if ($chain === null) {
+            return null;
+        }
+        $parents = array_map(static fn(ChainPage $page): int => $page->uid, $chain->pages);
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+        $expr = $queryBuilder->expr();
+        $rows = $queryBuilder
+            ->select('uid', 'pid', 'doktype', 'hidden', 'title', 'slug', 'starttime', 'endtime', 'l10n_parent')
+            ->from('pages')
+            ->where(
+                $expr->in('l10n_parent', $queryBuilder->createNamedParameter($parents, \Doctrine\DBAL\ArrayParameterType::INTEGER)),
+                $expr->eq('sys_language_uid', $queryBuilder->createNamedParameter($language, \Doctrine\DBAL\ParameterType::INTEGER)),
+                $expr->eq('t3ver_wsid', 0),
+            )
+            ->orderBy('uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
+        $translations = [];
+        foreach ($rows as $row) {
+            $parent = Tca::int($row['l10n_parent'] ?? null);
+            $translations[$parent] ??= self::chainPage(Tca::int($row['uid'] ?? null), $row);
+        }
+
+        return new TranslatedPageChain($chain, $language, $translations);
+    }
+
     private function page(int $uid): ?ChainPage
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
@@ -57,6 +90,14 @@ final readonly class PageChainReader
             return null;
         }
 
+        return self::chainPage($uid, $row);
+    }
+
+    /**
+     * @param array<string, mixed> $row
+     */
+    private static function chainPage(int $uid, array $row): ChainPage
+    {
         return new ChainPage(
             $uid,
             Tca::int($row['pid'] ?? null),

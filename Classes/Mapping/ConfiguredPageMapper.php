@@ -11,6 +11,7 @@ use Dwenzel\FortletPublisher\Menu\MenuLists;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\TypeMapping;
+use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\Database\Query\Restriction\DeletedRestriction;
 use TYPO3\CMS\Core\Site\Entity\Site;
@@ -35,6 +36,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private FileUsageCollector $usage,
         private ItemMapper $itemMapper,
         private SelectionTypeCollector $selections,
+        private Context $context,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -49,10 +51,12 @@ final readonly class ConfiguredPageMapper implements PageMapper
             return $refusal;
         }
         try {
-            $site = $this->siteFinder->getSiteByPageId($pageUid);
+            $page = $this->page($pageUid);
+            $defaultUid = Tca::int($page['l10n_parent'] ?? null);
+            $site = $this->siteFinder->getSiteByPageId($defaultUid > 0 ? $defaultUid : $pageUid);
             $mapping = $this->mapping($site);
             if ($mapping !== null) {
-                $this->typeMapping($mapping, $this->page($pageUid));
+                $this->typeMapping($mapping, $page);
             }
         } catch (NotPublishable $e) {
             return $e;
@@ -84,7 +88,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
      */
     private function document(int $pageUid, ?Target $target): array
     {
-        $structure = $this->structure->map($pageUid);
+        $structure = $this->structure->map($pageUid, $target);
         $site = $this->siteFinder->getSiteByIdentifier($structure->siteIdentifier);
         $mapping = $this->mapping($site);
         if ($mapping === null) {
@@ -148,7 +152,17 @@ final readonly class ConfiguredPageMapper implements PageMapper
                 self::kind($value),
             );
         }
-        if ($this->chainReader->read($pageUid, $site->getRootPageId())?->isLifted() === true) {
+        $language = Tca::int($page['sys_language_uid'] ?? null);
+        $defaultUid = Tca::int($page['l10n_parent'] ?? null);
+        if ($language > 0 && $defaultUid === $site->getRootPageId()) {
+            // the start page of a language: menus of the language begin there, others leave it out
+            $navigation['section'] = true;
+            $navigation['hidden'] = true;
+        } elseif ($language > 0) {
+            if ($this->chainReader->readTranslated($defaultUid, $site->getRootPageId(), $language)?->isLifted($this->now()) === true) {
+                $navigation['hidden'] = true;
+            }
+        } elseif ($this->chainReader->read($pageUid, $site->getRootPageId())?->isLifted() === true) {
             $navigation['hidden'] = true;
         }
         $menus = $this->menuLists->forPage($mapping, $page, $pageUid, $site, (string)$this->targetRegistry->forSite($site)->idNamespace);
@@ -215,7 +229,18 @@ final readonly class ConfiguredPageMapper implements PageMapper
         if (!is_array($row)) {
             throw NotPublishable::pageNotFound($uid);
         }
+        $defaultUid = Tca::int($row['l10n_parent'] ?? null);
+        if (Tca::int($row['sys_language_uid'] ?? null) > 0 && $defaultUid > 0) {
+            $row = Tca::withExcludedFields('pages', $row, $this->page($defaultUid));
+        }
 
         return $row;
+    }
+
+    private function now(): int
+    {
+        $now = $this->context->getPropertyFromAspect('date', 'timestamp');
+
+        return is_int($now) ? $now : time();
     }
 }

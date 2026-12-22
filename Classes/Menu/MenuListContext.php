@@ -15,6 +15,7 @@ final readonly class MenuListContext
     /**
      * @param array<string, mixed> $page the page record
      * @param \Closure(PropertyMapping): mixed $value
+     * @param list<int> $languages the languages entries are looked up in, in order; 0 is the default
      */
     public function __construct(
         public array $page,
@@ -22,6 +23,7 @@ final readonly class MenuListContext
         public Site $site,
         public string $idNamespace,
         private \Closure $value,
+        public array $languages = [0],
     ) {}
 
     /**

@@ -1,0 +1,40 @@
+rootPageId: 900
+base: 'https://translations.example.org/'
+languages:
+  - languageId: 0
+    title: Deutsch
+    locale: de_DE.UTF-8
+    base: /
+  - languageId: 1
+    title: English
+    locale: en_US.UTF-8
+    base: /en/
+    fallbackType: strict
+    fallbacks: ''
+  - languageId: 2
+    title: Français
+    locale: fr_FR.UTF-8
+    base: /fr/
+    fallbackType: fallback
+    fallbacks: '0'
+  - languageId: 4
+    title: Español
+    locale: es_ES.UTF-8
+    base: /es/
+    fallbackType: free
+  - languageId: 3
+    title: Italiano
+    locale: it_IT.UTF-8
+    base: 'https://it.example.org/'
+fortletIdNamespace: 8a6e2f10-4b3c-4d7a-9c21-5e0f7b3a1d42
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview
+    languages: [1, 2, 3, 4]
+  - identifier: german
+    label: German
+    baseUrl: 'https://de.example.org'
+    apiKey: key-german
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/translations.yaml'

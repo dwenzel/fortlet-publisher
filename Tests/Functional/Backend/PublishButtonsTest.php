@@ -163,11 +163,16 @@ final class PublishButtonsTest extends FunctionalTestCase
         $buttons = $this->get(PublishButtons::class);
 
         self::assertNull($buttons->pageUid(self::editForm(['pages' => [2 => 'edit', 3 => 'edit']])), 'two pages');
-        self::assertNull($buttons->pageUid(self::editForm(['pages' => [7 => 'edit']])), 'translation');
         self::assertNull($buttons->pageUid(self::editForm(['tt_content' => [3 => 'edit']])), 'content element');
         self::assertNull($buttons->pageUid(self::editForm(['pages' => [3 => 'new']])), 'new record');
         self::assertNull($buttons->pageUid(self::editForm(['pages' => [3 => 'edit'], 'tt_content' => [1 => 'edit']])), 'mixed tables');
         self::assertNull($buttons->pageUid(self::editForm(['pages' => [99 => 'edit']])), 'missing page');
+    }
+
+    #[Test]
+    public function editFormOfATranslationNamesTheTranslation(): void
+    {
+        self::assertSame(7, $this->get(PublishButtons::class)->pageUid(self::editForm(['pages' => [7 => 'edit']])));
     }
 
     #[Test]

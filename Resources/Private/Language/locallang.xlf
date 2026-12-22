@@ -39,6 +39,15 @@
 			<trans-unit id="notPublishable.notLive" resname="notPublishable.notLive">
 				<source>Only the live version in the default language is published.</source>
 			</trans-unit>
+			<trans-unit id="notPublishable.languageNotPublished" resname="notPublishable.languageNotPublished">
+				<source>The target "%s" does not publish the language "%s".</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.languageWithoutPath" resname="notPublishable.languageWithoutPath">
+				<source>The language "%s" has no path of its own on the target: its base needs one path segment on the domain of the site.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.languageStartPageMissing" resname="notPublishable.languageStartPageMissing">
+				<source>The start page of the language "%s" is missing: the root page has no visible translation in it.</source>
+			</trans-unit>
 			<trans-unit id="notPublishable.noSite" resname="notPublishable.noSite">
 				<source>The page belongs to no site.</source>
 			</trans-unit>
@@ -71,6 +80,21 @@
 			</trans-unit>
 			<trans-unit id="action.remove.waitEnded" resname="action.remove.waitEnded">
 				<source>Page "%1$s" will not be published on %2$s at its start time.</source>
+			</trans-unit>
+			<trans-unit id="action.publishWithTranslations.success" resname="action.publishWithTranslations.success">
+				<source>Page "%1$s" is published on %2$s with %3$s translations.</source>
+			</trans-unit>
+			<trans-unit id="action.publishWithTranslations.failure" resname="action.publishWithTranslations.failure">
+				<source>Page "%1$s" and its translations could not all be published on %2$s:</source>
+			</trans-unit>
+			<trans-unit id="action.publishWithTranslations.leftOut" resname="action.publishWithTranslations.leftOut">
+				<source>Not published: %s</source>
+			</trans-unit>
+			<trans-unit id="action.remove.translations" resname="action.remove.translations">
+				<source>%s translations were removed with it.</source>
+			</trans-unit>
+			<trans-unit id="action.remove.translationsFailed" resname="action.remove.translationsFailed">
+				<source>Not removed: %s</source>
 			</trans-unit>
 			<trans-unit id="action.remove.success.title" resname="action.remove.success.title">
 				<source>Removed</source>
@@ -285,6 +309,9 @@
 			<trans-unit id="leftOut.noSlot" resname="leftOut.noSlot">
 				<source>%s in a column without slot</source>
 			</trans-unit>
+			<trans-unit id="leftOut.notTranslated" resname="leftOut.notTranslated">
+				<source>%s without a version in the language of the page</source>
+			</trans-unit>
 			<trans-unit id="queue.leftOut.hidden" resname="queue.leftOut.hidden">
 				<source>hidden</source>
 			</trans-unit>
@@ -402,11 +429,17 @@
 			<trans-unit id="queue.dialog.cancel" resname="queue.dialog.cancel">
 				<source>Cancel</source>
 			</trans-unit>
+			<trans-unit id="contextMenu.publishTranslations" resname="contextMenu.publishTranslations">
+				<source>Publish with translations to %s</source>
+			</trans-unit>
 			<trans-unit id="contextMenu.publishTree" resname="contextMenu.publishTree">
 				<source>Publish with subpages to %s</source>
 			</trans-unit>
 			<trans-unit id="contextMenu.removeTree" resname="contextMenu.removeTree">
 				<source>Remove with subpages from %s</source>
+			</trans-unit>
+			<trans-unit id="button.withTranslations" resname="button.withTranslations">
+				<source>%s with translations</source>
 			</trans-unit>
 			<trans-unit id="button.withSubpages" resname="button.withSubpages">
 				<source>%s with subpages…</source>

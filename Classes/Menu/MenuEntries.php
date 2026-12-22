@@ -47,9 +47,11 @@ final readonly class MenuEntries
     /**
      * The entries of the subpages of a folder, in their order.
      *
+     * @param list<int> $languages the languages to look the pages up in, in order: a page without
+     *     a visible version in them is left out
      * @return list<array<string, string>>
      */
-    public function ofFolder(int $folderUid, string $namespace): array
+    public function ofFolder(int $folderUid, string $namespace, array $languages = [0]): array
     {
         if ($folderUid <= 0) {
             return [];
@@ -67,7 +69,7 @@ final readonly class MenuEntries
             ->fetchAllAssociative();
         $entries = [];
         foreach ($rows as $row) {
-            $entry = $this->entry($row, $namespace);
+            $entry = $this->entry($row, $namespace, $languages);
             if ($entry !== null) {
                 $entries[] = $entry;
             }
@@ -79,44 +81,99 @@ final readonly class MenuEntries
     /**
      * The entry of one page, or null when the page is left out.
      *
+     * @param list<int> $languages
      * @return array<string, string>|null
      */
-    public function ofPage(int $pageUid, string $namespace): ?array
+    public function ofPage(int $pageUid, string $namespace, array $languages = [0]): ?array
     {
         $row = $this->visiblePage($pageUid, true);
 
-        return $row === null ? null : $this->entry($row, $namespace);
+        return $row === null ? null : $this->entry($row, $namespace, $languages);
     }
 
     /**
-     * @param array<string, mixed> $row
+     * @param array<string, mixed> $row the page in the default language
+     * @param list<int> $languages
      * @return array<string, string>|null
      */
-    private function entry(array $row, string $namespace): ?array
+    private function entry(array $row, string $namespace, array $languages): ?array
     {
         $doktype = self::int($row['doktype'] ?? 0);
         if (in_array($doktype, self::LEFT_OUT, true)) {
             return null;
         }
-        $title = self::title($row);
+        $version = $this->version($row, $languages, true);
+        if ($version === null) {
+            return null;
+        }
+        $title = self::title($version);
         if ($doktype === self::SHORTCUT) {
             $target = $this->shortcutTarget($row);
+            $id = $target === null ? null : $this->pageId($namespace, $target, $languages);
 
-            return $target === null ? null : ['page' => $this->id($namespace, $target), 'title' => $title];
+            return $id === null ? null : ['page' => $id, 'title' => $title];
         }
         if ($doktype === self::LINK) {
-            return $this->link(self::linkOf($row), $title, $namespace);
+            return $this->link(self::linkOf($version) !== '' ? self::linkOf($version) : self::linkOf($row), $title, $namespace, $languages);
         }
 
-        return ['page' => $this->id($namespace, self::int($row['uid'] ?? 0))];
+        return ['page' => $this->id($namespace, self::int($version['uid'] ?? 0))];
+    }
+
+    /**
+     * The page in the first of the languages it has a visible version in: the page itself for
+     * the default language, else its translation; null if there is none.
+     *
+     * @param array<string, mixed> $row
+     * @param list<int> $languages
+     * @return array<string, mixed>|null
+     */
+    private function version(array $row, array $languages, bool $inMenus): ?array
+    {
+        foreach ($languages as $language) {
+            if ($language <= 0) {
+                return $row;
+            }
+            $queryBuilder = $this->visible($language);
+            $queryBuilder
+                ->select('*')
+                ->from('pages')
+                ->andWhere($queryBuilder->expr()->eq('l10n_parent', $queryBuilder->createNamedParameter(self::int($row['uid'] ?? 0), ParameterType::INTEGER)));
+            if ($inMenus) {
+                $queryBuilder->andWhere($queryBuilder->expr()->eq('nav_hide', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)));
+            }
+            $translation = $queryBuilder->orderBy('uid')->setMaxResults(1)->executeQuery()->fetchAssociative();
+            if (is_array($translation)) {
+                return $translation;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * The id of the version of a visible page in the languages; null if it has none.
+     *
+     * @param list<int> $languages
+     */
+    private function pageId(string $namespace, int $uid, array $languages): ?string
+    {
+        if ($languages === [0]) {
+            return $this->id($namespace, $uid);
+        }
+        $row = $this->visiblePage($uid, false);
+        $version = $row === null ? null : $this->version($row, $languages, false);
+
+        return $version === null ? null : $this->id($namespace, self::int($version['uid'] ?? 0));
     }
 
     /**
      * A link page as TYPO3 links it: to a page of the site, or to an address outside it.
      *
+     * @param list<int> $languages
      * @return array<string, string>|null
      */
-    private function link(string $link, string $title, string $namespace): ?array
+    private function link(string $link, string $title, string $namespace, array $languages): ?array
     {
         $parameter = trim($this->typoLinkCodec->decode($link)['url']);
         if ($parameter === '') {
@@ -129,8 +186,9 @@ final readonly class MenuEntries
         }
         if (($target['type'] ?? null) === LinkService::TYPE_PAGE) {
             $uid = self::int($target['pageuid'] ?? 0);
+            $id = $this->visiblePage($uid, false) === null ? null : $this->pageId($namespace, $uid, $languages);
 
-            return $this->visiblePage($uid, false) === null ? null : ['page' => $this->id($namespace, $uid), 'title' => $title];
+            return $id === null ? null : ['page' => $id, 'title' => $title];
         }
         if (($target['type'] ?? null) === LinkService::TYPE_URL && is_string($target['url'] ?? null) && $target['url'] !== '') {
             return ['url' => $target['url'], 'title' => $title];
@@ -226,9 +284,10 @@ final readonly class MenuEntries
     }
 
     /**
-     * Live pages of the default language that a visitor who is not logged in sees now.
+     * Live pages of a language, the default one unless given, that a visitor who is not logged in
+     * sees now.
      */
-    private function visible(): QueryBuilder
+    private function visible(int $language = 0): QueryBuilder
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
         $queryBuilder->getRestrictions()
@@ -239,7 +298,7 @@ final readonly class MenuEntries
             ->add(new EndTimeRestriction())
             ->add(new FrontendGroupRestriction([0, -1]));
         $queryBuilder->where(
-            $queryBuilder->expr()->eq('sys_language_uid', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
+            $queryBuilder->expr()->eq('sys_language_uid', $queryBuilder->createNamedParameter($language, ParameterType::INTEGER)),
             $queryBuilder->expr()->eq('t3ver_wsid', $queryBuilder->createNamedParameter(0, ParameterType::INTEGER)),
         );
 

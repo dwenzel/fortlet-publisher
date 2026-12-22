@@ -61,7 +61,7 @@ final readonly class FolderSource implements MenuListSource
         if ($value === null || $value === '' || !is_numeric($value)) {
             return null;
         }
-        $entries = $this->entries->ofFolder((int)$value, $context->idNamespace);
+        $entries = $this->entries->ofFolder((int)$value, $context->idNamespace, $context->languages);
         if ($entries === [] && ($options['whenEmpty'] ?? 'empty') === 'inherit') {
             return null;
         }

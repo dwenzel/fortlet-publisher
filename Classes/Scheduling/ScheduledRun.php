@@ -12,12 +12,14 @@ use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageChainReader;
 use Dwenzel\FortletPublisher\Mapping\PageDocument;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\Tca;
 use Dwenzel\FortletPublisher\Publication\Publication;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Publication\SourcedEntry;
+use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
@@ -57,6 +59,7 @@ final readonly class ScheduledRun
         private QueueSender $queueSender,
         private ReferencedItems $referencedItems,
         private GoneItems $goneItems,
+        private TranslationPlaces $translationPlaces,
     ) {}
 
     public function run(Site $site, Target $target): RunReport
@@ -82,7 +85,13 @@ final readonly class ScheduledRun
             $now = $this->now();
             $previous = $this->registry->get(self::REGISTRY_NAMESPACE, $key);
             $from = is_int($previous) ? $previous : $now;
-            $this->act($site, $target, $this->selector->select($site, $target->identifier, $from, $now), $report);
+            $work = $this->selector->select($site, $target->identifier, $from, $now);
+            $places = $this->translationPlaces($work, $from);
+            $this->act($site, $target, $work, $report);
+            // translations published or removed at their times move the published ones below them
+            foreach ($places as $defaultUid => $before) {
+                $this->translationPlaces->queueMoved($defaultUid, $before, 0);
+            }
             if (!$report->requestFailed) {
                 $this->queueSender->send($target, $report, $this->batchSize());
             }
@@ -172,6 +181,29 @@ final readonly class ScheduledRun
                 }
             }
         }
+    }
+
+    /**
+     * The places of the published translations below the translations the run acts on, at the
+     * time of the previous run.
+     *
+     * @return array<int, array<int, ?int>> places by default page uid
+     */
+    private function translationPlaces(DueWork $work, int $from): array
+    {
+        $places = [];
+        foreach ([...$work->waiting, ...$work->byPageTimes] as $publication) {
+            if ($publication->source->table !== 'pages' || $publication->source->language <= 0) {
+                continue;
+            }
+            $row = BackendUtility::getRecord('pages', $publication->source->uid, 'l10n_parent', '', false);
+            $defaultUid = is_array($row) ? Tca::int($row['l10n_parent'] ?? null) : 0;
+            if ($defaultUid > 0 && !isset($places[$defaultUid])) {
+                $places[$defaultUid] = $this->translationPlaces->snapshot($defaultUid, $from);
+            }
+        }
+
+        return $places;
     }
 
     /**

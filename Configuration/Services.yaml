@@ -100,3 +100,7 @@ services:
 
   Dwenzel\FortletPublisher\Scheduling\GoneItems:
     public: true
+
+  Dwenzel\FortletPublisher\Hook\TranslationPlacesHook:
+    public: true
+    shared: true

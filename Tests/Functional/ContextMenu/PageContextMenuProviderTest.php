@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Tests\Functional\ContextMenu;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\ContextMenu\PageContextMenuProvider;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\PageTranslations;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
@@ -25,7 +26,10 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
     private const EDITOR = 2;
     private const EDITOR_WITHOUT_PERMISSION = 3;
 
-    protected array $testExtensionsToLoad = ['dwenzel/fortlet-publisher'];
+    protected array $testExtensionsToLoad = [
+        'dwenzel/fortlet-publisher',
+        'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/Extensions/fortlet_test',
+    ];
 
     protected array $pathsToLinkInTestInstance = [
         'typo3conf/ext/fortlet_publisher/Tests/Functional/Fixtures/mapping/sites' => 'typo3conf/sites',
@@ -50,6 +54,7 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
             $this->get(PageMapper::class),
             new SharedOffer($this->get(SiteFinder::class), $this->get(MappingRegistry::class)),
             $this->get(SubtreeSelector::class),
+            $this->get(PageTranslations::class),
         );
         $provider->setContext($table, (string)$uid, 'tree');
 
@@ -185,5 +190,31 @@ final class PageContextMenuProviderTest extends FunctionalTestCase
         $children = $this->children($this->provider(self::EDITOR, 'pages', 3));
 
         self::assertArrayNotHasKey('fortletPublishTree_preview', $children);
+    }
+
+    #[Test]
+    public function pageWithTranslationsOffersPublishingThemToTargetsOfTheirLanguages(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/translations.csv');
+
+        $children = $this->children($this->provider(self::ADMIN, 'pages', 902));
+
+        self::assertArrayHasKey('fortletPublishTranslations_preview', $children);
+        $attributes = $children['fortletPublishTranslations_preview']['additionalAttributes'] ?? null;
+        self::assertIsArray($attributes);
+        self::assertSame('publishWithTranslations', $attributes['data-action'] ?? null);
+        self::assertArrayNotHasKey('fortletPublishTranslations_german', $children);
+    }
+
+    #[Test]
+    public function translationGetsEntriesForTargetsOfItsLanguageOnly(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/translations.csv');
+
+        $children = $this->children($this->provider(self::ADMIN, 'pages', 9021));
+
+        self::assertArrayHasKey('fortletPublish_preview', $children);
+        self::assertArrayNotHasKey('fortletPublish_german', $children);
+        self::assertArrayNotHasKey('fortletPublishTranslations_preview', $children);
     }
 }
