@@ -64,4 +64,5 @@ Strict, not with fallback to the default language: a page in another language wo
 
 ## Open Questions
 
-- The exact form of `ids` in the server contract (name, whether `type` is optional, what happens to ids the server does not hold) is decided in the server's change. The publisher follows it. The form proposed to the server is a list of ids under `ids`: ids it does not hold are skipped, and `type`, when given, restricts the picks.
+- The server's form of `ids` is agreed but not yet merged: a list of ids under `ids`, delivered in the listed order. Ids the server does not hold are left out, and `type` is optional; when given, it restricts the picks. An optional `limit` applies. As for all page selections, the page holding the selection and pages in other languages are not picked. The server proposes it in its own change, and the publisher's implementation waits for that change to be merged.
+- File sizes are sent in bytes; the server formats them with a helper, as it does dates.
