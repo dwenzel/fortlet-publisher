@@ -48,7 +48,7 @@ What happens without a translation follows the site language's configuration, be
 
 The site language is read from the site of the mapped record, as the publisher already does for locales.
 
-A fallback id names a page in another language. The server drops pages of another locale from a page's selections, so such a pick is shown only if the server's rule allows listed pages of a fallback language. That is an open question for the server change.
+A fallback id names a page in another language. The server exempts listed ids from its locale rule, so such a pick is shown.
 
 ### `file`, `files` and `fileUrl`
 
@@ -66,7 +66,7 @@ A fallback id names a page in another language. The server drops pages of anothe
 
 - **Targets without `ids` support reject elements with picked lists.** Only mappings that use `ids` send it. The README states the server version that is needed.
 - **A picked page that is not published on the target is missing from the list.** The same is true of selections. The publication result does not warn about it, because pages are published independently.
-- **Translated picks without a translation** disappear in strict languages, and point to the fallback language's page otherwise; the server's locale rule decides whether those are shown (see Open Questions).
+- **Translated picks without a translation** disappear in strict languages, and point to the fallback language's page otherwise, which the server shows.
 - **`stripTags` on texts with intended line breaks** joins them into one line. It is meant for teaser texts and short fields, not for rich text, which keeps `richtext`.
 
 ## Open Questions
@@ -80,4 +80,4 @@ A fallback id names a page in another language. The server drops pages of anothe
 
   The publisher sends a subset: `ids` with an optional `type` and `limit`. Filters, ordering and `below` next to `ids` stay invalid in the mapping until a use case needs them.
 - File sizes are sent in bytes; the server formats them with a helper, as it does dates.
-- Fallback picks: for a site language with fallbacks, the publisher sends the id of the fallback language's page. Under the server's current rule, a page's selections pick only pages of its locale, so that page would be dropped. Either the server lets listed ids of a fallback locale through, or such sites see the same result as `strict` until it does. To be decided with the server change.
+- Fallback picks are settled on the server side: listed ids are exempt from its locale rule (the holding page is still never picked), so a fallback language's page is shown. Dynamic selections keep the rule.
