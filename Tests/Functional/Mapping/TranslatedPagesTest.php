@@ -312,6 +312,37 @@ final class TranslatedPagesTest extends FunctionalTestCase
     }
 
     /**
+     * The data of an element in the main slot of a page.
+     *
+     * @return array<array-key, mixed>
+     */
+    private function elementData(int $pageUid, int $elementUid): array
+    {
+        $slots = $this->document($pageUid)['slots'] ?? null;
+        self::assertIsArray($slots);
+        $main = $slots['main'] ?? null;
+        self::assertIsArray($main);
+        $elementId = $this->get(FortletIdGenerator::class)->forUid(self::NAMESPACE, 'tt_content', $elementUid);
+        foreach ($main as $item) {
+            if (is_array($item) && ($item['id'] ?? null) === $elementId) {
+                $data = $item['data'] ?? [];
+                self::assertIsArray($data);
+
+                return $data;
+            }
+        }
+        self::fail('element ' . $elementUid . ' not found');
+    }
+
+    #[Test]
+    public function recordsOfARelationAreUsedInTheLanguage(): void
+    {
+        self::assertSame([['name' => 'Jane Doe'], ['name' => 'Max Muster']], $this->elementData(902, 1003)['names'] ?? null);
+        self::assertSame([['name' => 'Jane Doe (EN)']], $this->elementData(9021, 1013)['names'] ?? null, 'strict: the untranslated contact is left out');
+        self::assertSame([['name' => 'Jane Doe'], ['name' => 'Max Muster']], $this->elementData(9022, 1021)['names'] ?? null, 'fallback: the default contacts');
+    }
+
+    /**
      * @return array{ref: string}
      */
     private function contactRef(int $uid): array

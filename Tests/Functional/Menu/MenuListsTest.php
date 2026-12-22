@@ -139,4 +139,18 @@ final class MenuListsTest extends FunctionalTestCase
         self::assertSame([], $this->get(DataMapper::class)->map('pages', $other, $property('accessibility.signLanguage'), $site));
         self::assertSame([], $this->get(DataMapper::class)->map('pages', $root, $property('accessibility.missing'), $site));
     }
+
+    #[Test]
+    public function siteSettingIsReadOnTheTranslationOfTheRootPage(): void
+    {
+        $site = $this->get(SiteFinder::class)->getSiteByIdentifier('menus');
+        $property = ['value' => new PropertyMapping('test', null, 'siteSetting', ['setting' => 'accessibility.signLanguage'])];
+        $root = BackendUtility::getRecord('pages', 200);
+        self::assertIsArray($root);
+        $translation = ['uid' => 9200, 'pid' => 0, 'sys_language_uid' => 1, 'l10n_parent' => 200] + $root;
+        $translatedChild = ['uid' => 9221, 'pid' => 200, 'sys_language_uid' => 1, 'l10n_parent' => 221] + $root;
+
+        self::assertSame(['value' => 204], $this->get(DataMapper::class)->map('pages', $translation, $property, $site));
+        self::assertSame([], $this->get(DataMapper::class)->map('pages', $translatedChild, $property, $site));
+    }
 }

@@ -23,6 +23,7 @@ content:
       type: contacts
       data:
         headline: header
+        names: { field: tx_test_contacts, as: records, data: { name: name } }
       slots:
         people: { relation: tx_test_contacts, independent: true }
     linked:
