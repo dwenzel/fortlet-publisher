@@ -88,7 +88,7 @@ Each target identifier SHALL be offered as a permission that can be granted to b
 - **THEN** the group's access options offer one permission for `preview` and one for `production`, each labelled with the target's label
 
 ### Requirement: Base address for files per target
-A target entry SHALL be able to set the absolute base address of files under the key `fileBaseUrl`. It SHALL complete every file address the storage does not give as absolute, in the data sent to that target. Without it, the scheme and host of the site's base URL SHALL be used. A value that is not an absolute http or https address SHALL make the target unusable, with the reason reported with the site and the identifier.
+A target entry SHALL choose how it receives files under the key `files`: `external` (the default) or `upload`. With `external`, every file address SHALL be absolute: the key `fileBaseUrl` SHALL complete every address the storage does not give as absolute; without it, the scheme and host of the site's base URL SHALL be used. With `upload`, files SHALL be uploaded and named by their managed address, and `fileBaseUrl` SHALL NOT be used.
 
 #### Scenario: Different file hosts per target
 - **GIVEN** the target `preview` sets `fileBaseUrl: https://cms.example.org` and the target `production` sets `fileBaseUrl: https://files.example.org`
@@ -120,3 +120,18 @@ A site SHALL choose with the key `fortletLanguages` whether every target publish
 #### Scenario: Unknown language
 - **WHEN** a target lists `languages: [7]` and the site has no language 7
 - **THEN** the configuration check reports the unknown language for that target
+
+### Requirement: File settings are validated
+A `fileBaseUrl` that is not an absolute http or https address, a value of `files` other than `external` and `upload`, and a target with external files whose site base has no host and that sets no `fileBaseUrl`, SHALL make the target unusable, with the reason reported with the site and the identifier.
+
+#### Scenario: No absolute address possible
+- **GIVEN** the site's base is `/` and the target `preview` sets neither `files` nor `fileBaseUrl`
+- **THEN** the target is not usable, and the error says that its file addresses cannot be absolute
+
+#### Scenario: Uploading target
+- **GIVEN** the site's base is `/` and the target `preview` sets `files: upload`
+- **THEN** the target is usable, and its files are uploaded
+
+#### Scenario: Unknown way of receiving files
+- **WHEN** the target `preview` sets `files: copy`
+- **THEN** the target is not usable, and the error names `files` and the allowed values
