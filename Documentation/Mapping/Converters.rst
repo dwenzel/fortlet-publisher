@@ -1,0 +1,270 @@
+..  _converters:
+
+==========
+Converters
+==========
+
+A property is computed by a converter, named by `as`. The default is `text`.
+`{ value: … }` sets a fixed value.
+
+..  code-block:: yaml
+    :caption: mapping.yaml (excerpt)
+
+    data:
+      headline: header
+      body: { field: bodytext, as: richtext }
+      theme: { value: light }
+
+Installations can :ref:`add converters <own-converter>`.
+
+..  confval-menu::
+    :name: converters-menu
+    :display: list
+
+..  _converters-text:
+
+Text and numbers
+================
+
+..  confval:: text
+    :name: converter-text
+
+    The value as a string.
+
+    `stripTags: true` gives plain text: markup is removed, entities are decoded
+    and white space is collapsed, for example for teasers that templates
+    shorten.
+
+..  confval:: lines
+    :name: converter-lines
+
+    A list of the non-empty lines.
+
+..  confval:: richtext
+    :name: converter-richtext
+
+    Markup with resolved :ref:`links <links>`.
+
+..  confval:: link
+    :name: converter-link
+
+    The resolved address of a link field.
+
+..  confval:: integer
+    :name: converter-integer
+
+    A whole number. Other values are left out.
+
+..  confval:: number
+    :name: converter-number
+
+    A number. Other values are left out.
+
+..  confval:: boolean
+    :name: converter-boolean
+
+    `true` for a set checkbox, otherwise `false`.
+
+..  confval:: present
+    :name: converter-present
+
+    `true` if the field has a value, that is, it is not empty, blank or `0`;
+    otherwise `false`.
+
+..  _converters-date:
+
+Dates
+=====
+
+..  confval:: date
+    :name: converter-date
+
+    ISO 8601, from a timestamp or a date field, in the time zone of the
+    installation (`$GLOBALS['TYPO3_CONF_VARS']['SYS']['phpTimeZone']`).
+
+    `format`
+        `datetime` (default) or `date`.
+
+    `time`
+        A field of the same record with the time of day in seconds since
+        midnight, as TYPO3 time fields store it. A time of 0 counts as not set
+        and leaves the property out. Only with `datetime`.
+
+    `fallback`
+        A field of the same record that is read when the own field holds no
+        date.
+
+..  _converters-shape:
+
+Shape and choose values
+=======================
+
+..  confval:: object
+    :name: converter-object
+
+    An object of properties of the same record. It reads no field. `data` holds
+    its properties, which may again be objects.
+
+..  confval:: map
+    :name: converter-map
+
+    The entry of a table for the value, compared as text. An entry may be a
+    list.
+
+    `values`
+        The table.
+
+    `default`
+        The result for other values. Without it, they are left out.
+
+    `list: true`
+        Looks up each comma-separated part and gives the list of the entries
+        found.
+
+..  confval:: flags
+    :name: converter-flags
+
+    The entries of the fields that have a value, as one list without repeats. It
+    reads no field of its own. `values` holds field names with their entries,
+    for example `{ hide_image: [picture, eventDate], hide_text: text }`.
+
+..  confval:: flexform
+    :name: converter-flexform
+
+    A value of a FlexForm field.
+
+    `path`
+        The field name, for example `settings.limit`.
+
+    `convert`
+        The converter for the value, by name or with options.
+
+..  confval:: siteSetting
+    :name: converter-siteSetting
+
+    The site setting named by `setting`, as a dotted path. It reads no field and
+    gives a value on the site's root page and its translations only.
+
+Templates often expect data in a shape the record does not have:
+
+..  code-block:: yaml
+    :caption: mapping.yaml (excerpt)
+
+    data:
+      # { headlineH1: { headline: "About us" } }
+      pageTitle:
+        as: object
+        data:
+          headlineH1: { as: object, data: { headline: title } }
+      # "right" for 25, otherwise "above"
+      modifier:
+        field: imageorient
+        as: map
+        values: { 0: above, 25: right }
+        default: above
+      # ["email", "phone"] for 4, nothing for 0
+      hide:
+        field: layout
+        as: map
+        values: { 0: [], 1: [phone], 4: [email, phone] }
+      hasText: { field: bodytext, as: present }
+
+..  _converters-relations:
+
+Related records
+===============
+
+..  confval:: records
+    :name: converter-records
+
+    The related records as a list of objects. `data` holds the properties of
+    each record. For a translation, the related records are used in its
+    language, see :ref:`translation-content`.
+
+..  confval:: ids
+    :name: converter-ids
+
+    The Fortlet ids of the related records, in the order of the relation. Hidden
+    records are left out.
+
+    `table`
+        Reads the value as a comma-separated list of uids of this table, as
+        FlexForms store it.
+
+    `translated: true`
+        For content in another language, gives the ids of the records in that
+        language. Without it, the ids of the default-language records are given.
+
+..  confval:: id
+    :name: converter-id
+
+    The first id that `ids` gives, with the same options.
+
+..  confval:: selection
+    :name: converter-selection
+
+    A list of pages or items that the target picks at delivery. It reads no
+    field. See :ref:`selections`.
+
+..  _converters-files:
+
+Images and files
+================
+
+..  confval:: image
+    :name: converter-image
+
+    An object for the first published file reference of the field. See
+    :ref:`images` for the options `data`, `sizes`, `cropVariant` and
+    `fileTypes`.
+
+..  confval:: images
+    :name: converter-images
+
+    A list with an object for each published file reference.
+
+..  confval:: file
+    :name: converter-file
+
+    As `image`, for files that are not shown as images, such as documents.
+
+..  confval:: files
+    :name: converter-files
+
+    As `images`, for files that are not shown as images.
+
+..  confval:: imageUrl
+    :name: converter-imageUrl
+
+    The address of a size of the image. `size` is a name from the image's
+    `sizes`. Only in the `data` of an image; reads no field.
+
+..  confval:: imageWidth
+    :name: converter-imageWidth
+
+    The width of a size, as `imageUrl`.
+
+..  confval:: imageHeight
+    :name: converter-imageHeight
+
+    The height of a size, as `imageUrl`.
+
+..  confval:: fileUrl
+    :name: converter-fileUrl
+
+    The address of the original file, for files of every type. Only in the
+    `data` of an image or file; reads no field.
+
+..  _links:
+
+Links
+=====
+
+Links in rich text and link fields are resolved for the Fortlet site:
+
+*   pages of the same site become their path there, for example `/about/team`;
+*   pages of other sites become their URLs;
+*   files become their :ref:`address for the target <target-files-page>`;
+*   external, mail and phone links stay as they are.
+
+Links that cannot be resolved are removed, and their text is kept.

@@ -12,6 +12,11 @@
 			"name": "Dirk Wenzel"
 		}
 	],
+	"support": {
+		"docs": "https://docs.typo3.org/p/dwenzel/fortlet-publisher/main/en-us/",
+		"issues": "https://github.com/dwenzel/fortlet-publisher/issues",
+		"source": "https://github.com/dwenzel/fortlet-publisher"
+	},
 	"require": {
 		"php": "~8.3.0 || ~8.4.0 || ~8.5.0",
 		"typo3/cms-backend": "^13.4 || ^14.0",
