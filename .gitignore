@@ -8,3 +8,6 @@
 /.agents/
 /.claude/
 /var/
+
+# Rendered documentation
+/Documentation-GENERATED-temp/

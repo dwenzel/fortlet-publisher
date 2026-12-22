@@ -1,0 +1,19 @@
+<guides xmlns="https://www.phpdoc.org/guides"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://www.phpdoc.org/guides ../vendor/phpdocumentor/guides-cli/resources/schema/guides.xsd"
+        links-are-relative="true"
+        default-code-language="php"
+>
+    <extension class="\T3Docs\Typo3DocsTheme\DependencyInjection\Typo3DocsThemeExtension"
+               project-home="https://github.com/dwenzel/fortlet-publisher"
+               project-repository="https://github.com/dwenzel/fortlet-publisher"
+               project-issues="https://github.com/dwenzel/fortlet-publisher/issues"
+               edit-on-github="dwenzel/fortlet-publisher"
+               edit-on-github-branch="main"
+               interlink-shortcode="dwenzel/fortlet-publisher"
+               typo3-core-preferred="stable"
+    />
+    <project title="Fortlet Publisher"
+             copyright="since 2026 by Dirk Wenzel &amp; contributors"
+    />
+</guides>
