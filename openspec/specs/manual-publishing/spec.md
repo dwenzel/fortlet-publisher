@@ -105,10 +105,10 @@ In the edit form the buttons SHALL act on the edited page. In the page module an
 - **THEN** no Publish or Unpublish button is shown
 
 ### Requirement: Views without publishing buttons
-The Publish and Unpublish buttons SHALL appear only for exactly one stored page in the default language. A page that is not publishable, a page of a site without usable targets, and an editor without permission for any target SHALL get no Publish button.
+The Publish and Unpublish buttons SHALL appear only for exactly one stored page, in the default language or a translation in a language of the page's site. A page that is not publishable, a page of a site without usable targets, and an editor without permission for any target SHALL get no Publish button. A translation SHALL get entries only for targets that publish its language.
 
 #### Scenario: Several records in one form
-- **WHEN** the editor edits two pages at once, or a page translation, or a content element
+- **WHEN** the editor edits two pages at once, or a content element
 - **THEN** no Publish or Unpublish button is shown
 
 #### Scenario: Folder in the list module
@@ -118,6 +118,11 @@ The Publish and Unpublish buttons SHALL appear only for exactly one stored page 
 #### Scenario: Editor without permission
 - **WHEN** an editor without permission for any target opens the edit form of a page
 - **THEN** neither button is shown
+
+#### Scenario: Translation and the languages of targets
+- **GIVEN** only the target "Preview" publishes English
+- **WHEN** the editor opens the edit form of an English page translation
+- **THEN** the Publish button has the entry "Preview" only
 
 ### Requirement: Unpublish button
 The header bar SHALL show a separate "Unpublish" button with one entry per permitted target on which the page is recorded as published. Choosing an entry SHALL remove the page from that target. If the page is published on no permitted target, the Unpublish button SHALL NOT be shown. The Unpublish button SHALL also be shown for a page that is no longer publishable, for example after it was hidden.

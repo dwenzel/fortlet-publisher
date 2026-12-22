@@ -7,7 +7,7 @@ Defines how a TYPO3 page becomes the page document sent to a Fortlet target: whi
 ## Requirements
 
 ### Requirement: Publishable pages
-Only the live, default-language version of a page SHALL be published. A page SHALL be publishable only if it is not a link, shortcut, mount point, backend section, spacer, folder or recycler page, is not hidden and not deleted, and belongs to a site with an id namespace. For any other page the mapping SHALL report that the page is not publishable, with a reason an editor can understand, and nothing SHALL be sent.
+Only the live version of a page SHALL be published, in the default language or, as `translations` defines, a language of the target. A page SHALL be publishable only if it is not a link, shortcut, mount point, backend section, spacer, folder or recycler page, is not hidden and not deleted, and belongs to a site with an id namespace. For any other page the mapping SHALL report that the page is not publishable, with a reason an editor can understand, and nothing SHALL be sent.
 
 #### Scenario: Standard page
 - **WHEN** a visible standard page of a site with an id namespace is mapped
@@ -33,6 +33,11 @@ Only the live, default-language version of a page SHALL be published. A page SHA
 - **WHEN** a page that belongs to no site is mapped
 - **THEN** the mapping reports that the page belongs to no site
 
+#### Scenario: Translation for a target of its language
+- **GIVEN** a target that publishes English
+- **WHEN** a visible English translation of a visible standard page is mapped for that target
+- **THEN** a page document is produced
+
 ### Requirement: Page structure
 The page document SHALL contain the page's Fortlet id, its name (the page title), and its slug, the last path segment of the page's URL path. The root page of the site SHALL be sent with an empty slug and marked as root; every other page SHALL carry the Fortlet id of its parent: the nearest page above it that is not a folder or spacer. The document SHALL NOT contain TYPO3 field names, uids or record types.
 
@@ -56,7 +61,7 @@ The page document SHALL contain the page's Fortlet id, its name (the page title)
 - **THEN** the mapping reports that the page's URL path cannot be published, and nothing is sent
 
 ### Requirement: Metadata and locale
-Title and description SHALL be sent as metadata. The root page SHALL carry the locale of the site's default language; other pages SHALL carry none and inherit it on the target.
+Title and description SHALL be sent as metadata, from the record in the page's language. The root page SHALL carry the locale of the site's default language, and the start page of another language the locale of that language; other pages SHALL carry none and inherit it on the target.
 
 #### Scenario: Root page
 - **WHEN** the site's root page "Home" is mapped
@@ -65,6 +70,14 @@ Title and description SHALL be sent as metadata. The root page SHALL carry the l
 #### Scenario: Other page
 - **WHEN** the page "Team" with the description "Our people" is mapped
 - **THEN** its metadata has the title "Team" and the description "Our people", and it has no locale
+
+#### Scenario: Start page of a language
+- **WHEN** the English translation of the root page is mapped
+- **THEN** the document has the locale `en-US` and no root flag
+
+#### Scenario: Translated page
+- **WHEN** the English translation "Team" with the description "Our people in Berlin" is mapped
+- **THEN** its metadata has the English title and description, and it has no locale
 
 ### Requirement: Structure only until content is mapped
 The built-in mapping SHALL send no content and no page type for pages of a site without a mapping file: the target uses its default page type and the page has no slots or data. For pages of a site with a mapping file, the document SHALL additionally carry the type, data and slots defined by the content mapping. A mapping supplied by the installation SHALL be able to replace the built-in one without changes to publishing or status.
