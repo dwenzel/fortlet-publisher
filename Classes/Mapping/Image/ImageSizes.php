@@ -45,7 +45,7 @@ final class ImageSizes
         }
         $produced = $this->produced[$image] ?? [];
         if (!array_key_exists($name, $produced)) {
-            $produced[$name] = $this->produce($image, $image->sizes[$name]);
+            $produced[$name] = $this->produce($image, $image->sizes[$name], $image->cropVariantOf($name));
             $this->produced[$image] = $produced;
         }
 
@@ -55,7 +55,7 @@ final class ImageSizes
     /**
      * @param array<string, int> $dimensions
      */
-    private function produce(CurrentImage $image, array $dimensions): ?ImageSize
+    private function produce(CurrentImage $image, array $dimensions, string $cropVariant): ?ImageSize
     {
         $file = $image->reference->getOriginalFile();
         if ($file->getType() !== FileType::IMAGE->value) {
@@ -66,7 +66,7 @@ final class ImageSizes
         }
 
         try {
-            $processed = $this->process($file, $dimensions, $this->crop($image, $file));
+            $processed = $this->process($file, $dimensions, $this->crop($image, $file, $cropVariant));
         } catch (\Throwable) {
             return null;
         }
@@ -95,10 +95,10 @@ final class ImageSizes
         }
     }
 
-    private function crop(CurrentImage $image, File $file): mixed
+    private function crop(CurrentImage $image, File $file, string $cropVariant): mixed
     {
         $crop = $image->reference->getProperty('crop');
-        $area = CropVariantCollection::create(is_string($crop) ? $crop : '')->getCropArea($image->cropVariant);
+        $area = CropVariantCollection::create(is_string($crop) ? $crop : '')->getCropArea($cropVariant);
 
         return $area->isEmpty() ? null : $area->makeAbsoluteBasedOnFile($file);
     }

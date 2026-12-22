@@ -51,20 +51,37 @@ final class SelectionConverter extends OptionsConverter implements ReadsNoField
         if (!$selection instanceof SelectionMapping) {
             return null;
         }
-        $types = array_values(array_filter(
+        $ids = null;
+        if ($selection->ids !== null) {
+            // picked entries: no selection at all when nothing is picked, also with types
+            $ids = array_values(array_filter(
+                (array)$this->value($selection->ids, $context),
+                static fn(mixed $id): bool => is_string($id) && $id !== '',
+            ));
+            if ($ids === []) {
+                return null;
+            }
+        }
+        $types = $selection->types === null ? [] : array_values(array_filter(
             array_map(
                 static fn(mixed $type): string => is_scalar($type) ? (string)$type : '',
                 (array)$this->value($selection->types, $context),
             ),
             static fn(string $type): bool => $type !== '',
         ));
-        if ($types === []) {
+        if ($types === [] && $ids === null) {
             return null;
         }
         foreach ($types as $type) {
             $this->types?->type($selection->pick === 'items' ? 'item' : 'page', $type);
         }
-        $result = ['pick' => $selection->pick, 'type' => count($types) === 1 ? $types[0] : $types];
+        $result = ['pick' => $selection->pick];
+        if ($types !== []) {
+            $result['type'] = count($types) === 1 ? $types[0] : $types;
+        }
+        if ($ids !== null) {
+            $result['ids'] = $ids;
+        }
         $filters = [];
         foreach ($selection->filters as $filter) {
             $compared = $this->value($filter->value, $context);

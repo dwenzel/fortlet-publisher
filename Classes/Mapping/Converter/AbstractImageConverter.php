@@ -65,6 +65,12 @@ abstract class AbstractImageConverter extends OptionsConverter
                 continue;
             }
             foreach ($dimensions as $dimension => $pixels) {
+                if ($dimension === 'cropVariant') {
+                    if (!is_string($pixels) || $pixels === '') {
+                        $problems[] = sprintf('the crop variant of the size "%s" names a crop variant of the file reference', $name);
+                    }
+                    continue;
+                }
                 if (!in_array($dimension, self::DIMENSIONS, true)) {
                     $problems[] = sprintf('the size "%s" has no dimension "%s"; dimensions: %s', $name, $dimension, implode(', ', self::DIMENSIONS));
                 } elseif (!is_int($pixels) || $pixels <= 0) {
@@ -100,6 +106,7 @@ abstract class AbstractImageConverter extends OptionsConverter
         }
         /** @var array<string, PropertyMapping> $properties */
         $sizes = self::sizes($property->option('sizes'));
+        $cropVariants = self::cropVariants($property->option('sizes'));
         $cropVariant = $property->option('cropVariant');
         $cropVariant = is_string($cropVariant) && $cropVariant !== '' ? $cropVariant : 'default';
 
@@ -114,7 +121,7 @@ abstract class AbstractImageConverter extends OptionsConverter
                 continue;
             }
             $this->usage->file($reference->getOriginalFile()->getUid());
-            $data = $context->mapImage(new CurrentImage($reference, $sizes, $cropVariant), $properties);
+            $data = $context->mapImage(new CurrentImage($reference, $sizes, $cropVariant, $cropVariants), $properties);
             if ($data !== []) {
                 $images[] = $data;
             }
@@ -124,6 +131,24 @@ abstract class AbstractImageConverter extends OptionsConverter
         }
 
         return $images;
+    }
+
+    /**
+     * The crop variants of the sizes that name their own.
+     *
+     * @return array<string, string>
+     */
+    private static function cropVariants(mixed $value): array
+    {
+        $variants = [];
+        foreach (is_array($value) ? $value : [] as $name => $size) {
+            $variant = is_array($size) ? $size['cropVariant'] ?? null : null;
+            if (is_string($variant) && $variant !== '') {
+                $variants[(string)$name] = $variant;
+            }
+        }
+
+        return $variants;
     }
 
     /**

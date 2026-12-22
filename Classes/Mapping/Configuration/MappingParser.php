@@ -7,6 +7,7 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageSizeConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
+use Dwenzel\FortletPublisher\Mapping\Converter\FileUrlConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ObjectConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
@@ -406,7 +407,7 @@ final class MappingParser
         }
         $mapping = new PropertyMapping($location, $field, $converter, $property);
         $problems = $instance->validate($mapping, $this->converters);
-        if ($instance instanceof AbstractImageSizeConverter) {
+        if ($instance instanceof AbstractImageSizeConverter || $instance instanceof FileUrlConverter) {
             $problems = [...$problems, ...$instance->validateInImage($mapping, $this->imageSizes)];
         }
         foreach ($problems as $problem) {
@@ -418,20 +419,29 @@ final class MappingParser
 
     /**
      * The options of the converter `selection`. `pick` and `order` are taken as written; the
-     * types, limit, offset, below and the values of filters are parts computed from the record.
+     * types, ids, limit, offset, below and the values of filters are parts computed from the record.
+     * With `ids`, the types are optional and filters, ordering and `below` are not allowed.
      *
      * @param array<array-key, mixed> $options
      */
     private function selection(array $options, string $location): SelectionMapping
     {
-        $this->unknownKeys($options, ['pick', 'types', 'filter', 'order', 'limit', 'offset', 'below'], $location);
+        $this->unknownKeys($options, ['pick', 'types', 'ids', 'filter', 'order', 'limit', 'offset', 'below'], $location);
         $pick = $options['pick'] ?? null;
         if (!in_array($pick, SelectionMapping::PICK, true)) {
             $this->problem($location . '.pick', 'pages or items is expected');
             $pick = 'pages';
         }
-        if (!array_key_exists('types', $options)) {
+        $picked = array_key_exists('ids', $options);
+        if (!$picked && !array_key_exists('types', $options)) {
             $this->problem($location . '.types', 'the types to pick are required');
+        }
+        if ($picked) {
+            foreach (['filter', 'order', 'below'] as $key) {
+                if (array_key_exists($key, $options)) {
+                    $this->problem($location . '.' . $key, 'not allowed with ids: picked entries keep their order');
+                }
+            }
         }
         $filters = [];
         foreach ($this->list($options['filter'] ?? [], $location . '.filter') as $index => $filter) {
@@ -477,12 +487,13 @@ final class MappingParser
 
         return new SelectionMapping(
             $pick,
-            $this->selectionPart($options['types'] ?? [], $location . '.types'),
+            $picked ? $optional('types') : $this->selectionPart($options['types'] ?? [], $location . '.types'),
             $filters,
             $order,
             $optional('limit'),
             $optional('offset'),
             $optional('below'),
+            $optional('ids'),
         );
     }
 

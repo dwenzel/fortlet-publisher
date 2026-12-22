@@ -41,6 +41,19 @@ content:
       type: uploads
       data:
         files: { field: assets, as: images, fileTypes: [image], data: { file: name } }
+    fortlet_files:
+      type: downloads
+      data:
+        files:
+          field: media
+          as: files
+          data:
+            url: { as: fileUrl }
+            name: name
+            size: { field: size, as: integer }
+            extension: extension
+            title: alternative
+        original: { field: media, as: file, fileTypes: [image], data: { download: { as: fileUrl } } }
     image:
       type: gallery
       data:
@@ -67,6 +80,14 @@ content:
           cropVariant: mobile
           sizes: { m: { maxWidth: 640 } }
           data: { src: { as: imageUrl, size: m }, width: { as: imageWidth, size: m }, height: { as: imageHeight, size: m } }
+        perSize:
+          field: assets
+          as: image
+          sizes: { m: { maxWidth: 640 }, portrait: { maxWidth: 640, cropVariant: mobile } }
+          data:
+            m: { as: imageHeight, size: m }
+            portrait: { as: imageUrl, size: portrait }
+            portraitHeight: { as: imageHeight, size: portrait }
         onlyImages: { field: assets, as: image, fileTypes: [image], data: { file: name } }
         documents: { field: assets, as: images, fileTypes: [application, text], data: { file: name } }
 records:

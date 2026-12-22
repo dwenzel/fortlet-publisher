@@ -134,7 +134,7 @@ final class ConvertersTest extends TestCase
     {
         $registry = BuiltInConverters::registry();
 
-        self::assertSame(['boolean', 'date', 'flags', 'flexform', 'id', 'ids', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'lines', 'map', 'number', 'object', 'present', 'selection', 'siteSetting', 'text'], $registry->names());
+        self::assertSame(['boolean', 'date', 'file', 'fileUrl', 'files', 'flags', 'flexform', 'id', 'ids', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'lines', 'map', 'number', 'object', 'present', 'selection', 'siteSetting', 'text'], $registry->names());
         self::assertTrue($registry->has('text'));
         self::assertFalse($registry->has('markdown'));
         $this->expectException(\InvalidArgumentException::class);
@@ -237,6 +237,31 @@ final class ConvertersTest extends TestCase
                 ['pick' => 'pages', 'types' => [...$fromFlexForm('settings.pageTypes'), ...$types, 'otherwise' => ['news', 'event']]],
                 ['pick' => 'pages', 'type' => ['news', 'event']],
             ],
+            'teaser list of picked pages' => [
+                ['picked' => "id-12\nid-7\nid-30"],
+                ['pick' => 'pages', 'ids' => ['field' => 'picked', 'as' => 'lines']],
+                ['pick' => 'pages', 'ids' => ['id-12', 'id-7', 'id-30']],
+            ],
+            'one picked page' => [
+                ['picked' => 'id-12'],
+                ['pick' => 'pages', 'ids' => ['field' => 'picked', 'as' => 'lines'], 'limit' => 1],
+                ['pick' => 'pages', 'ids' => ['id-12'], 'limit' => 1],
+            ],
+            'picked pages of a type' => [
+                ['picked' => 'id-12'],
+                ['pick' => 'pages', 'types' => ['value' => 'project'], 'ids' => ['field' => 'picked', 'as' => 'lines']],
+                ['pick' => 'pages', 'type' => 'project', 'ids' => ['id-12']],
+            ],
+            'nothing picked' => [
+                ['picked' => ''],
+                ['pick' => 'pages', 'ids' => ['field' => 'picked', 'as' => 'lines']],
+                null,
+            ],
+            'nothing picked, with a type' => [
+                ['picked' => ''],
+                ['pick' => 'pages', 'types' => ['value' => 'article'], 'ids' => ['field' => 'picked', 'as' => 'lines']],
+                null,
+            ],
             'no types leave the selection out' => [
                 ['pi_flexform' => $flexForm(['settings.pageTypes' => ''])],
                 ['pick' => 'pages', 'types' => [...$fromFlexForm('settings.pageTypes'), ...$types]],
@@ -300,6 +325,28 @@ final class ConvertersTest extends TestCase
         ]);
 
         self::assertSame(['pageTitle' => ['headlineH1' => ['headline' => 'About us']]], $data);
+    }
+
+    /**
+     * @return array<string, array{mixed, mixed}>
+     */
+    public static function plainTexts(): array
+    {
+        return [
+            'teaser text with markup' => ['<p>Emissions of CO<sub>2</sub> &amp; methane</p>', 'Emissions of CO2 & methane'],
+            'only markup' => ['<p>&nbsp;</p>', null],
+            'paragraphs and breaks separate words' => ["<p>First</p><p>second<br>third</p>\n<ul><li>a</li><li>b</li></ul>", 'First second third a b'],
+            'plain text stays' => ['  Plain   text ', 'Plain text'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('plainTexts')]
+    public function plainTextFromMarkup(mixed $value, ?string $expected): void
+    {
+        $data = self::map(['teaser_text' => $value], ['text' => new PropertyMapping('text', 'teaser_text', 'text', ['stripTags' => true])]);
+
+        self::assertSame($expected, $data['text'] ?? null);
     }
 
     /**

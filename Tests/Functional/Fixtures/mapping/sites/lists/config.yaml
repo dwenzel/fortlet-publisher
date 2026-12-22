@@ -9,6 +9,13 @@ languages:
     title: German
     locale: de_DE.UTF-8
     base: /de/
+    fallbackType: strict
+  - languageId: 2
+    title: French
+    locale: fr_FR.UTF-8
+    base: /fr/
+    fallbackType: fallback
+    fallbacks: '0'
 fortletIdNamespace: 2b7c9e14-5a3d-4f61-8c02-9d4e7a1b3f58
 fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/lists.yaml'
 fortletTargets:

@@ -231,7 +231,7 @@ final class MappingParserTest extends TestCase
         self::assertSame([
             'colours: unknown key; allowed: pages, content, records, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
-            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, file, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
             'content.types.text.data.day: the converter "date" has no option "style"; options: format, time, fallback',
             'content.types.box.slots.inner: a slot of a content element is fed from a parent field or a relation',
@@ -342,7 +342,7 @@ final class MappingParserTest extends TestCase
     {
         self::assertSame([
             'content.types.list.data.a.convert: the converter "integer" has no option "values"',
-            'content.types.list.data.b.convert.as: there is no converter "markdown"; available: boolean, date, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.list.data.b.convert.as: there is no converter "markdown"; available: boolean, date, file, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
             'content.types.list.data.c.convert.field: the value is given; no field is read here',
             'content.types.list.data.d.convert: a converter is expected, not a fixed value',
             'content.types.list.data.e: the option "convert" names a converter other than "flexform"',
@@ -394,8 +394,10 @@ final class MappingParserTest extends TestCase
         self::assertSame(['selection', null], [$entries->converter, $entries->field]);
         self::assertInstanceOf(SelectionMapping::class, $selection);
         self::assertSame('pages', $selection->pick);
-        self::assertSame(['flexform', 'pi_flexform', ['news', 'event']], [$selection->types->mapping->converter, $selection->types->mapping->field, $selection->types->otherwise]);
-        self::assertSame(['path', 'convert'], array_keys($selection->types->mapping->options), '"otherwise" is not an option of the converter');
+        $types = $selection->types;
+        self::assertNotNull($types);
+        self::assertSame(['flexform', 'pi_flexform', ['news', 'event']], [$types->mapping->converter, $types->mapping->field, $types->otherwise]);
+        self::assertSame(['path', 'convert'], array_keys($types->mapping->options), '"otherwise" is not an option of the converter');
         self::assertSame(
             [['categories', 'in', 'flexform'], ['kind', 'equals', 'text']],
             array_map(static fn($filter): array => [$filter->property, $filter->operator, $filter->value->mapping->converter], $selection->filters),
@@ -413,11 +415,11 @@ final class MappingParserTest extends TestCase
         self::assertSame([
             'content.types.teasers.data.a.pick: pages or items is expected',
             'content.types.teasers.data.a.types: the types to pick are required',
-            'content.types.teasers.data.b.sort: unknown key; allowed: pick, types, filter, order, limit, offset, below',
+            'content.types.teasers.data.b.sort: unknown key; allowed: pick, types, ids, filter, order, limit, offset, below',
             'content.types.teasers.data.b.filter.0.property: the property of the picked content is required',
             'content.types.teasers.data.b.filter.1: exactly one of equals, in, from, to is expected',
             'content.types.teasers.data.b.order.0.direction: asc or desc is expected',
-            'content.types.teasers.data.b.limit.as: there is no converter "count"; available: boolean, date, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.teasers.data.b.limit.as: there is no converter "count"; available: boolean, date, file, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
             'content.types.teasers.data.c.field: the converter "selection" reads no field',
             'content.types.teasers.data.c.filter: a list is expected',
             'content.types.teasers.data.c.types.otherwise: a text, number, boolean or a list of them is expected',
@@ -445,6 +447,98 @@ final class MappingParserTest extends TestCase
                       pick: pages
                       types: { value: news, otherwise: { a: b } }
                       filter: { property: kind }
+            YAML));
+    }
+
+    #[Test]
+    public function selectionsOfPickedEntriesNeedNoTypes(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            content:
+              types:
+                teasers:
+                  type: teaser-list
+                  data:
+                    entries:
+                      as: selection
+                      pick: pages
+                      ids: { field: selected_pages, as: ids }
+                      limit: 1
+            YAML);
+
+        $selection = $mapping->contentTypes['teasers']->data['entries']->option(SelectionConverter::OPTION);
+        self::assertInstanceOf(SelectionMapping::class, $selection);
+        self::assertNull($selection->types);
+        self::assertSame(['ids', 'selected_pages'], [$selection->ids?->mapping->converter, $selection->ids?->mapping->field]);
+        self::assertSame(1, $selection->limit?->mapping->value);
+    }
+
+    #[Test]
+    public function pickedEntriesKeepTheirOrder(): void
+    {
+        self::assertSame([
+            'content.types.teasers.data.a.filter: not allowed with ids: picked entries keep their order',
+            'content.types.teasers.data.a.order: not allowed with ids: picked entries keep their order',
+            'content.types.teasers.data.a.below: not allowed with ids: picked entries keep their order',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                teasers:
+                  type: teaser-list
+                  data:
+                    a:
+                      as: selection
+                      pick: pages
+                      ids: { field: selected_pages, as: ids }
+                      filter:
+                        - { property: categories, in: [1] }
+                      order:
+                        - { property: sortDate, direction: desc }
+                      below: { field: pages, as: id }
+            YAML));
+    }
+
+    #[Test]
+    public function fileAddressesAreCheckedWhereTheyAreUsed(): void
+    {
+        self::assertSame([
+            'content.types.downloads.data.url: the converter "fileUrl" is only used in the data of an image or file',
+            'content.types.downloads.data.files.data.sized: the converter "fileUrl" has no option "size"',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                downloads:
+                  type: downloads
+                  data:
+                    url: { as: fileUrl }
+                    files:
+                      field: media
+                      as: files
+                      data:
+                        url: { as: fileUrl }
+                        sized: { as: fileUrl, size: s }
+                        nested: { as: object, data: { url: { as: fileUrl } } }
+            YAML));
+    }
+
+    #[Test]
+    public function cropVariantsOfSizesAreChecked(): void
+    {
+        self::assertSame([
+            'content.types.media.data.picture: the crop variant of the size "m" names a crop variant of the file reference',
+            'content.types.media.data.teaser: the option "stripTags" is true or false',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                media:
+                  type: media
+                  data:
+                    picture:
+                      field: assets
+                      as: image
+                      sizes: { s: { maxWidth: 320, cropVariant: mobile }, m: { maxWidth: 640, cropVariant: 3 } }
+                      data: { src: { as: imageUrl, size: s } }
+                    teaser: { field: teaser_text, as: text, stripTags: yes please }
             YAML));
     }
 

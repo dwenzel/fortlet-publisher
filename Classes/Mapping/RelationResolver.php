@@ -84,6 +84,40 @@ final class RelationResolver
     }
 
     /**
+     * The live translation of a record in a language, not deleted; null if there is none.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function translation(string $table, int $uid, int $language): ?array
+    {
+        $languageField = Tca::ctrlField($table, 'languageField');
+        $parentField = Tca::ctrlField($table, 'transOrigPointerField');
+        if ($uid <= 0 || $language <= 0 || $languageField === null || $parentField === null) {
+            return null;
+        }
+        $queryBuilder = GeneralUtility::makeInstance(ConnectionPool::class)->getQueryBuilderForTable($table);
+        $queryBuilder->getRestrictions()->removeAll();
+        $rows = $queryBuilder
+            ->select('*')
+            ->from($table)
+            ->where(
+                $queryBuilder->expr()->eq($parentField, $queryBuilder->createNamedParameter($uid, Connection::PARAM_INT)),
+                $queryBuilder->expr()->eq($languageField, $queryBuilder->createNamedParameter($language, Connection::PARAM_INT)),
+            )
+            ->orderBy('uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
+        foreach ($rows as $row) {
+            /** @var array<string, mixed> $row */
+            if (self::isLive($table, $row, true)) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * @param array<array-key, mixed> $record
      */
     private static function isLive(string $table, array $record, bool $translations): bool
