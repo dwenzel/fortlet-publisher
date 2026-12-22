@@ -10,6 +10,7 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\FileDigests;
 use Dwenzel\FortletPublisher\Mapping\PageChainReader;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
@@ -17,14 +18,15 @@ use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
+use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\DueSelector;
-use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
 use Dwenzel\FortletPublisher\Scheduling\GoneItems;
 use Dwenzel\FortletPublisher\Scheduling\ScheduledRun;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -100,7 +102,7 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
      */
     private function command(array $arguments): array
     {
-        $publisher = new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class));
+        $publisher = new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class), new FileUploader($this->client, $this->get(FileDigests::class)));
         $run = new ScheduledRun(
             $this->get(DueSelector::class),
             $this->get(PageMapper::class),

@@ -40,7 +40,10 @@ A new `FileUploader` takes a target and the files of one or more documents:
 Alternative: send first and upload on a 400 naming missing files; saves one request when nothing is missing, but sends every new document twice and mixes refusals of data with missing files.
 
 ### Messages
-The failure message lists each failed file as `<name> (<digest prefix>): <reason>`, with labels for too large, type not allowed, content mismatch, unreadable and request failed. A 400 from the server for a document with missing files keeps its violations, which name the files.
+The failure message lists each failed file as `<name> (<first 12 digits of the digest>): <reason>`: refused as too large, refused as a type the target does not allow (with the media type), content does not match its digest, the file could not be read, or the request failed (with status and message). Like other outcome messages, which come from the target in English, it is stored with the publication and shown by the backend, the console and the reports of queue and scheduled runs; it is not translated. A 400 from the server for a document with missing files keeps its violations, which name the files.
+
+### Online media
+Files of online media (for example a video on a video platform, stored as a small file with the media id) are not content to upload; they keep the address of the platform, as for external targets.
 
 ## Risks / Trade-offs
 

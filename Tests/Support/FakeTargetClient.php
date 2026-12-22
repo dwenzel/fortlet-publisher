@@ -35,6 +35,42 @@ final class FakeTargetClient implements TargetClient
         return $this->types ?? new TypeList([]);
     }
 
+    /** @var list<string> digests of the files the target holds */
+    public array $heldFiles = [];
+
+    /** @var array<string, Outcome> answers to uploads by digest; success otherwise */
+    public array $uploadAnswers = [];
+
+    /** @var list<array{string, string, string, string}> target, digest, media type, content */
+    public array $uploads = [];
+
+    /** @var list<list<string>> the digests of each question for missing files */
+    public array $missingRequests = [];
+
+    /** The answer to every question for missing files, instead of the files not held. */
+    public ?Outcome $missingAnswer = null;
+
+    public function missingFiles(Target $target, array $digests): array|Outcome
+    {
+        $this->missingRequests[] = $digests;
+        if ($this->missingAnswer !== null) {
+            return $this->missingAnswer;
+        }
+
+        return array_values(array_diff(array_unique($digests), $this->heldFiles));
+    }
+
+    public function uploadFile(Target $target, string $digest, string $mediaType, string $path): Outcome
+    {
+        $this->uploads[] = [$target->identifier, $digest, $mediaType, (string)file_get_contents($path)];
+        $outcome = $this->uploadAnswers[$digest] ?? Outcome::success(201);
+        if ($outcome->isSuccess()) {
+            $this->heldFiles[] = $digest;
+        }
+
+        return $outcome;
+    }
+
     public function willAnswer(Outcome ...$outcomes): void
     {
         $this->outcomes = array_values([...$this->outcomes, ...$outcomes]);

@@ -20,14 +20,19 @@ use TYPO3\CMS\Core\Http\RequestFactory;
  * - Item: POST /api/v1/backend/items creates or replaces.
  * - Removal: DELETE; 404 counts as success.
  * - Shared document: PUT /api/v1/backend/shared/{name}[?locale=…] creates or replaces.
+ * - Files: POST /api/v1/backend/files/missing asks which files the target lacks;
+ *   PUT /api/v1/backend/files/{digest} uploads the content.
  *
  * Requests use TYPO3's HTTP settings (proxy, TLS) and time out after
- * TIMEOUT seconds. The API key is sent in the X-Api-Key header and is never
+ * TIMEOUT seconds, uploads after UPLOAD_TIMEOUT seconds. The API key is sent in the X-Api-Key header and is never
  * part of an outcome message or a log entry.
  */
 final readonly class HttpTargetClient implements TargetClient
 {
     public const TIMEOUT = 10.0;
+    public const UPLOAD_TIMEOUT = 60.0;
+    /** Digests per request asking for missing files. */
+    public const MISSING_CHUNK = 500;
     public const MAX_MESSAGE_LENGTH = 500;
 
     private const PAGES = '/api/v1/backend/pages';
@@ -35,6 +40,7 @@ final readonly class HttpTargetClient implements TargetClient
     private const TYPES = '/api/v1/types';
     private const SHARED = '/api/v1/backend/shared';
     private const BATCH = '/api/v1/backend/batch';
+    private const FILES = '/api/v1/backend/files';
     private const BATCH_STATUS = ['created' => 201, 'replaced' => 200, 'removed' => 204];
 
     public function __construct(
@@ -165,6 +171,59 @@ final readonly class HttpTargetClient implements TargetClient
         };
     }
 
+    public function missingFiles(Target $target, array $digests): array|Outcome
+    {
+        $missing = [];
+        foreach (array_chunk(array_values(array_unique($digests)), self::MISSING_CHUNK) as $chunk) {
+            $body = $this->encode($target, ['digests' => $chunk]);
+            if ($body instanceof Outcome) {
+                return $body;
+            }
+            $action = sprintf('ask for %d files', count($chunk));
+            $response = $this->send($target, 'POST', self::FILES . '/missing', $body);
+            if (!$response instanceof ResponseInterface || $response->getStatusCode() !== 200) {
+                return $this->report($target, $action, $this->outcome($response));
+            }
+            try {
+                $data = json_decode((string)$response->getBody(), true, 64, JSON_THROW_ON_ERROR);
+            } catch (\JsonException) {
+                $data = null;
+            }
+            $answer = is_array($data) && is_array($data['missing'] ?? null) ? $data['missing'] : null;
+            if ($answer === null) {
+                return $this->report($target, $action, Outcome::failed(200, 'The answer is not a list of missing files'));
+            }
+            foreach ($answer as $digest) {
+                if (is_string($digest) && in_array($digest, $chunk, true)) {
+                    $missing[] = $digest;
+                }
+            }
+        }
+
+        return array_values(array_unique($missing));
+    }
+
+    public function uploadFile(Target $target, string $digest, string $mediaType, string $path): Outcome
+    {
+        $action = 'upload file ' . $digest;
+        $stream = @fopen($path, 'rb');
+        if ($stream === false) {
+            return $this->report($target, $action, Outcome::failed(null, 'The file could not be read'));
+        }
+        try {
+            $response = $this->send($target, 'PUT', self::FILES . '/' . rawurlencode($digest), $stream, $mediaType, self::UPLOAD_TIMEOUT);
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+        if ($response instanceof ResponseInterface && in_array($response->getStatusCode(), [413, 415], true)) {
+            return $this->report($target, $action, Outcome::failed($response->getStatusCode(), $this->answer($response)['message']));
+        }
+
+        return $this->report($target, $action, $this->outcome($response));
+    }
+
     public function types(Target $target): TypeList|Outcome
     {
         $response = $this->send($target, 'GET', self::TYPES);
@@ -191,9 +250,10 @@ final readonly class HttpTargetClient implements TargetClient
     }
 
     /**
+     * @param string|resource|null $body
      * @return ResponseInterface|Outcome the answer, or a failed outcome if there was none
      */
-    private function send(Target $target, string $method, string $path, ?string $body = null): ResponseInterface|Outcome
+    private function send(Target $target, string $method, string $path, mixed $body = null, string $contentType = 'application/json', float $timeout = self::TIMEOUT): ResponseInterface|Outcome
     {
         $options = [
             'headers' => [
@@ -201,11 +261,11 @@ final readonly class HttpTargetClient implements TargetClient
                 'Accept' => 'application/json',
             ],
             'http_errors' => false,
-            'timeout' => self::TIMEOUT,
+            'timeout' => $timeout,
             'connect_timeout' => self::TIMEOUT,
         ];
         if ($body !== null) {
-            $options['headers']['Content-Type'] = 'application/json';
+            $options['headers']['Content-Type'] = $contentType;
             $options['body'] = $body;
         }
 

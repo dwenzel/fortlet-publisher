@@ -12,12 +12,14 @@ use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\FileDigests;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\PublicationState;
 use Dwenzel\FortletPublisher\Publication\PublicationStatusService;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\DateTimeAspect;
@@ -85,6 +87,16 @@ final class PublisherTest extends FunctionalTestCase
                 return $this->test->nextOutcome();
             }
 
+            public function missingFiles(Target $target, array $digests): array
+            {
+                return [];
+            }
+
+            public function uploadFile(Target $target, string $digest, string $mediaType, string $path): Outcome
+            {
+                return Outcome::success(200);
+            }
+
             public function types(Target $target): TypeList
             {
                 return new TypeList([]);
@@ -96,7 +108,7 @@ final class PublisherTest extends FunctionalTestCase
             }
         };
 
-        return new Publisher($client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->context);
+        return new Publisher($client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->context, new FileUploader($client, $this->get(FileDigests::class)));
     }
 
     public function nextOutcome(): Outcome

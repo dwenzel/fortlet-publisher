@@ -13,3 +13,8 @@ fortletTargets:
     baseUrl: 'https://preview.example.org'
     apiKey: key-preview
     fileBaseUrl: 'https://cms.example.org'
+  - identifier: uploads
+    label: Uploads
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview
+    files: upload

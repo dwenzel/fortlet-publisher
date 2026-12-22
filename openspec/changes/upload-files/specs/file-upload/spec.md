@@ -13,6 +13,11 @@ For a target that sets `files: upload`, every file the published data names SHAL
 - **WHEN** the text is published to `preview`
 - **THEN** the link points to `/files/<digest of report.pdf>/report.pdf`
 
+#### Scenario: Online video
+- **GIVEN** the target `preview` sets `files: upload` and an element references a video on a video platform
+- **WHEN** the element is published to `preview`
+- **THEN** the video keeps the address of the platform and nothing is uploaded for it
+
 #### Scenario: Same file, other target
 - **GIVEN** the target `preview` sets `files: upload` and the target `production` does not set `files`
 - **WHEN** a page with an image is published to both

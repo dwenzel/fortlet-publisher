@@ -9,6 +9,7 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\FileDigests;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
@@ -23,6 +24,7 @@ use Dwenzel\FortletPublisher\Queue\QueueSender;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
 use Dwenzel\FortletPublisher\Tests\Support\RecordingPageMapper;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
 use TYPO3\CMS\Core\Context\DateTimeAspect;
@@ -69,7 +71,7 @@ final class QueueSenderTest extends FunctionalTestCase
         $sender = new QueueSender(
             $this->get(QueueRepository::class),
             $this->mapper ?? $this->get(PageMapper::class),
-            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class)),
+            new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class), new FileUploader($this->client, $this->get(FileDigests::class))),
             $this->get(PublicationRepository::class),
             $this->get(TargetRegistry::class),
             $this->get(FortletIdGenerator::class),

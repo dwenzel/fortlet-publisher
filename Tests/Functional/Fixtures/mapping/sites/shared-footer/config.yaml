@@ -21,3 +21,8 @@ fortletTargets:
     label: Live
     baseUrl: 'https://www.example.org'
     apiKey: key-live
+  - identifier: uploads
+    label: Uploads
+    baseUrl: 'https://www.example.org'
+    apiKey: key-live
+    files: upload

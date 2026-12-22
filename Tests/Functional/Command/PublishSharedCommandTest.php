@@ -8,9 +8,12 @@ use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Command\PublishSharedCommand;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Mapping\FileDigests;
+use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Shared\SharedPublisher;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
+use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\Test;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Tester\CommandTester;
@@ -47,7 +50,7 @@ final class PublishSharedCommandTest extends FunctionalTestCase
             $this->get(SiteFinder::class),
             $this->get(MappingRegistry::class),
             $this->get(TargetRegistry::class),
-            new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client),
+            new SharedPublisher($this->get(SharedSourceRegistry::class), $this->client, $this->get(FileUsageCollector::class), new FileUploader($this->client, $this->get(FileDigests::class))),
         ));
         $status = $tester->execute($arguments);
 
@@ -73,9 +76,10 @@ final class PublishSharedCommandTest extends FunctionalTestCase
         [$status, $display] = $this->publishShared(['site' => 'shared-footer']);
 
         self::assertSame(Command::SUCCESS, $status);
-        self::assertSame(['footer@de-DE', 'footer@en-US', 'footer@de-DE', 'footer@en-US'], array_column($this->client->requests, 2));
+        self::assertSame(['footer@de-DE', 'footer@en-US', 'footer@de-DE', 'footer@en-US', 'footer@de-DE', 'footer@en-US'], array_column($this->client->requests, 2));
+        self::assertSame(['preview', 'preview', 'live', 'live', 'uploads', 'uploads'], array_column($this->client->requests, 1));
         self::assertSame(['note' => 'shared-footer en'], $this->client->requests[1][3]);
-        self::assertStringContainsString('4 shared document(s) published', $display);
+        self::assertStringContainsString('6 shared document(s) published', $display);
     }
 
     #[Test]
