@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Branch alias: `dev-main` counts as `0.1.x-dev`, so packages that require `^0.1` also accept the main branch.
+
 ## 0.1.1 – 2026-12-23
 
 - Published to the TYPO3 Extension Repository (TER), with an `ext_emconf.php`, for installations without Composer.

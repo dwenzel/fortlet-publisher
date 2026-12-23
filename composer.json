@@ -50,6 +50,9 @@
 		"vendor-dir": ".Build/vendor"
 	},
 	"extra": {
+		"branch-alias": {
+			"dev-main": "0.1.x-dev"
+		},
 		"typo3/cms": {
 			"extension-key": "fortlet_publisher",
 			"web-dir": ".Build/Web"
