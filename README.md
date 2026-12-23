@@ -39,6 +39,9 @@ vendor/bin/typo3 extension:setup -e fortlet_publisher
 Run the second command again after each update. Extension key:
 `fortlet_publisher`
 
+Without Composer, the extension is available in the
+[TYPO3 Extension Repository](https://extensions.typo3.org/extension/fortlet_publisher).
+
 Then configure a target in the site configuration, see
 [Installation](Documentation/Installation/Index.rst).
 

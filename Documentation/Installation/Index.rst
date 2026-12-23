@@ -43,6 +43,18 @@ queue and the cache of file digests exist:
 
 Run this command again after each update of the extension.
 
+..  _install-ter:
+
+Install from the TER
+====================
+
+In an installation without Composer, get the extension `fortlet_publisher` in
+the backend module :guilabel:`Admin Tools > Extensions`, or download it from
+the `TYPO3 Extension Repository
+<https://extensions.typo3.org/extension/fortlet_publisher>`__, and activate
+it. Activating it creates its database tables; after an update, run
+:guilabel:`Admin Tools > Maintenance > Analyze Database Structure`.
+
 ..  _first-publication:
 
 First publication

@@ -5,7 +5,7 @@
         default-code-language="php"
 >
     <extension class="\T3Docs\Typo3DocsTheme\DependencyInjection\Typo3DocsThemeExtension"
-               project-home="https://github.com/dwenzel/fortlet-publisher"
+               project-home="https://extensions.typo3.org/extension/fortlet_publisher"
                project-repository="https://github.com/dwenzel/fortlet-publisher"
                project-issues="https://github.com/dwenzel/fortlet-publisher/issues"
                edit-on-github="dwenzel/fortlet-publisher"
@@ -14,7 +14,7 @@
                typo3-core-preferred="stable"
     />
     <project title="Fortlet Publisher"
-             release="0.1.0"
+             release="0.1.1"
              version="0.1"
              copyright="since 2026 by Dirk Wenzel &amp; contributors"
     />
