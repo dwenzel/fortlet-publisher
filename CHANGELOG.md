@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 – unreleased
+## 0.1.1 – 2026-12-23
 
 - Published to the TYPO3 Extension Repository (TER), with an `ext_emconf.php`, for installations without Composer.
 - Documentation on docs.typo3.org.
