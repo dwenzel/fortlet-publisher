@@ -8,7 +8,7 @@ and items and delivers them as a website, rendered with a template set. This
 extension maps TYPO3 content to the page and item types of that template set
 and sends the data to the Fortlet backend API.
 
-Status: early development.
+Status: early development; first release 0.1.0. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -81,4 +81,4 @@ docker run --rm --pull always -v $(pwd):/project -it \
 
 ## License
 
-GPL-2.0-or-later
+GPL-2.0-or-later, see [LICENSE](LICENSE).
