@@ -1,0 +1,29 @@
+# Changelog
+
+## 0.1.0 – 2026-12-23
+
+First release. Tried with a real website of about 1,700 pages on TYPO3 13 (see the [evaluation in the Fortlet documentation](https://dwenzel.github.io/fe-server/evaluation/)). Configuration and interfaces may still change before 1.0.
+
+### Publishing
+
+- Publish pages from the page tree, the edit form, the page module and the list module: alone, with their translations, or with their subpages.
+- Publication status in the page tree: what is published, and what was edited since.
+- Scheduled command: publishes and removes pages at their start and end times, and sends larger jobs in batches.
+- Several targets per site, for example preview and production, each with its own address, API key, languages and way of receiving files.
+
+### Mapping
+
+- Page types, content elements and records mapped to Fortlet types in a YAML file per site; TYPO3 internals do not appear in the published data.
+- Converters for project-specific values, registered by a site package.
+- Records used on many pages, such as contacts, published once as shared items.
+- Selections: lists of pages or records resolved by Fortlet when a page is delivered.
+- Translations published as pages of their language.
+
+### Files
+
+- Files uploaded to the target by content digest, or referred to by their address.
+- Image data (sizes, alternative text) published with the content.
+
+### Requirements
+
+- TYPO3 13.4 LTS or 14, PHP 8.3 to 8.5, and a Fortlet server 0.1.
