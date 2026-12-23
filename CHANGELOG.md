@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 – unreleased
+
+- Published to the TYPO3 Extension Repository (TER), with an `ext_emconf.php`, for installations without Composer.
+- Documentation on docs.typo3.org.
+
 ## 0.1.0 – 2026-12-23
 
 First release. Tried with a real website of about 1,700 pages on TYPO3 13 (see the [evaluation in the Fortlet documentation](https://dwenzel.github.io/fe-server/evaluation/)). Configuration and interfaces may still change before 1.0.
