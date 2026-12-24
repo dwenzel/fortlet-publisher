@@ -16,6 +16,11 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
  * Option `time`: a field of the same record with the time of day in seconds since midnight,
  * set on the date in the installation's time zone; a time of 0, an empty time or one of a day
  * or more counts as not set and leaves the property out. Only with the format `datetime`.
+ *
+ * Option `pattern`: an ICU date pattern (for example `dd.MM.yy`, `EEEE` or `HH:mm 'Uhr'`); the date
+ * is formatted by it in the locale of the record's language instead of ISO 8601. One pattern for
+ * all languages, or a map from language codes to patterns with `*` for the other languages; a
+ * language without a pattern leaves the property out. Not together with `format`.
  */
 final class DateConverter extends OptionsConverter
 {
@@ -29,7 +34,7 @@ final class DateConverter extends OptionsConverter
 
     protected function options(): array
     {
-        return ['format', 'time', 'fallback'];
+        return ['format', 'time', 'fallback', 'pattern'];
     }
 
     protected function validateOptions(PropertyMapping $property, ConverterRegistry $converters): array
@@ -47,6 +52,15 @@ final class DateConverter extends OptionsConverter
         }
         if ($property->option('time') !== null && $format === 'date') {
             $problems[] = 'the option "time" needs the format "datetime"';
+        }
+        $pattern = $property->option('pattern');
+        if ($pattern !== null) {
+            if ($format !== null) {
+                $problems[] = 'the options "pattern" and "format" exclude each other';
+            }
+            if (!self::validPattern($pattern)) {
+                $problems[] = 'the option "pattern" is a date pattern or maps language codes (or "*") to date patterns';
+            }
         }
 
         return $problems;
@@ -75,7 +89,53 @@ final class DateConverter extends OptionsConverter
             $date = $date->setTime(intdiv($seconds, 3600), intdiv($seconds % 3600, 60), $seconds % 60);
         }
 
+        $own = $property->option('pattern');
+        if ($own !== null) {
+            return $this->formatted($date, $own, $context);
+        }
+
         return $date->format($pattern);
+    }
+
+    private static function validPattern(mixed $pattern): bool
+    {
+        if (is_string($pattern)) {
+            return trim($pattern) !== '';
+        }
+        if (!is_array($pattern) || $pattern === [] || array_is_list($pattern)) {
+            return false;
+        }
+        foreach ($pattern as $value) {
+            if (!is_string($value) || trim($value) === '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * The date by the pattern of the record's language, in its locale; null if the language has no pattern.
+     */
+    private function formatted(\DateTimeImmutable $date, mixed $pattern, ConversionContext $context): ?string
+    {
+        if (is_array($pattern)) {
+            $pattern = $pattern[RecordLanguage::code($context)] ?? $pattern['*'] ?? null;
+        }
+        if (!is_string($pattern) || $pattern === '') {
+            return null;
+        }
+        $formatter = new \IntlDateFormatter(
+            RecordLanguage::locale($context),
+            \IntlDateFormatter::NONE,
+            \IntlDateFormatter::NONE,
+            $date->getTimezone(),
+            \IntlDateFormatter::GREGORIAN,
+            $pattern,
+        );
+        $text = $formatter->format($date);
+
+        return is_string($text) ? $text : null;
     }
 
     /**

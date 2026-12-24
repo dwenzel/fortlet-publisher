@@ -231,9 +231,9 @@ final class MappingParserTest extends TestCase
         self::assertSame([
             'colours: unknown key; allowed: pages, content, records, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
-            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, file, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, date, file, fileSize, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
-            'content.types.text.data.day: the converter "date" has no option "style"; options: format, time, fallback',
+            'content.types.text.data.day: the converter "date" has no option "style"; options: format, time, fallback, pattern',
             'content.types.box.slots.inner: a slot of a content element is fed from a parent field or a relation',
             'content.types.ref: an element that includes others has no type, data or slots of its own',
         ], self::problems(<<<'YAML'
@@ -342,7 +342,7 @@ final class MappingParserTest extends TestCase
     {
         self::assertSame([
             'content.types.list.data.a.convert: the converter "integer" has no option "values"',
-            'content.types.list.data.b.convert.as: there is no converter "markdown"; available: boolean, date, file, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.list.data.b.convert.as: there is no converter "markdown"; available: boolean, date, file, fileSize, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
             'content.types.list.data.c.convert.field: the value is given; no field is read here',
             'content.types.list.data.d.convert: a converter is expected, not a fixed value',
             'content.types.list.data.e: the option "convert" names a converter other than "flexform"',
@@ -419,7 +419,7 @@ final class MappingParserTest extends TestCase
             'content.types.teasers.data.b.filter.0.property: the property of the picked content is required',
             'content.types.teasers.data.b.filter.1: exactly one of equals, in, from, to is expected',
             'content.types.teasers.data.b.order.0.direction: asc or desc is expected',
-            'content.types.teasers.data.b.limit.as: there is no converter "count"; available: boolean, date, file, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.teasers.data.b.limit.as: there is no converter "count"; available: boolean, date, file, fileSize, fileUrl, files, flags, flexform, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, lines, map, number, object, present, selection, siteSetting, text',
             'content.types.teasers.data.c.field: the converter "selection" reads no field',
             'content.types.teasers.data.c.filter: a list is expected',
             'content.types.teasers.data.c.types.otherwise: a text, number, boolean or a list of them is expected',

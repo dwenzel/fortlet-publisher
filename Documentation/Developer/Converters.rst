@@ -80,3 +80,10 @@ when a mapping file is checked. Its methods give access to the mapping:
 :php:`mapData()`
     Maps properties of another record with all converters, images included, for
     example the header data of a section's root page.
+
+A converter that formats its value in the record's language, as `date` with
+`pattern` and `fileSize` do, gets the language from
+:php:`\Dwenzel\FortletPublisher\Mapping\Converter\RecordLanguage`:
+:php:`RecordLanguage::of($context)` returns the site language,
+:php:`locale()` the ICU locale (for example `de_DE`) and :php:`code()` the
+language code (`de`).

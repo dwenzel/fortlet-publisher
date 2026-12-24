@@ -12,6 +12,7 @@ use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IdConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IdsConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FileConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FileSizeConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FileUrlConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FilesConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageConverter;
@@ -42,6 +43,7 @@ final class BuiltInConverters
             new NumberConverter(),
             new BooleanConverter(),
             new DateConverter(),
+            new FileSizeConverter(),
             new FlagsConverter(),
             new LinesConverter(),
             new FlexFormConverter(),
