@@ -94,6 +94,55 @@ Dates
         A field of the same record that is read when the own field holds no
         date.
 
+    `pattern`
+        An `ICU date pattern
+        <https://unicode-org.github.io/icu/userguide/format_parse/datetime/#date-field-symbol-table>`__,
+        for example `dd.MM.yy`, `EEEE` (weekday) or `HH:mm 'Uhr'` (text in
+        single quotes is kept). The date is formatted in the locale of the
+        record's language instead of ISO 8601. One pattern for all languages,
+        or a map from language codes to patterns, with `*` for the other
+        languages; a language without a pattern leaves the property out.
+        `time` and `fallback` apply as without a pattern. Not together with
+        `format`.
+
+..  _converters-formatted:
+
+Raw and formatted values
+------------------------
+
+Templates written for TYPO3 often read values that are already formatted.
+Map the field twice: once raw, for searching, sorting and comparing, and once
+formatted, under the key the template reads.
+
+..  code-block:: yaml
+    :caption: mapping.yaml (excerpt)
+
+    data:
+      startDate: { field: start_date, as: date, format: date }
+      startDateText: { field: start_date, as: date, pattern: dd.MM.yy }
+      startDay: { field: start_date, as: date, pattern: EEEE }
+      startTimeText:
+        field: start_date
+        as: date
+        time: start_time
+        pattern: { de: "HH:mm 'Uhr'", '*': 'h:mm a' }
+      files:
+        field: media
+        as: files
+        data:
+          bytes: { field: size, as: integer }
+          size: { field: size, as: fileSize }
+
+A German page gets for example `startDate: "2026-10-16"`,
+`startDateText: "16.10.26"`, `startDay: "Freitag"`,
+`startTimeText: "14:00 Uhr"` and the files `bytes: 526797`,
+`size: "514,45 KB"`.
+
+The language of a record is the site language of its language field. Records
+of all languages, and records of tables without a language field, use the
+site's default language. In the `data` of an image or file, the language of
+the file reference counts.
+
 ..  _converters-shape:
 
 Shape and choose values
@@ -254,6 +303,28 @@ Images and files
 
     The address of the original file, for files of every type. Only in the
     `data` of an image or file; reads no field.
+
+..  confval:: fileSize
+    :name: converter-fileSize
+
+    A number of bytes as text with a unit, in the locale of the record's
+    language, for example `514,45 KB` on a German page and `514.45 KB` on an
+    English one. In the `data` of a file, map it from the field `size`. The
+    number is given in the largest unit of base 1024 that keeps it at 1 or
+    more, rounded half up to two decimals; bytes have no decimals. Values that
+    are not a whole number of zero or more are left out. See
+    :ref:`converters-formatted`.
+
+    `decimals`
+        Decimals for KB and larger units. Default: 2.
+
+    `decimalSeparator`, `thousandsSeparator`
+        Separators in place of those of the locale, for example
+        `decimalSeparator: "."` for `514.45 KB` on German pages.
+
+    `units`
+        Six texts in place of `B, KB, MB, GB, TB, PB`, for example
+        `[Byte, KiB, MiB, GiB, TiB, PiB]`.
 
 ..  _links:
 

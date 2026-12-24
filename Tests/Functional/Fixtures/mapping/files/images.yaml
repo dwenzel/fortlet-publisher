@@ -51,6 +51,7 @@ content:
             url: { as: fileUrl }
             name: name
             size: { field: size, as: integer }
+            sizeText: { field: size, as: fileSize }
             extension: extension
             title: alternative
         original: { field: media, as: file, fileTypes: [image], data: { download: { as: fileUrl } } }

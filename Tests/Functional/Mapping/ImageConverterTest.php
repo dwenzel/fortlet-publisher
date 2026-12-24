@@ -239,11 +239,11 @@ final class ImageConverterTest extends FunctionalTestCase
     {
         self::assertSame(
             [
-                ['url' => 'https://cms.example.org/fileadmin/images/report.pdf', 'name' => 'report.pdf', 'size' => 193, 'extension' => 'pdf'],
-                ['url' => 'https://cms.example.org/fileadmin/images/team.jpg', 'name' => 'team.jpg', 'size' => 20918, 'extension' => 'jpg', 'title' => 'Team photo'],
+                ['url' => 'https://cms.example.org/fileadmin/images/report.pdf', 'name' => 'report.pdf', 'size' => 193, 'sizeText' => '193 B', 'extension' => 'pdf'],
+                ['url' => 'https://cms.example.org/fileadmin/images/team.jpg', 'name' => 'team.jpg', 'size' => 20918, 'sizeText' => '20.43 KB', 'extension' => 'jpg', 'title' => 'Team photo'],
             ],
             $this->elements($this->preview())['Files']['files'] ?? null,
-            'the alternative text of the reference over the metadata; name, size and extension of the file',
+            'the alternative text of the reference over the metadata; name, size (raw and formatted) and extension of the file',
         );
     }
 

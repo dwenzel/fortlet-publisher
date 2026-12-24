@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Formatted values in the language of the record: the converter `date` takes an ICU date pattern (`pattern`, also one per language), and the new converter `fileSize` gives sizes such as `514.45 KB`. Mapping a field twice sends raw and formatted values side by side.
 - Branch alias: `dev-main` counts as `0.1.x-dev`, so packages that require `^0.1` also accept the main branch.
 
 ## 0.1.1 – 2026-12-23
