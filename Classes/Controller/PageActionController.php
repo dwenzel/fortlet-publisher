@@ -7,11 +7,13 @@ namespace Dwenzel\FortletPublisher\Controller;
 use Dwenzel\FortletPublisher\Client\BatchEntry;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
+use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\ItemDocument;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Mapping\PageDocument;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Mapping\PageTranslations;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
@@ -159,20 +161,18 @@ final readonly class PageActionController
         if (isset($document->document['type'])) {
             $types = $this->client->types($target);
             if ($types instanceof Outcome) {
+                $this->publisher->recordPageFailure($target, $document->source, $document->fortletId, $types);
+
                 return $this->outcome($language, 'publish', $types, $title, $target);
             }
-            $problems = $this->typeCheck->problems(
-                $document->document,
-                $types,
-                array_map(static fn(ItemDocument $item): array => $item->document, $document->items),
-                array_merge($document->selectionTypes, ...array_map(static fn(ItemDocument $item): array => $item->selectionTypes, $document->items)),
-            );
-            if ($problems !== []) {
+            $missing = $this->missingTypes($language, $document, $types, $target);
+            if ($missing !== null) {
+                $this->publisher->recordPageFailure($target, $document->source, $document->fortletId, $missing);
+
                 return $this->answer(
                     false,
                     $this->label($language, 'action.publish.failure.title'),
-                    $this->label($language, 'action.publish.failure', [$title, $target->label])
-                        . ' ' . $this->label($language, 'check.missing', [$target->label, $this->missing($language, $problems)]),
+                    $this->label($language, 'action.publish.failure', [$title, $target->label]) . ' ' . $missing->message,
                 );
             }
         }
@@ -225,20 +225,19 @@ final readonly class PageActionController
             }
             $types ??= $this->client->types($target);
             if ($types instanceof Outcome) {
+                $this->recordPageFailures($target, $documents, $types);
+
                 return $this->outcome($language, 'publish', $types, $title, $target);
             }
-            $problems = $this->typeCheck->problems(
-                $document->document,
-                $types,
-                array_map(static fn(ItemDocument $item): array => $item->document, $document->items),
-                array_merge($document->selectionTypes, ...array_map(static fn(ItemDocument $item): array => $item->selectionTypes, $document->items)),
-            );
-            if ($problems !== []) {
+            $missing = $this->missingTypes($language, $document, $types, $target);
+            if ($missing !== null) {
+                // nothing of the request is sent: every page of it failed for this reason
+                $this->recordPageFailures($target, $documents, $missing);
+
                 return $this->answer(
                     false,
                     $this->label($language, 'action.publish.failure.title'),
-                    $this->label($language, 'action.publish.failure', [$this->title($document->source->uid), $target->label])
-                        . ' ' . $this->label($language, 'check.missing', [$target->label, $this->missing($language, $problems)]),
+                    $this->label($language, 'action.publish.failure', [$this->title($document->source->uid), $target->label]) . ' ' . $missing->message,
                 );
             }
         }
@@ -276,6 +275,34 @@ final readonly class PageActionController
             $this->label($language, 'action.publish.failure.title'),
             $this->label($language, 'action.publishWithTranslations.failure', [$title, $target->label]) . "\n" . implode("\n", $failed) . $note,
         );
+    }
+
+    /**
+     * The failure of the check of the document's types against the target's, or null if the
+     * target defines all of them.
+     */
+    private function missingTypes(LanguageService $language, PageDocument $document, TypeList $types, Target $target): ?Outcome
+    {
+        $problems = $this->typeCheck->problems(
+            $document->document,
+            $types,
+            array_map(static fn(ItemDocument $item): array => $item->document, $document->items),
+            array_merge($document->selectionTypes, ...array_map(static fn(ItemDocument $item): array => $item->selectionTypes, $document->items)),
+        );
+
+        return $problems === []
+            ? null
+            : Outcome::failed(null, $this->label($language, 'check.missing', [$target->label, $this->missing($language, $problems)]));
+    }
+
+    /**
+     * @param list<PageDocument> $documents
+     */
+    private function recordPageFailures(Target $target, array $documents, Outcome $failure): void
+    {
+        foreach ($documents as $document) {
+            $this->publisher->recordPageFailure($target, $document->source, $document->fortletId, $failure);
+        }
     }
 
     /**

@@ -46,9 +46,10 @@ Admins see the jobs of all users. Its badge counts the pending jobs.
 
     The number at the toolbar item is the number of pending jobs.
 
-For each job it shows how many of its pages were processed, how many of these
-failed, how many were cancelled, and the failed pages with their reasons. The
-list is refreshed every 10 seconds while a job is pending.
+For each job it shows how many of its pages were sent, how many failed, how
+many were cancelled, and the failed pages with their reasons. Failed and
+cancelled pages are not counted as sent. The list is refreshed every 10 seconds
+while a job is pending.
 
 :guilabel:`Cancel` drops the pages of a job that are not sent yet. Pages already
 sent stay as they are. Finished jobs are deleted after 30 days.

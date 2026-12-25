@@ -382,6 +382,11 @@ final class PageActionControllerTest extends FunctionalTestCase
             $answer['message'],
         );
         self::assertSame([], $this->client->requests, 'nothing is sent');
+        $publication = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 41), 'preview');
+        self::assertNotNull($publication, 'the failed attempt is recorded');
+        self::assertNotNull($publication->failedAt);
+        self::assertNull($publication->publishedAt, 'never published');
+        self::assertStringContainsString('the item type "text"', $publication->failureMessage);
     }
 
     #[Test]
@@ -404,6 +409,11 @@ final class PageActionControllerTest extends FunctionalTestCase
     #[Test]
     public function unreachableTargetWhileReadingTypes(): void
     {
+        $this->client->types = self::contentTypes(true);
+        [, $first] = $this->request(self::ADMIN, ['page' => 41, 'target' => 'preview', 'action' => 'publish']);
+        self::assertTrue($first['success'], $first['message']);
+        $before = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 41), 'preview');
+        $this->client->requests = [];
         $this->client->types = Outcome::failed(null, 'Connection refused');
 
         [, $answer] = $this->request(self::ADMIN, ['page' => 41, 'target' => 'preview', 'action' => 'publish']);
@@ -411,6 +421,12 @@ final class PageActionControllerTest extends FunctionalTestCase
         self::assertFalse($answer['success']);
         self::assertStringContainsString('could not be reached', $answer['message']);
         self::assertSame([], $this->client->requests);
+        $after = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 41), 'preview');
+        self::assertNotNull($after);
+        self::assertNotNull($after->failedAt, 'the failed attempt is recorded');
+        self::assertSame('Connection refused', $after->failureMessage);
+        self::assertEquals($before?->publishedAt, $after->publishedAt, 'the last success is kept');
+        self::assertSame($before?->checksum, $after->checksum);
     }
 
     #[Test]

@@ -51,6 +51,15 @@ final readonly class Publisher
     }
 
     /**
+     * Records a publication of the page that stopped before anything was sent, for example at
+     * the check of the target's types; keeps the time and checksum of the last success.
+     */
+    public function recordPageFailure(Target $target, RecordReference $source, string $fortletId, Outcome $failure): void
+    {
+        $this->repository->recordFailure($source, $target, $fortletId, PublicationKind::Page, $failure, $this->now());
+    }
+
+    /**
      * @param array<string, mixed>|\stdClass|\JsonSerializable $item
      * @param FileUsage $files the files and file reference fields the item's data used
      */
