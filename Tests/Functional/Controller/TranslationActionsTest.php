@@ -160,6 +160,24 @@ final class TranslationActionsTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function failedCheckOfTypesIsRecordedForEveryPageOfTheRequest(): void
+    {
+        $this->client->types = TypeList::fromSummaries([
+            ['kind' => 'page', 'name' => 'page', 'slots' => ['main' => []]],
+        ]);
+
+        $json = $this->request(['page' => '902', 'target' => 'preview', 'action' => 'publishWithTranslations']);
+
+        self::assertFalse($json['success']);
+        self::assertSame([], $this->client->requests, 'nothing is sent');
+        foreach ([902, 9021, 9022, 9024] as $uid) {
+            $publication = $this->get(PublicationRepository::class)->find(new RecordReference('pages', $uid), 'preview');
+            self::assertNotNull($publication?->failedAt, 'page ' . $uid . ' is recorded as failed');
+            self::assertStringContainsString('does not define', $publication->failureMessage);
+        }
+    }
+
+    #[Test]
     public function removingAPageRemovesItsTranslationsFromTheTarget(): void
     {
         $this->request(['page' => '902', 'target' => 'preview', 'action' => 'publishWithTranslations']);

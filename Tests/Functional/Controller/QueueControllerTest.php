@@ -141,7 +141,7 @@ final class QueueControllerTest extends FunctionalTestCase
         self::assertIsArray($job);
         self::assertSame($mine, $job['uid']);
         self::assertSame('Publish "Services" to Preview', $job['title']);
-        self::assertSame('2 of 2 sent', $job['progress']);
+        self::assertSame('1 of 2 sent', $job['progress'], 'a failed entry is not counted as sent');
         self::assertSame(['1 failed'], $job['details']);
         self::assertSame([['page' => 'Offer', 'reason' => 'rejected: Invalid page']], $job['failures']);
         self::assertSame(1, $json['pending']);

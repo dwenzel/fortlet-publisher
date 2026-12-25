@@ -40,7 +40,7 @@ final readonly class JobList
         $list = [];
         foreach ($jobs as $job) {
             $target = $this->targetRegistry->forSiteIdentifier($job->site)->get($job->target)->label ?? $job->target;
-            $sent = $job->count(EntryState::Sent) + $job->count(EntryState::Failed);
+            $sent = $job->count(EntryState::Sent);
             $details = [];
             if ($job->count(EntryState::Failed) > 0) {
                 $details[] = $this->label($language, 'queue.failedCount', [$job->count(EntryState::Failed)]);

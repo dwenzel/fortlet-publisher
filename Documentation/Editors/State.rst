@@ -24,7 +24,8 @@ The colour follows the most important state, in this order:
     *   -   Colour
         -   State
     *   -   Error
-        -   The target rejected the last attempt, or did not answer it.
+        -   The last attempt failed: the target rejected it or did not answer,
+            or a check before sending failed.
     *   -   Warning
         -   The page was edited since its publication.
     *   -   Notice
@@ -38,7 +39,9 @@ The colour follows the most important state, in this order:
 
     Some problems are found before anything is sent, for example a type the
     target does not define, or a target that cannot be reached for this check.
-    They are reported in a message only. The state of the page does not change.
+    They count as a failed attempt too: the page is marked red with the
+    message you were shown. When it was published before, the target keeps
+    that earlier version.
 
 Pages without a bar were never published. The :guilabel:`Publish` button shows
 the same states in words.
