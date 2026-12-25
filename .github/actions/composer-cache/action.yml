@@ -1,0 +1,25 @@
+name: Cache Composer downloads
+description: >-
+  Keeps Composer's download directory between runs, so parallel jobs fetch fewer
+  archives from GitHub, whose download host answers too many requests with HTTP 429.
+inputs:
+  key:
+    description: Part of the cache key, such as the TYPO3 version of the job
+    required: false
+    default: default
+runs:
+  using: composite
+  steps:
+    - name: Find Composer's download directory
+      id: composer-cache
+      shell: bash
+      run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@v4
+      with:
+        path: ${{ steps.composer-cache.outputs.dir }}
+        # a new key per run, so the newest downloads are kept; earlier ones are restored by prefix
+        key: ${{ runner.os }}-composer-${{ inputs.key }}-${{ hashFiles('composer.json') }}-${{ github.run_id }}
+        restore-keys: |
+          ${{ runner.os }}-composer-${{ inputs.key }}-${{ hashFiles('composer.json') }}-
+          ${{ runner.os }}-composer-${{ inputs.key }}-
+          ${{ runner.os }}-composer-
