@@ -38,6 +38,10 @@ slots that hold the content elements as items.
 The keys of the file, such as `120` or `bodytext`, are names of this
 installation. They are not part of the published data.
 
+The names of data properties, slots and menu lists, such as `headline` or
+`main`, are sent as keys of JSON objects. They must not be whole numbers such as
+`0` or `2024`; a name like `col1` or `07` is fine.
+
 ..  _mapping-sections:
 
 Sections of the file
