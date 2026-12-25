@@ -29,6 +29,8 @@ use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
  *   navigation: { title: nav_title, hidden: { field: nav_hide, as: boolean } }
  *   types:
  *     '120': { type: event, data: { start: { field: starttime, as: date } } }
+ *   single:
+ *     search: { setting: search.pageId, type: search-results, slots: { main: { column: 0 } } }
  * content:
  *   types:
  *     text: { type: text, data: { headline: header, body: { field: bodytext, as: richtext } } }
@@ -89,11 +91,15 @@ final class MappingParser
         $this->unknownKeys($root, ['pages', 'content', 'records', 'shared'], '');
 
         $pages = $this->map($root['pages'] ?? [], 'pages');
-        $this->unknownKeys($pages, ['default', 'types', 'navigation'], 'pages');
+        $this->unknownKeys($pages, ['default', 'types', 'single', 'navigation'], 'pages');
         $default = isset($pages['default']) ? $this->typeMapping($pages['default'], 'pages.default', true) : null;
         $pageTypes = [];
         foreach ($this->map($pages['types'] ?? [], 'pages.types') as $key => $mapping) {
             $pageTypes[(string)$key] = $this->typeMapping($mapping, 'pages.types.' . $key, true);
+        }
+        $singlePages = [];
+        foreach ($this->map($pages['single'] ?? [], 'pages.single') as $name => $mapping) {
+            $singlePages[(string)$name] = $this->singlePage((string)$name, $mapping, 'pages.single.' . $name);
         }
         $navigation = null;
         $menus = [];
@@ -129,7 +135,34 @@ final class MappingParser
             throw new InvalidMappingFile($file, $this->problems);
         }
 
-        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation, $shared, $menus, $records);
+        return new MappingConfiguration($file, $default, $pageTypes, $contentTypes, $navigation, $shared, $menus, $records, $singlePages);
+    }
+
+    /**
+     * An entry for one page, named by exactly one of `setting`, a site setting holding its id,
+     * and `page`, its id; the other keys are those of a page entry.
+     */
+    private function singlePage(string $name, mixed $value, string $location): SinglePageMapping
+    {
+        $entry = $this->map($value, $location);
+        $setting = null;
+        $page = null;
+        if (array_key_exists('setting', $entry) === array_key_exists('page', $entry)) {
+            $this->problem($location, 'exactly one of setting and page is required');
+        } elseif (array_key_exists('setting', $entry)) {
+            if (is_string($entry['setting']) && $entry['setting'] !== '') {
+                $setting = $entry['setting'];
+            } else {
+                $this->problem($location . '.setting', 'a site setting holding a page id is required, such as search.pageId');
+            }
+        } elseif (is_int($entry['page']) && $entry['page'] > 0) {
+            $page = $entry['page'];
+        } else {
+            $this->problem($location . '.page', 'a page id is required');
+        }
+        unset($entry['setting'], $entry['page']);
+
+        return new SinglePageMapping($name, $setting, $page, $this->typeMapping($entry, $location, true));
     }
 
     /**

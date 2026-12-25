@@ -9,6 +9,7 @@ use Dwenzel\FortletPublisher\Client\TypeList;
 use Dwenzel\FortletPublisher\Command\CheckMappingCommand;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
+use Dwenzel\FortletPublisher\Mapping\SinglePages;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Tests\Support\FakeTargetClient;
 use Dwenzel\FortletPublisher\Menu\MenuLists;
@@ -52,6 +53,7 @@ final class CheckMappingCommandTest extends FunctionalTestCase
             new TypeCheck(),
             $this->get(SharedSourceRegistry::class),
             $this->get(MenuLists::class),
+            new SinglePages(),
         ));
         $status = $tester->execute($arguments);
 
@@ -210,5 +212,38 @@ final class CheckMappingCommandTest extends FunctionalTestCase
 
         self::assertSame(Command::FAILURE, $status);
         self::assertStringContainsString('records.tx_missing: there is no table "tx_missing"', $output);
+    }
+
+    #[Test]
+    public function singlePagesThatAreNotFoundAreReportedWithoutFailing(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/single.csv');
+
+        [$status, $output] = $this->check(['site' => 'single']);
+
+        self::assertSame(Command::SUCCESS, $status, $output);
+        self::assertStringContainsString('pages.single.contact: the entry "contact" names no page of the site', $output);
+        self::assertStringContainsString('pages.single.results: the entry "results" names the same page as "search" and does not apply', $output);
+        self::assertStringNotContainsString('pages.single.search:', $output);
+    }
+
+    #[Test]
+    public function typeOfASinglePageMissingOnTheTarget(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/single.csv');
+        $slots = static fn(string ...$names): array => array_fill_keys($names, []);
+        $types = [
+            ['kind' => 'page', 'name' => 'page', 'slots' => $slots('main')],
+            ['kind' => 'page', 'name' => 'contact', 'slots' => []],
+        ];
+        $this->client->types = TypeList::fromSummaries([...$types, ['kind' => 'page', 'name' => 'search-results', 'slots' => $slots('results')]]);
+
+        [$status, $output] = $this->check(['site' => 'single', 'target' => 'preview']);
+        self::assertSame(Command::SUCCESS, $status, $output);
+
+        $this->client->types = TypeList::fromSummaries($types);
+        [$status, $output] = $this->check(['site' => 'single', 'target' => 'preview']);
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('pages.single.search.type: the target defines no page type "search-results"', $output);
     }
 }

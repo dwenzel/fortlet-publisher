@@ -37,6 +37,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
         private ItemMapper $itemMapper,
         private SelectionTypeCollector $selections,
         private Context $context,
+        private SinglePages $singlePages,
     ) {}
 
     public function isPublishable(int $pageUid): bool
@@ -56,7 +57,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
             $site = $this->siteFinder->getSiteByPageId($defaultUid > 0 ? $defaultUid : $pageUid);
             $mapping = $this->mapping($site);
             if ($mapping !== null) {
-                $this->typeMapping($mapping, $page);
+                $this->typeMapping($mapping, $page, $site);
             }
         } catch (NotPublishable $e) {
             return $e;
@@ -95,7 +96,7 @@ final readonly class ConfiguredPageMapper implements PageMapper
             return [$structure, []];
         }
         $page = $this->page($pageUid);
-        $typeMapping = $this->typeMapping($mapping, $page);
+        $typeMapping = $this->typeMapping($mapping, $page, $site);
 
         $document = $structure->document;
         $document['type'] = (string)$typeMapping->type;
@@ -202,11 +203,17 @@ final readonly class ConfiguredPageMapper implements PageMapper
     }
 
     /**
+     * The entry of `pages.single` that names the page or its default page, else the entry of its page type.
+     *
      * @param array<string, mixed> $page
      * @throws NotPublishable
      */
-    private function typeMapping(MappingConfiguration $mapping, array $page): TypeMapping
+    private function typeMapping(MappingConfiguration $mapping, array $page, Site $site): TypeMapping
     {
+        $single = $this->singlePages->forPage($mapping, LanguageChain::defaultUid('pages', $page), $site);
+        if ($single !== null) {
+            return $single->mapping;
+        }
         $pageType = $page['doktype'] ?? '';
 
         return $mapping->forPageType(is_int($pageType) || is_string($pageType) ? $pageType : '')

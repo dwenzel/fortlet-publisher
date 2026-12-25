@@ -16,6 +16,10 @@ It computes the shared documents once for the default language, and the menu
 lists of the site's root page. A missing translation file or an invalid list
 entry is therefore found before publishing.
 
+Entries of :ref:`pages.single <single-pages>` that name no page of the site, or
+the same page as an earlier entry, are reported as warnings. They do not change
+the exit code.
+
 The command ends with a non-zero exit code when it finds a problem, so it can be
 used in a deployment.
 

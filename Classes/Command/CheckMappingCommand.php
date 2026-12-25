@@ -8,11 +8,13 @@ use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\TargetClient;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\Configuration\InvalidMappingFile;
+use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingRegistry;
 use Dwenzel\FortletPublisher\Mapping\Tca;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Mapping\SinglePages;
 use Dwenzel\FortletPublisher\Menu\MenuLists;
 use Dwenzel\FortletPublisher\Shared\SharedDocumentProblem;
 use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
@@ -24,6 +26,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
+use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
@@ -42,6 +45,7 @@ final class CheckMappingCommand extends Command
         private readonly TypeCheck $typeCheck,
         private readonly SharedSourceRegistry $sharedSources,
         private readonly MenuLists $menuLists,
+        private readonly SinglePages $singlePages,
     ) {
         parent::__construct();
     }
@@ -101,6 +105,7 @@ final class CheckMappingCommand extends Command
                 $sharedProblems[] = new MappingProblem('pages.navigation.menus', $problem->getMessage());
             }
         }
+        $sharedWarnings = [...$sharedWarnings, ...$this->singlePageWarnings($mapping, $site)];
         if ($sharedWarnings !== []) {
             $io->warning($sharedWarnings);
         }
@@ -133,6 +138,46 @@ final class CheckMappingCommand extends Command
         $io->success(sprintf('The mapping file %s is valid, and %s defines all its types and slots.', $mapping->file, $target->label));
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Entries of `pages.single` that name no page of the site, or the same page as an earlier
+     * entry. They apply to no page, and the mapping file stays valid.
+     *
+     * @return list<string>
+     */
+    private function singlePageWarnings(MappingConfiguration $mapping, Site $site): array
+    {
+        $warnings = [];
+        $named = [];
+        foreach ($mapping->singlePages as $name => $entry) {
+            $location = $entry->mapping->location;
+            $uid = $this->singlePages->pageUid($entry, $site);
+            if ($uid === null || !$this->isDefaultPageOfSite($uid, $site)) {
+                $warnings[] = sprintf('%s: the entry "%s" names no page of the site', $location, $name);
+                continue;
+            }
+            if (isset($named[$uid])) {
+                $warnings[] = sprintf('%s: the entry "%s" names the same page as "%s" and does not apply', $location, $name, $named[$uid]);
+                continue;
+            }
+            $named[$uid] = $name;
+        }
+
+        return $warnings;
+    }
+
+    private function isDefaultPageOfSite(int $uid, Site $site): bool
+    {
+        $page = BackendUtility::getRecord('pages', $uid, 'uid,sys_language_uid');
+        if (!is_array($page) || Tca::int($page['sys_language_uid'] ?? null) !== 0) {
+            return false;
+        }
+        try {
+            return $this->siteFinder->getSiteByPageId($uid)->getIdentifier() === $site->getIdentifier();
+        } catch (SiteNotFoundException) {
+            return false;
+        }
     }
 
     /**

@@ -101,6 +101,9 @@ final class TypeCheck
         if ($mapping->defaultPage !== null) {
             $pageMappings = ['default' => $mapping->defaultPage, ...$pageMappings];
         }
+        foreach ($mapping->singlePages as $name => $single) {
+            $pageMappings['single.' . $name] = $single->mapping;
+        }
         foreach ($pageMappings as $typeMapping) {
             $this->checkType('page', $typeMapping, $types, $problems);
         }

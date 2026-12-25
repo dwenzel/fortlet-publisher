@@ -14,7 +14,7 @@ Status: early development; first release 0.1.0. See [CHANGELOG.md](CHANGELOG.md)
 
 - Publish pages from the page tree, the edit form, the page module and the list
   module: alone, with their translations, or with their subpages.
-- Map page types, content elements and records to Fortlet types in a YAML file
+- Map page types, single pages (by a site setting or id), content elements and records to Fortlet types in a YAML file
   per site. TYPO3 internals do not appear in the published data.
 - Publish records that appear on many pages, such as contacts, once.
 - Use several targets per site, each with its own address, API key, languages

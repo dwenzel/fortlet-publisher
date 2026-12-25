@@ -757,4 +757,55 @@ final class MappingParserTest extends TestCase
               tx-bad: {}
             YAML));
     }
+
+    #[Test]
+    public function readsEntriesForSinglePagesInTheOrderOfTheFile(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            pages:
+              single:
+                search:
+                  setting: search.pageId
+                  type: search-results
+                  data: { heading: title }
+                  slots:
+                    results: { column: 0 }
+                contact:
+                  page: 14
+                  type: contact
+            YAML);
+
+        self::assertSame(['search', 'contact'], array_keys($mapping->singlePages));
+        $search = $mapping->singlePages['search'];
+        self::assertSame(['search', 'search.pageId', null], [$search->name, $search->setting, $search->page]);
+        self::assertSame('pages.single.search', $search->mapping->location);
+        self::assertSame('search-results', $search->mapping->type);
+        self::assertSame('title', $search->mapping->data['heading']->field);
+        self::assertSame(0, $search->mapping->slots['results']->column);
+        $contact = $mapping->singlePages['contact'];
+        self::assertSame([null, 14, 'contact'], [$contact->setting, $contact->page, $contact->mapping->type]);
+        self::assertNull($mapping->forPageType(1), 'entries for single pages are no default');
+    }
+
+    #[Test]
+    public function entriesForSinglePagesNameTheirPageInOneWay(): void
+    {
+        self::assertSame([
+            'pages.single.both: exactly one of setting and page is required',
+            'pages.single.neither: exactly one of setting and page is required',
+            'pages.single.emptySetting.setting: a site setting holding a page id is required, such as search.pageId',
+            'pages.single.textPage.page: a page id is required',
+            'pages.single.zero.page: a page id is required',
+            'pages.single.unknown.include: unknown key; allowed: type, data, slots',
+        ], self::problems(<<<'YAML'
+            pages:
+              single:
+                both: { setting: search.pageId, page: 14, type: search }
+                neither: { type: search }
+                emptySetting: { setting: '', type: search }
+                textPage: { page: '14', type: search }
+                zero: { page: 0, type: search }
+                unknown: { page: 14, type: search, include: records }
+            YAML));
+    }
 }
