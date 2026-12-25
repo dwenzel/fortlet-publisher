@@ -46,6 +46,9 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
+      - uses: ./.github/actions/composer-cache
+        with:
+          key: typo3-${{ matrix.typo3 }}
       - name: Install dependencies for TYPO3 ${{ matrix.typo3 }}
         run: composer update --no-progress --prefer-dist -W --with "typo3/cms-core:${{ matrix.typo3 }}"
       - name: Show installed TYPO3 version
@@ -76,6 +79,7 @@ jobs:
           php-version: '8.3'
           tools: composer:v2
           coverage: none
+      - uses: ./.github/actions/composer-cache
       - run: composer update --no-progress --prefer-dist
       - run: composer phpstan
 
@@ -94,6 +98,9 @@ jobs:
           php-version: ${{ matrix.php }}
           tools: composer:v2
           coverage: none
+      - uses: ./.github/actions/composer-cache
+        with:
+          key: typo3-${{ matrix.typo3 }}
       - name: Install dependencies for TYPO3 ${{ matrix.typo3 }}
         run: composer update --no-progress --prefer-dist -W --with "typo3/cms-core:${{ matrix.typo3 }}"
       - run: composer test:unit
@@ -119,6 +126,9 @@ jobs:
           extensions: pdo_sqlite
           tools: composer:v2
           coverage: none
+      - uses: ./.github/actions/composer-cache
+        with:
+          key: typo3-${{ matrix.typo3 }}
       - name: Install dependencies for TYPO3 ${{ matrix.typo3 }}
         run: composer update --no-progress --prefer-dist -W --with "typo3/cms-core:${{ matrix.typo3 }}"
       - name: Run functional tests (SQLite)
