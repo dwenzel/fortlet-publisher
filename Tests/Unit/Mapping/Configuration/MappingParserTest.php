@@ -808,4 +808,35 @@ final class MappingParserTest extends TestCase
                 unknown: { page: 14, type: search, include: records }
             YAML));
     }
+
+    #[Test]
+    public function namesOfPropertiesSlotsAndMenuListsAreNoWholeNumbers(): void
+    {
+        $message = 'a name that is not a whole number is required, such as "col1"';
+        self::assertSame([
+            'pages.default.data.0: ' . $message,
+            'pages.default.data.1: ' . $message,
+            'pages.default.data.teaser.data.2024: ' . $message,
+            'pages.default.slots.0: ' . $message,
+            'pages.navigation.menus.-1: ' . $message,
+            'content.types.text.data.7: ' . $message,
+        ], self::problems(<<<'YAML'
+            pages:
+              default:
+                type: page
+                data:
+                  0: title
+                  '1': subtitle
+                  teaser: { as: object, data: { 2024: title, '2024a': title } }
+                slots:
+                  0: { column: 0 }
+                  main1: { column: 1 }
+              navigation:
+                menus:
+                  -1: { as: folder, folder: { value: 5 } }
+            content:
+              types:
+                text: { type: text, data: { 7: header, '07': header } }
+            YAML));
+    }
 }

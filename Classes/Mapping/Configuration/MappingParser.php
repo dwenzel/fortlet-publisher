@@ -107,6 +107,7 @@ final class MappingParser
             $navigation = $this->navigation($pages['navigation']);
             $navigationMap = is_array($pages['navigation']) ? $pages['navigation'] : [];
             foreach ($this->map($navigationMap['menus'] ?? [], 'pages.navigation.menus') as $name => $list) {
+                $this->objectKey($name, 'pages.navigation.menus.' . $name);
                 $menus[(string)$name] = $this->menuList((string)$name, $list, 'pages.navigation.menus.' . $name);
             }
         }
@@ -290,6 +291,7 @@ final class MappingParser
     {
         $slots = [];
         foreach ($this->map($value, $location) as $name => $slot) {
+            $this->objectKey($name, $location . '.' . $name);
             $slots[(string)$name] = $this->slot($slot, $location . '.' . $name, $holder);
         }
 
@@ -365,6 +367,7 @@ final class MappingParser
     {
         $properties = [];
         foreach ($this->map($value, $location) as $name => $property) {
+            $this->objectKey($name, $location . '.' . $name);
             $properties[(string)$name] = $this->property($property, $location . '.' . $name);
         }
 
@@ -626,6 +629,17 @@ final class MappingParser
         }
 
         return $value;
+    }
+
+    /**
+     * Names of properties, slots and menu lists become keys of JSON objects. Names made only of
+     * digits are integer keys in PHP, and arrays keyed 0, 1, … would be sent as JSON lists.
+     */
+    private function objectKey(int|string $name, string $location): void
+    {
+        if (is_int($name)) {
+            $this->problem($location, 'a name that is not a whole number is required, such as "col1"');
+        }
     }
 
     /**
