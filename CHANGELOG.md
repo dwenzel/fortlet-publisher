@@ -5,6 +5,7 @@
 - Formatted values in the language of the record: the converter `date` takes an ICU date pattern (`pattern`, also one per language), and the new converter `fileSize` gives sizes such as `514.45 KB`. Mapping a field twice sends raw and formatted values side by side.
 - Branch alias: `dev-main` counts as `0.1.x-dev`, so packages that require `^0.1` also accept the main branch.
 - A publication that stops at the check of the target's types (target not reachable, type not defined) is recorded as a failed attempt, so the page tree marks the page as failed. The toolbar of publishing jobs no longer counts failed pages as sent.
+- Entries for single pages: `pages.single` in the mapping file gives one page, named by a site setting (`setting: search.pageId`) or its id (`page`), a type, data and slots of its own, for the page and its translations. `fortlet:mapping:check` reports entries that name no page.
 
 ## 0.1.1 – 2026-12-23
 

@@ -1,0 +1,19 @@
+rootPageId: 950
+base: 'https://single.example.org/'
+languages:
+  - languageId: 0
+    title: Deutsch
+    locale: de_DE.UTF-8
+    base: /
+  - languageId: 1
+    title: English
+    locale: en_US.UTF-8
+    base: /en/
+fortletIdNamespace: 3f1d2c4b-5a6e-4f7d-8c9b-0a1e2d3c4b5a
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/single.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview
+    languages: [1]

@@ -1,0 +1,22 @@
+# Mapping of the functional tests for entries of single pages; the type names are made up.
+pages:
+  default:
+    type: page
+    data:
+      title: title
+    slots:
+      main: { column: 0 }
+  single:
+    search:
+      setting: search.pageId
+      type: search-results
+      data:
+        heading: title
+      slots:
+        results: { column: 0 }
+    results:
+      page: 951
+      type: page
+    contact:
+      setting: contact.pageId
+      type: contact

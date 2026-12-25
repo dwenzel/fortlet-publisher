@@ -44,9 +44,9 @@ Sections of the file
 ====================
 
 `pages`
-    `default` and `types`, by the number of the page type, and
-    :ref:`navigation`. A page type without an entry cannot be published if there
-    is no `default`.
+    `default` and `types`, by the number of the page type,
+    :ref:`single <single-pages>` for single pages, and :ref:`navigation`. A
+    page type without an entry cannot be published if there is no `default`.
 
 `content`
     `types`, by the content type (`CType`). Content elements of a type without
@@ -80,6 +80,46 @@ An entry for a page type, content type or table has these options:
     :type: map of slots
 
     The named places for items, see below.
+
+..  _single-pages:
+
+Single pages
+============
+
+Some pages have a role of their own but no page type of their own, such as a
+search page or a contact page. An entry of `pages.single` gives one such page a
+type, data and slots, in the form of an entry of `types`. It names the page in
+one of two ways:
+
+`setting`
+    A site setting that holds the page id, such as `search.pageId`. The id
+    stays in the site's configuration.
+
+`page`
+    The page id.
+
+..  code-block:: yaml
+    :caption: mapping.yaml (excerpt)
+
+    pages:
+      single:
+        search:
+          setting: search.pageId
+          type: search-results
+          slots:
+            main: { column: 0 }
+
+The entry applies to the page and its translations, before the entry of the
+page type and `default`. Its name, here `search`, is a name of this
+installation; it appears in messages.
+
+An entry whose setting is not set, or names no page of the site, applies to no
+page, so one mapping file can serve sites without such a page. If two entries
+name the same page, the first one in the file applies. The
+:ref:`check <mapping-check>` reports both cases.
+
+If the setting changes, the next publication of the page sends the type of the
+entry or, without it, the type of its page type.
 
 ..  _slots:
 

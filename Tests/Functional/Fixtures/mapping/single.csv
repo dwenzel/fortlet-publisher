@@ -1,0 +1,7 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,950,0,"Start","/",1,0,0,0,1,0,1
+,9501,0,"Home","/",1,0,1,950,1,0,1
+,951,950,"Suche","/suche",1,0,0,0,0,0,1
+,9511,950,"Search","/search",1,0,1,951,0,0,1
+,952,950,"Kontakt","/kontakt",1,0,0,0,0,0,1

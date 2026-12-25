@@ -16,6 +16,7 @@ final readonly class MappingConfiguration
      * @param array<string, SharedDocumentMapping> $shared shared documents by name
      * @param array<string, MenuListMapping> $menus menu lists by name
      * @param array<string, TypeMapping> $records independent items by table
+     * @param array<string, SinglePageMapping> $singlePages entries for single pages by name, in the order of the file
      */
     public function __construct(
         public string $file,
@@ -26,6 +27,7 @@ final readonly class MappingConfiguration
         public array $shared = [],
         public array $menus = [],
         public array $records = [],
+        public array $singlePages = [],
     ) {}
 
     public function forPageType(int|string $pageType): ?TypeMapping
