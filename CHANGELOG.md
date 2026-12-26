@@ -6,6 +6,8 @@
 - Branch alias: `dev-main` counts as `0.1.x-dev`, so packages that require `^0.1` also accept the main branch.
 - A publication that stops at the check of the target's types (target not reachable, type not defined) is recorded as a failed attempt, so the page tree marks the page as failed. The toolbar of publishing jobs no longer counts failed pages as sent.
 - Entries for single pages: `pages.single` in the mapping file gives one page, named by a site setting (`setting: search.pageId`) or its id (`page`), a type, data and slots of its own, for the page and its translations. `fortlet:mapping:check` reports entries that name no page.
+- New converters for values that follow TYPO3 conventions: `label`, `firstText`, `htmlText`, `pagePath`, `joinedList`, `siteSettingId`, `contentAnchor` and `sectionMenu`. The converter `link` gets the option `part` (`target`, `email`, `mailto`). They read the mapping file and site settings only.
+- A converter of the installation with the name of a built-in converter replaces it.
 - `id` and `ids` give, for a folder or spacer, the id of the nearest page above it that is not one, where its subpages appear on the target. Lists whose starting point is a folder were empty.
 - A data property, slot or menu list whose name is a whole number, such as `0`, makes the mapping file invalid. Such names were sent as JSON lists, which targets refuse.
 
