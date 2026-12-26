@@ -8,6 +8,8 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use Dwenzel\FortletPublisher\Mapping\LanguageChain;
+use Dwenzel\FortletPublisher\Mapping\PageChain;
+use Dwenzel\FortletPublisher\Mapping\PageChainReader;
 use Dwenzel\FortletPublisher\Mapping\RecordVisibility;
 use Dwenzel\FortletPublisher\Mapping\RelationResolver;
 use Dwenzel\FortletPublisher\Mapping\Tca;
@@ -22,6 +24,9 @@ use Dwenzel\FortletPublisher\Mapping\Tca;
  * records in that language: their translations, or, following the fallbacks of the site
  * language, their versions in a fallback language; in a strict language, records without a
  * translation are left out.
+ *
+ * A folder or spacer gives the id of the nearest page above it that is not a folder or spacer,
+ * the page its subpages belong to on the Fortlet site, as for the parent of lifted pages.
  */
 abstract class RelatedIdsConverter extends OptionsConverter
 {
@@ -36,6 +41,7 @@ abstract class RelatedIdsConverter extends OptionsConverter
         private readonly FortletIdGenerator $idGenerator,
         private readonly TargetRegistry $targetRegistry,
         private readonly LanguageChain $languageChain,
+        private readonly PageChainReader $chainReader,
     ) {}
 
     protected function options(): array
@@ -72,6 +78,12 @@ abstract class RelatedIdsConverter extends OptionsConverter
             : [0];
         $ids = [];
         foreach ($this->records($value, $property, $context) as ['table' => $table, 'record' => $record]) {
+            if ($table === 'pages' && in_array(Tca::int($record['doktype'] ?? null), PageChain::SKIPPED_TYPES, true)) {
+                $record = $this->pageAbove(self::defaultLanguageUid($table, $record), $context);
+                if ($record === null) {
+                    continue;
+                }
+            }
             if ($this->visibility->leftOutReason($table, $record) !== null) {
                 continue;
             }
@@ -115,6 +127,19 @@ abstract class RelatedIdsConverter extends OptionsConverter
         }
 
         return $this->relations->related($context->table, $context->record, $property->field, true);
+    }
+
+    /**
+     * The record of the nearest page above a folder or spacer that is not one; null when there
+     * is none in the site.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function pageAbove(int $uid, ConversionContext $context): ?array
+    {
+        $parent = $this->chainReader->read($uid, $context->site->getRootPageId())?->parent();
+
+        return $parent === null ? null : ($this->relations->records('pages', [$parent->uid])[0] ?? null);
     }
 
     /**

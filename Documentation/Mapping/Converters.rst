@@ -234,7 +234,9 @@ Related records
     :name: converter-ids
 
     The Fortlet ids of the related records, in the order of the relation. Hidden
-    records are left out.
+    records are left out. A folder or spacer gives the id of the nearest page
+    above it that is not a folder or spacer, as its subpages appear below that
+    page on the Fortlet site.
 
     `table`
         Reads the value as a comma-separated list of uids of this table, as

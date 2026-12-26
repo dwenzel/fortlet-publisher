@@ -10,6 +10,9 @@
 ,7051,700,"Konferenz","/konferenz",1,0,1,705,0,0,0,1,0,0,0,0
 ,7052,700,"Conférence","/conference",1,1,2,705,0,0,0,1,0,0,0,0
 ,7061,700,"Atelier","/atelier",1,0,2,706,0,0,0,1,0,0,0,0
+,707,703,"Archive","/overview/archive",254,1,0,0,0,0,0,1,0,0,0,0
+,708,707,"2026","/overview/archive/2026",199,0,0,0,0,0,0,1,0,0,0,0
+,709,700,"Storage","/storage",254,0,0,0,0,0,0,1,0,0,0,0
 "sys_category"
 ,"uid","pid","title","hidden","deleted","sys_language_uid","l10n_parent","parent"
 ,4,700,"Economy",0,0,0,0,0

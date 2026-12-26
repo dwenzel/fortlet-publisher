@@ -113,6 +113,16 @@ final class PageSelectionsTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function folderAndSpacerGiveTheIdOfThePageAbove(): void
+    {
+        self::assertSame(
+            [$this->id('pages', 703), $this->id('pages', 700)],
+            $this->convert('tt_content', ['list' => '708,707,709'], new PropertyMapping('pages', 'list', 'ids', ['table' => 'pages'])),
+            'the spacer 708 in the hidden folder 707 and that folder give the page 703, the folder 709 the root page',
+        );
+    }
+
+    #[Test]
     public function teaserListFromItsFlexForm(): void
     {
         $slots = $this->get(PageMapper::class)->map(703)->document['slots'] ?? null;
