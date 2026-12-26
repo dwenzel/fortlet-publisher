@@ -189,6 +189,65 @@ final class MappingParserTest extends TestCase
     }
 
     #[Test]
+    public function parsesOnlineMediaWithPreviewSizesAndPlayer(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            content:
+              types:
+                textmedia:
+                  type: text-media
+                  data:
+                    media:
+                      field: assets
+                      as: onlineMedia
+                      platforms: [youtube, vimeo]
+                      previewField: video_image
+                      sizes: { s: { maxWidth: 320 } }
+                      data:
+                        src: { as: embedUrl, noCookie: true, parameters: { youtube: { rel: 0, playlist: '{id}' } } }
+                        player: { as: object, data: { id: { as: mediaId }, platform: { as: mediaPlatform } } }
+                        preview: { as: imageUrl, size: s }
+            YAML);
+
+        $media = $mapping->forContentType('textmedia')?->data['media'] ?? null;
+        self::assertNotNull($media);
+        self::assertSame(['assets', 'onlineMedia', 'video_image'], [$media->field, $media->converter, $media->option('previewField')]);
+    }
+
+    #[Test]
+    public function reportsProblemsOfOnlineMedia(): void
+    {
+        self::assertSame([
+            'content.types.textmedia.data.media.data.src: the option "noCookie" is true or false',
+            'content.types.textmedia.data.media.data.query: the option "parameters" maps platforms to query parameters, for example { youtube: { rel: 0 } }',
+            'content.types.textmedia.data.media: the option "platforms" lists names of online media platforms, for example [youtube, vimeo]',
+            'content.types.textmedia.data.media: the option "previewField" names a file reference field of the record',
+            'content.types.textmedia.data.video: the converter "onlineMedia" has no option "fileTypes"; options: data, sizes, cropVariant, platforms, previewField',
+            'content.types.textmedia.data.direct: the converter "embedUrl" is only used in the data of onlineMedia',
+            'content.types.textmedia.data.picture.data.id: the converter "mediaId" is only used in the data of onlineMedia',
+            'content.types.textmedia.data.box.data.platform: the converter "mediaPlatform" is only used in the data of onlineMedia',
+        ], self::problems(<<<'YAML'
+            content:
+              types:
+                textmedia:
+                  type: text-media
+                  data:
+                    media:
+                      field: assets
+                      as: onlineMedia
+                      platforms: youtube
+                      previewField: ''
+                      data:
+                        src: { as: embedUrl, noCookie: 'yes' }
+                        query: { as: embedUrl, parameters: { youtube: [rel] } }
+                    video: { field: assets, as: onlineMedia, fileTypes: [video], data: { title: title } }
+                    direct: { as: embedUrl }
+                    picture: { field: image, as: image, data: { id: { as: mediaId } } }
+                    box: { as: object, data: { platform: { as: mediaPlatform } } }
+            YAML));
+    }
+
+    #[Test]
     public function reportsProblemsOfImagesWithTheirLocation(): void
     {
         self::assertSame([
@@ -231,7 +290,7 @@ final class MappingParserTest extends TestCase
         self::assertSame([
             'colours: unknown key; allowed: pages, content, records, shared',
             'pages.default.type: a type name of lowercase letters, digits and "-" is required',
-            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, contentAnchor, date, file, fileSize, fileUrl, files, firstText, flags, flexform, htmlText, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, joinedList, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.text.data.intro.as: there is no converter "markdown"; available: boolean, contentAnchor, date, embedUrl, file, fileSize, fileUrl, files, firstText, flags, flexform, htmlText, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, joinedList, lines, map, mediaId, mediaPlatform, number, object, onlineMedia, present, selection, siteSetting, text',
             'content.types.text.data.limit: the option "path" names the FlexForm field',
             'content.types.text.data.day: the converter "date" has no option "style"; options: format, time, fallback, pattern',
             'content.types.box.slots.inner: a slot of a content element is fed from a parent field or a relation',
@@ -342,7 +401,7 @@ final class MappingParserTest extends TestCase
     {
         self::assertSame([
             'content.types.list.data.a.convert: the converter "integer" has no option "values"',
-            'content.types.list.data.b.convert.as: there is no converter "markdown"; available: boolean, contentAnchor, date, file, fileSize, fileUrl, files, firstText, flags, flexform, htmlText, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, joinedList, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.list.data.b.convert.as: there is no converter "markdown"; available: boolean, contentAnchor, date, embedUrl, file, fileSize, fileUrl, files, firstText, flags, flexform, htmlText, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, joinedList, lines, map, mediaId, mediaPlatform, number, object, onlineMedia, present, selection, siteSetting, text',
             'content.types.list.data.c.convert.field: the value is given; no field is read here',
             'content.types.list.data.d.convert: a converter is expected, not a fixed value',
             'content.types.list.data.e: the option "convert" names a converter other than "flexform"',
@@ -419,7 +478,7 @@ final class MappingParserTest extends TestCase
             'content.types.teasers.data.b.filter.0.property: the property of the picked content is required',
             'content.types.teasers.data.b.filter.1: exactly one of equals, in, from, to is expected',
             'content.types.teasers.data.b.order.0.direction: asc or desc is expected',
-            'content.types.teasers.data.b.limit.as: there is no converter "count"; available: boolean, contentAnchor, date, file, fileSize, fileUrl, files, firstText, flags, flexform, htmlText, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, joinedList, lines, map, number, object, present, selection, siteSetting, text',
+            'content.types.teasers.data.b.limit.as: there is no converter "count"; available: boolean, contentAnchor, date, embedUrl, file, fileSize, fileUrl, files, firstText, flags, flexform, htmlText, id, ids, image, imageHeight, imageUrl, imageWidth, images, integer, joinedList, lines, map, mediaId, mediaPlatform, number, object, onlineMedia, present, selection, siteSetting, text',
             'content.types.teasers.data.c.field: the converter "selection" reads no field',
             'content.types.teasers.data.c.filter: a list is expected',
             'content.types.teasers.data.c.types.otherwise: a text, number, boolean or a list of them is expected',

@@ -6,10 +6,12 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageSizeConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\AbstractOnlineMediaPropertyConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\FileUrlConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ObjectConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\OnlineMediaConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField;
 use Dwenzel\FortletPublisher\Mapping\Converter\SelectionConverter;
 use Dwenzel\FortletPublisher\Mapping\Selection\SelectionFilter;
@@ -67,6 +69,9 @@ final class MappingParser
     /** @var ?list<string> the sizes of the image whose data is parsed; null outside the data of an image */
     private ?array $imageSizes = null;
 
+    /** whether the data of onlineMedia is parsed */
+    private bool $inOnlineMedia = false;
+
     private readonly SharedSourceRegistry $sharedSources;
 
     private readonly MenuListSourceRegistry $menuSources;
@@ -87,6 +92,7 @@ final class MappingParser
     {
         $this->problems = [];
         $this->imageSizes = null;
+        $this->inOnlineMedia = false;
         $root = $this->map($content, '');
         $this->unknownKeys($root, ['pages', 'content', 'records', 'shared'], '');
 
@@ -423,15 +429,22 @@ final class MappingParser
             // nested properties, for converters that map related records or build objects;
             // objects stay in the data of an image, other records leave it
             $outer = $this->imageSizes;
+            $outerOnlineMedia = $this->inOnlineMedia;
             $this->imageSizes = match (true) {
                 $instance instanceof AbstractImageConverter => AbstractImageConverter::sizeNames($property['sizes'] ?? null),
                 $instance instanceof ObjectConverter => $outer,
                 default => null,
             };
+            $this->inOnlineMedia = match (true) {
+                $instance instanceof OnlineMediaConverter => true,
+                $instance instanceof ObjectConverter => $outerOnlineMedia,
+                default => false,
+            };
             try {
                 $property['data'] = $this->properties($property['data'], $location . '.data');
             } finally {
                 $this->imageSizes = $outer;
+                $this->inOnlineMedia = $outerOnlineMedia;
             }
         }
         if ($instance instanceof SelectionConverter) {
@@ -445,6 +458,9 @@ final class MappingParser
         $problems = $instance->validate($mapping, $this->converters);
         if ($instance instanceof AbstractImageSizeConverter || $instance instanceof FileUrlConverter) {
             $problems = [...$problems, ...$instance->validateInImage($mapping, $this->imageSizes)];
+        }
+        if ($instance instanceof AbstractOnlineMediaPropertyConverter) {
+            $problems = [...$problems, ...$instance->validateInOnlineMedia($mapping, $this->inOnlineMedia)];
         }
         foreach ($problems as $problem) {
             $this->problem($location, $problem);

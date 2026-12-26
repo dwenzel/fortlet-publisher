@@ -77,6 +77,90 @@ A size for small screens with a crop of its own:
 *   A file that is not an image, such as a PDF, gives its address for every size
     and no dimensions.
 
+..  _online-media:
+
+Videos on platforms
+===================
+
+A media field can reference a video on YouTube or Vimeo, which TYPO3 stores as a
+file of its own (`.youtube`, `.vimeo`). `onlineMedia` maps the first such
+reference. In its `data`, `imageUrl`, `imageWidth` and `imageHeight` give sizes
+of the video's preview image, and `embedUrl`, `mediaId` and `mediaPlatform`
+describe the video. A frontend shows the preview with a play button and loads
+the player when the visitor asks for it.
+
+..  code-block:: yaml
+    :caption: mapping.yaml (excerpt)
+
+    data:
+      video:
+        field: assets
+        as: onlineMedia
+        sizes:
+          s: { maxWidth: 320 }
+          l: { maxWidth: 1280 }
+        data:
+          title: title
+          caption: description
+          player:
+            as: embedUrl
+            parameters:
+              youtube: { rel: 0, loop: 1, playlist: '{id}' }
+              vimeo: { title: 0, byline: 0 }
+          preview:
+            as: object
+            data:
+              small: { as: imageUrl, size: s }
+              large: { as: imageUrl, size: l }
+              width: { as: imageWidth, size: s }
+              height: { as: imageHeight, size: s }
+
+TYPO3 fetches the preview from the platform once, when it is first needed, and
+scales it like an image. The sizes are JPEG files in the processing folder of the
+file's storage, so they are uploaded to targets with `files: upload` and
+addressed on the file host for others, as other images. If the platform gives
+no preview (it cannot be reached, or the video is private), the sizes have no
+value and the properties are left out.
+
+The options `sizes`, `cropVariant` and `data` are those of `image`; `fileTypes`
+is not used. Further options:
+
+..  confval:: platforms
+    :name: onlineMedia-platforms
+    :type: list
+    :default: all platforms TYPO3 has a helper for
+
+    Limits the references to videos on the listed platforms, for example
+    `[youtube]`.
+
+..  confval:: previewField
+    :name: onlineMedia-previewField
+    :type: string
+
+    A file reference field of the same record whose first published image is
+    used for the sizes instead of the platform's preview, with its crop. The
+    other properties still come from the video's reference.
+
+The player
+----------
+
+`embedUrl` gives the address of the platform's player:
+
+*   YouTube: `https://www.youtube-nocookie.com/embed/<id>`, or
+    `https://www.youtube.com/embed/<id>` with `noCookie: false`
+*   Vimeo: `https://player.vimeo.com/video/<id>` with `dnt=1`, left out with
+    `noCookie: false`, and `h=<hash>` for unlisted videos
+
+`parameters` adds query parameters per platform, in their order; `{id}` stands
+for the video's id. When the reference sets "autoplay", `autoplay=1` and
+`mute=1` (YouTube) or `muted=1` (Vimeo) are added, since browsers start only
+muted videos. Other platforms give no address.
+
+A content security policy of the frontend has to allow the player's host in
+`frame-src`: `https://www.youtube-nocookie.com` (or `https://www.youtube.com`)
+and `https://player.vimeo.com`. The preview images come from the frontend's own
+files or its file host.
+
 ..  _documents:
 
 Lists of documents
