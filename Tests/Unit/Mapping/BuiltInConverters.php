@@ -5,6 +5,10 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Tests\Unit\Mapping;
 
 use Dwenzel\FortletPublisher\Mapping\Converter\BooleanConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\ContentAnchorConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FirstTextConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\HtmlTextConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\JoinedListConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\DateConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FlagsConverter;
@@ -52,6 +56,10 @@ final class BuiltInConverters
             new PresentConverter(),
             new SelectionConverter(),
             new SiteSettingConverter(),
+            new FirstTextConverter(),
+            new ContentAnchorConverter(),
+            new JoinedListConverter(),
+            new HtmlTextConverter(),
             ...array_map(
                 // the converters with services need none to check a mapping
                 static fn(string $class): object => (new \ReflectionClass($class))->newInstanceWithoutConstructor(),

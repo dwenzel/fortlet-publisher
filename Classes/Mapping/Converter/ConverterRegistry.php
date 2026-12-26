@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping\Converter;
 
 /**
- * All converters, by name.
+ * All converters, by name. A converter of the installation replaces a built-in one
+ * with the same name.
  */
 final readonly class ConverterRegistry
 {
@@ -17,11 +18,24 @@ final readonly class ConverterRegistry
      */
     public function __construct(iterable $converters)
     {
-        $byName = [];
+        // built-in converters first, so that one of the installation with the same name replaces it
+        $builtIn = [];
+        $installation = [];
         foreach ($converters as $converter) {
-            $byName[$converter->name()] = $converter;
+            if (self::isBuiltIn($converter)) {
+                $builtIn[$converter->name()] = $converter;
+            } else {
+                $installation[$converter->name()] = $converter;
+            }
         }
-        $this->converters = $byName;
+        $this->converters = [...$builtIn, ...$installation];
+    }
+
+    private static function isBuiltIn(Converter $converter): bool
+    {
+        $class = new \ReflectionClass($converter);
+
+        return !$class->isAnonymous() && $class->getNamespaceName() === __NAMESPACE__;
     }
 
     public function has(string $name): bool

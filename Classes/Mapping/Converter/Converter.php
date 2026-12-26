@@ -12,7 +12,8 @@ use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
  *
  * Implementations are found by their name, which the mapping file uses as
  * `as`. An installation adds a converter by implementing this interface in a
- * service with autoconfiguration; names must be unique.
+ * service with autoconfiguration. A converter with the name of a built-in one
+ * replaces it.
  */
 #[AutoconfigureTag(self::TAG)]
 interface Converter
