@@ -29,3 +29,18 @@ translation of the site's root page first: it is the start page of the language.
 
 Removing a page in the default language from a target also removes its
 translations there.
+
+Each translation names its page in the default language. The target groups the
+page with its translations, so that a language menu of the template set can
+offer the same page in the other languages. A translation joins its group when
+it is published, even before its default page is.
+
+..  _translations-language-menus:
+
+Translations published before language menus
+============================================
+
+Translations published by versions up to 0.1.1 do not name their default page,
+so language menus leave them out. Their state does not
+change, because nothing was edited. Publish them again once, for example with
+:guilabel:`Publish with subpages` on the start page of each language.
