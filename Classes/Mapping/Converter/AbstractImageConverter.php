@@ -8,6 +8,7 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
 use Dwenzel\FortletPublisher\Mapping\FileUsageCollector;
 use Dwenzel\FortletPublisher\Mapping\Image\CurrentImage;
 use Dwenzel\FortletPublisher\Mapping\Image\ImageReferences;
+use TYPO3\CMS\Core\Resource\FileReference;
 
 /**
  * Base of image and images: the properties of each image are given by the option "data",
@@ -22,7 +23,7 @@ abstract class AbstractImageConverter extends OptionsConverter
     public const FILE_TYPES = ['text' => 1, 'image' => 2, 'audio' => 3, 'video' => 4, 'application' => 5];
 
     public function __construct(
-        private readonly ImageReferences $references,
+        protected readonly ImageReferences $references,
         private readonly FileUsageCollector $usage,
     ) {}
 
@@ -110,18 +111,14 @@ abstract class AbstractImageConverter extends OptionsConverter
         $cropVariant = $property->option('cropVariant');
         $cropVariant = is_string($cropVariant) && $cropVariant !== '' ? $cropVariant : 'default';
 
-        $fileTypes = $property->option('fileTypes');
-        $types = is_array($fileTypes)
-            ? array_values(array_intersect_key(self::FILE_TYPES, array_flip(array_filter($fileTypes, is_string(...)))))
-            : null;
-
         $images = [];
         foreach ($this->references->published($context->table, $context->record, $property->field) as $reference) {
-            if ($types !== null && !in_array($reference->getOriginalFile()->getType(), $types, true)) {
+            if (!$this->accepts($reference, $property)) {
                 continue;
             }
             $this->usage->file($reference->getOriginalFile()->getUid());
-            $data = $context->mapImage(new CurrentImage($reference, $sizes, $cropVariant, $cropVariants), $properties);
+            $image = $this->currentImage(new CurrentImage($reference, $sizes, $cropVariant, $cropVariants), $property, $context);
+            $data = $context->mapImage($image, $properties);
             if ($data !== []) {
                 $images[] = $data;
             }
@@ -131,6 +128,29 @@ abstract class AbstractImageConverter extends OptionsConverter
         }
 
         return $images;
+    }
+
+    /**
+     * Whether a published reference of the field is mapped: by default, if its file is of one
+     * of the types the option "fileTypes" lists, or of any type without it.
+     */
+    protected function accepts(FileReference $reference, PropertyMapping $property): bool
+    {
+        $fileTypes = $property->option('fileTypes');
+        if (!is_array($fileTypes)) {
+            return true;
+        }
+        $types = array_values(array_intersect_key(self::FILE_TYPES, array_flip(array_filter($fileTypes, is_string(...)))));
+
+        return in_array($reference->getOriginalFile()->getType(), $types, true);
+    }
+
+    /**
+     * The image whose data is mapped for a reference; subclasses may add to it.
+     */
+    protected function currentImage(CurrentImage $image, PropertyMapping $property, ConversionContext $context): CurrentImage
+    {
+        return $image;
     }
 
     /**

@@ -55,6 +55,36 @@ content:
             extension: extension
             title: alternative
         original: { field: media, as: file, fileTypes: [image], data: { download: { as: fileUrl } } }
+    # online media: the platform's preview in two sizes and the player
+    fortlet_video:
+      type: video
+      data:
+        media: &online-media
+          field: assets
+          as: onlineMedia
+          sizes: { s: { maxWidth: 320 }, l: { maxWidth: 1280 } }
+          data:
+            title: title
+            id: { as: mediaId }
+            platform: { as: mediaPlatform }
+            src: { as: embedUrl, parameters: { youtube: { rel: 0, loop: 1, playlist: '{id}' }, vimeo: { title: 0 } } }
+            plain: { as: embedUrl, noCookie: false }
+            preview:
+              as: object
+              data:
+                src: { as: imageUrl, size: s }
+                width: { as: imageWidth, size: s }
+                height: { as: imageHeight, size: s }
+                large: { as: imageUrl, size: l }
+                largeWidth: { as: imageWidth, size: l }
+    fortlet_video_preview:
+      type: video
+      data:
+        media: { <<: *online-media, previewField: image }
+    fortlet_youtube:
+      type: video
+      data:
+        media: { <<: *online-media, platforms: [youtube] }
     image:
       type: gallery
       data:

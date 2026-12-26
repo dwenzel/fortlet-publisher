@@ -134,7 +134,7 @@ final class ConvertersTest extends TestCase
     {
         $registry = BuiltInConverters::registry();
 
-        self::assertSame(['boolean', 'contentAnchor', 'date', 'file', 'fileSize', 'fileUrl', 'files', 'firstText', 'flags', 'flexform', 'htmlText', 'id', 'ids', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'joinedList', 'lines', 'map', 'number', 'object', 'present', 'selection', 'siteSetting', 'text'], $registry->names());
+        self::assertSame(['boolean', 'contentAnchor', 'date', 'embedUrl', 'file', 'fileSize', 'fileUrl', 'files', 'firstText', 'flags', 'flexform', 'htmlText', 'id', 'ids', 'image', 'imageHeight', 'imageUrl', 'imageWidth', 'images', 'integer', 'joinedList', 'lines', 'map', 'mediaId', 'mediaPlatform', 'number', 'object', 'onlineMedia', 'present', 'selection', 'siteSetting', 'text'], $registry->names());
         self::assertTrue($registry->has('text'));
         self::assertFalse($registry->has('markdown'));
         $this->expectException(\InvalidArgumentException::class);

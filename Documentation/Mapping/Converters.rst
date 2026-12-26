@@ -396,6 +396,32 @@ Images and files
     The address of the original file, for files of every type. Only in the
     `data` of an image or file; reads no field.
 
+..  confval:: onlineMedia
+    :name: converter-onlineMedia
+
+    An object for the first published reference of the field to a video on a
+    platform such as YouTube or Vimeo, with sizes of its preview image. Options
+    `data`, `sizes`, `cropVariant`, `platforms` and `previewField`; see
+    :ref:`online-media`.
+
+..  confval:: embedUrl
+    :name: converter-embedUrl
+
+    The address of the video's player. Options `noCookie` (default `true`) and
+    `parameters`. Only in the `data` of `onlineMedia`; reads no field.
+
+..  confval:: mediaId
+    :name: converter-mediaId
+
+    The id of the video on its platform, as TYPO3 stores it (for unlisted Vimeo
+    videos `<id>/<hash>`). Only in the `data` of `onlineMedia`.
+
+..  confval:: mediaPlatform
+    :name: converter-mediaPlatform
+
+    The name of the video's platform: `youtube`, `vimeo`, ... Only in the
+    `data` of `onlineMedia`.
+
 ..  confval:: fileSize
     :name: converter-fileSize
 

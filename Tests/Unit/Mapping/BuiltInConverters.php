@@ -11,14 +11,15 @@ use Dwenzel\FortletPublisher\Mapping\Converter\HtmlTextConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\JoinedListConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
 use Dwenzel\FortletPublisher\Mapping\Converter\DateConverter;
-use Dwenzel\FortletPublisher\Mapping\Converter\FlagsConverter;
-use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
-use Dwenzel\FortletPublisher\Mapping\Converter\IdConverter;
-use Dwenzel\FortletPublisher\Mapping\Converter\IdsConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\EmbedUrlConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FileConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FileSizeConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FileUrlConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\FilesConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FlagsConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\FlexFormConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\IdConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\IdsConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageHeightConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ImageUrlConverter;
@@ -27,8 +28,11 @@ use Dwenzel\FortletPublisher\Mapping\Converter\ImagesConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\IntegerConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\LinesConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\MapConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\MediaIdConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\MediaPlatformConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\NumberConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ObjectConverter;
+use Dwenzel\FortletPublisher\Mapping\Converter\OnlineMediaConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\PresentConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\SelectionConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\SiteSettingConverter;
@@ -63,7 +67,7 @@ final class BuiltInConverters
             ...array_map(
                 // the converters with services need none to check a mapping
                 static fn(string $class): object => (new \ReflectionClass($class))->newInstanceWithoutConstructor(),
-                [IdConverter::class, IdsConverter::class, ImageConverter::class, ImagesConverter::class, FileConverter::class, FilesConverter::class, FileUrlConverter::class, ImageUrlConverter::class, ImageWidthConverter::class, ImageHeightConverter::class],
+                [IdConverter::class, IdsConverter::class, ImageConverter::class, ImagesConverter::class, FileConverter::class, FilesConverter::class, FileUrlConverter::class, ImageUrlConverter::class, ImageWidthConverter::class, ImageHeightConverter::class, OnlineMediaConverter::class, EmbedUrlConverter::class, MediaIdConverter::class, MediaPlatformConverter::class],
             ),
         ]);
     }
