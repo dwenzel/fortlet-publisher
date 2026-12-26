@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Status;
 
+use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Localization\LanguageService;
@@ -27,7 +28,7 @@ final readonly class StateLabels
     {
         $text = $language->sL(self::LANGUAGE_FILE . ':state.' . $state->value);
         $text = $state === TargetState::Failed
-            ? sprintf($text, $detail?->publication->failureKind->value ?? '')
+            ? sprintf($text, $detail?->publication->failureKind->value ?? '') . $this->failure($language, $detail)
             : $text;
         $waitsUntil = $detail?->publication->waitsUntil;
         if ($waitsUntil !== null) {
@@ -38,6 +39,25 @@ final readonly class StateLabels
         }
 
         return $text;
+    }
+
+    /**
+     * ": <message> [<location>: <message>; ...; and 2 more]" for a recorded failure, the target's
+     * first three violations in brackets; empty without a message and violations.
+     */
+    private function failure(LanguageService $language, ?PageTargetState $detail): string
+    {
+        $publication = $detail?->publication;
+        if ($publication === null) {
+            return '';
+        }
+        [$shown, $more] = Violation::summary($publication->failureViolations);
+        if ($more > 0) {
+            $shown .= '; ' . sprintf($language->sL(self::LANGUAGE_FILE . ':state.failed.more'), $more);
+        }
+        $text = $publication->failureMessage !== '' ? ': ' . $publication->failureMessage : '';
+
+        return $shown === '' ? $text : $text . ' [' . $shown . ']';
     }
 
     public function targetLabel(PageTargetState $state): string

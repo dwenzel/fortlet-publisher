@@ -47,6 +47,21 @@ final readonly class Outcome
         return new self(OutcomeKind::Failed, $statusCode, $message);
     }
 
+    /**
+     * "kind: message", with the first three violations in brackets and the number of further
+     * ones, for logs and the reasons of failed job entries.
+     */
+    public function reason(): string
+    {
+        [$shown, $more] = Violation::summary($this->violations);
+        if ($more > 0) {
+            $shown .= sprintf('; and %d more', $more);
+        }
+        $reason = $this->kind->value . ': ' . $this->message;
+
+        return $shown === '' ? $reason : $reason . ' [' . $shown . ']';
+    }
+
     public function isSuccess(): bool
     {
         return $this->kind === OutcomeKind::Success;

@@ -27,7 +27,10 @@ published, nor are links, shortcuts, mount points, folders and spacers. The
 message gives the reason. See :ref:`which-pages`.
 
 If the target reports that the parent is missing, publish the page above first,
-or publish the page above with its subpages.
+or publish the page above with its subpages. The dialog for publishing with
+subpages names the pages above that are not on the target and can include them.
+The reasons the target gave are shown in the page tree and the toolbar of jobs,
+also for pages sent by the scheduled command.
 
 ..  _trouble-types:
 

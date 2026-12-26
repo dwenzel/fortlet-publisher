@@ -11,6 +11,8 @@
 - A converter of the installation with the name of a built-in converter replaces it.
 - `id` and `ids` give, for a folder or spacer, the id of the nearest page above it that is not one, where its subpages appear on the target. Lists whose starting point is a folder were empty.
 - Videos on YouTube and Vimeo: the converter `onlineMedia` maps the first video of a media field, with sizes of its preview image (made by TYPO3 from the platform's preview and published like other images, or from an image field of the record with `previewField`). `embedUrl` gives the player's address (privacy-enhanced hosts by default, parameters per platform), `mediaId` and `mediaPlatform` the id and platform.
+- Failures keep the target's objections: a rejected page records up to 20 violations (place in the data and message), and the page tree, the publish buttons and the toolbar of jobs show the message and the first three. Before, pages sent by a job or the scheduled command showed only "rejected: Invalid page". Needs a database schema update (new field `failure_violations`; `level` of job entries is signed).
+- The dialog for publishing with subpages names the pages above that are not on the target and can include them in the job, sent first. Pages above that cannot be published are named with their reason.
 - A data property, slot or menu list whose name is a whole number, such as `0`, makes the mapping file invalid. Such names were sent as JSON lists, which targets refuse.
 
 ## 0.1.1 – 2026-12-23

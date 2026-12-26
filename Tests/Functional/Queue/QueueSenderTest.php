@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Tests\Functional\Queue;
 
 use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
@@ -256,6 +257,24 @@ final class QueueSenderTest extends FunctionalTestCase
         self::assertSame([1, 1], [$this->job($job)->count(EntryState::Sent), $this->job($job)->count(EntryState::Failed)]);
         self::assertSame('rejected: Invalid page', $this->get(QueueRepository::class)->failures($job)[0]->reason);
         self::assertSame(['"Offer" (501)', 'rejected: Invalid page'], $report->failures[0]);
+    }
+
+    #[Test]
+    public function reasonOfARejectedEntryNamesTheViolations(): void
+    {
+        $job = $this->enqueue(QueueAction::Publish, [501 => 0]);
+        $this->client->willAnswer(Outcome::rejected(400, 'Invalid page', [new Violation('/parent', 'parent page is not stored')]));
+
+        $this->send();
+
+        self::assertSame(
+            'rejected: Invalid page [/parent: parent page is not stored]',
+            $this->get(QueueRepository::class)->failures($job)[0]->reason,
+        );
+        self::assertEquals(
+            [new Violation('/parent', 'parent page is not stored')],
+            $this->get(PublicationRepository::class)->find(new RecordReference('pages', 501), 'preview')?->failureViolations,
+        );
     }
 
     #[Test]

@@ -185,20 +185,39 @@ final class PublisherTest extends FunctionalTestCase
         self::assertEquals(new \DateTimeImmutable('2026-12-20 15:00:00'), $publication->failedAt);
         self::assertSame(OutcomeKind::Rejected, $publication->failureKind);
         self::assertSame('Invalid page', $publication->failureMessage);
+        self::assertEquals([new Violation('/data/title', 'is required')], $publication->failureViolations);
     }
 
     #[Test]
     public function successClearsTheFailure(): void
     {
         $publisher = $this->publisher();
-        $this->outcomes = [Outcome::failed(null, 'unreachable')];
+        $this->outcomes = [Outcome::rejected(400, 'Invalid page', [new Violation('/parent', 'parent page is not stored')])];
         $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'A']);
+        self::assertCount(1, $this->repository()->find($this->page, 'preview')->failureViolations ?? []);
         $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'A']);
 
         $publication = $this->repository()->find($this->page, 'preview');
         self::assertNotNull($publication);
         self::assertFalse($publication->hasFailure());
         self::assertSame('', $publication->failureMessage);
+        self::assertSame([], $publication->failureViolations);
+    }
+
+    #[Test]
+    public function atMostTwentyViolationsAreKeptWithShortenedMessages(): void
+    {
+        $violations = array_map(
+            static fn(int $index): Violation => new Violation('/data/items/' . $index, str_repeat('x', 600)),
+            range(1, 25),
+        );
+        $this->outcomes = [Outcome::rejected(400, 'Invalid page', $violations)];
+        $this->publisher()->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'A']);
+
+        $kept = $this->repository()->find($this->page, 'preview')->failureViolations ?? [];
+        self::assertCount(20, $kept);
+        self::assertSame('/data/items/20', $kept[19]->location);
+        self::assertSame(500, mb_strlen($kept[0]->message));
     }
 
     #[Test]

@@ -147,6 +147,9 @@
 			<trans-unit id="action.record.remove.failure" resname="action.record.remove.failure">
 				<source>"%1$s" could not be removed from %2$s.</source>
 			</trans-unit>
+			<trans-unit id="refused.pagesAbove" resname="refused.pagesAbove">
+				<source>The pages above cannot be published, so they cannot be included.</source>
+			</trans-unit>
 			<trans-unit id="refused.recordAccess" resname="refused.recordAccess">
 				<source>You may not access this record.</source>
 			</trans-unit>
@@ -224,6 +227,9 @@
 			</trans-unit>
 			<trans-unit id="state.failed" resname="state.failed">
 				<source>last attempt failed (%s)</source>
+			</trans-unit>
+			<trans-unit id="state.failed.more" resname="state.failed.more">
+				<source>and %d more</source>
 			</trans-unit>
 			<trans-unit id="button.publish" resname="button.publish">
 				<source>Publish</source>
@@ -422,6 +428,15 @@
 			</trans-unit>
 			<trans-unit id="queue.dialog.leftOut" resname="queue.dialog.leftOut">
 				<source>Left out:</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.above" resname="queue.dialog.above">
+				<source>These pages above are not on %s, so the target would reject the pages of the job:</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.above.include" resname="queue.dialog.above.include">
+				<source>Also publish the %d page(s) above, before the others</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.above.blocked" resname="queue.dialog.above.blocked">
+				<source>They cannot be published as they are. Change them first.</source>
 			</trans-unit>
 			<trans-unit id="queue.dialog.queue" resname="queue.dialog.queue">
 				<source>Queue</source>

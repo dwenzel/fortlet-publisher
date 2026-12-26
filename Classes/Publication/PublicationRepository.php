@@ -8,6 +8,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Dwenzel\FortletPublisher\Client\Outcome;
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
+use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use TYPO3\CMS\Core\Database\Connection;
@@ -23,6 +24,8 @@ final readonly class PublicationRepository
 {
     public const TABLE = 'tx_fortletpublisher_publication';
     public const USAGE_TABLE = 'tx_fortletpublisher_file_usage';
+    public const MAX_VIOLATIONS = 20;
+    public const MAX_VIOLATION_LENGTH = 500;
 
     public function __construct(
         private ConnectionPool $connectionPool,
@@ -49,6 +52,7 @@ final readonly class PublicationRepository
             'failed_at' => 0,
             'failure_kind' => '',
             'failure_message' => '',
+            'failure_violations' => '',
             'waits_until' => 0,
             'confirmed_at' => 0,
         ]);
@@ -146,6 +150,7 @@ final readonly class PublicationRepository
             'failed_at' => 0,
             'failure_kind' => '',
             'failure_message' => '',
+            'failure_violations' => '',
         ]);
     }
 
@@ -206,7 +211,52 @@ final readonly class PublicationRepository
             'failed_at' => $at->getTimestamp(),
             'failure_kind' => $outcome->kind->value,
             'failure_message' => $outcome->message,
+            'failure_violations' => self::violationsJson($outcome->violations),
         ]);
+    }
+
+    /**
+     * Up to MAX_VIOLATIONS violations as JSON, each message cut to MAX_VIOLATION_LENGTH
+     * characters; empty without violations.
+     *
+     * @param list<Violation> $violations
+     */
+    private static function violationsJson(array $violations): string
+    {
+        if ($violations === []) {
+            return '';
+        }
+
+        return json_encode(array_map(
+            static fn(Violation $violation): array => [
+                'location' => mb_substr($violation->location, 0, self::MAX_VIOLATION_LENGTH),
+                'message' => mb_substr($violation->message, 0, self::MAX_VIOLATION_LENGTH),
+            ],
+            array_slice($violations, 0, self::MAX_VIOLATIONS),
+        ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @return list<Violation>
+     */
+    private static function violations(mixed $json): array
+    {
+        if (!is_string($json) || $json === '') {
+            return [];
+        }
+        try {
+            $entries = json_decode($json, true, 4, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            return [];
+        }
+        $violations = [];
+        foreach (is_array($entries) ? $entries : [] as $entry) {
+            if (is_array($entry) && is_string($entry['location'] ?? null) && is_string($entry['message'] ?? null)) {
+                $violations[] = new Violation($entry['location'], $entry['message']);
+            }
+        }
+
+        return $violations;
     }
 
     /**
@@ -350,6 +400,7 @@ final readonly class PublicationRepository
             $waitsUntil > 0 ? (new \DateTimeImmutable())->setTimestamp($waitsUntil) : null,
             $confirmedAt > 0 ? (new \DateTimeImmutable())->setTimestamp($confirmedAt) : null,
             (int)self::scalar($row['uid'] ?? 0),
+            $failedAt > 0 ? self::violations($row['failure_violations'] ?? null) : [],
         );
     }
 

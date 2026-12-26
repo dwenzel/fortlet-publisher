@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Tests\Functional\PageTree;
 
 use Dwenzel\FortletPublisher\Client\Outcome;
+use Dwenzel\FortletPublisher\Client\Violation;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\FileUsage;
@@ -87,14 +88,17 @@ final class PageTreeStatusTest extends FunctionalTestCase
         ]);
     }
 
-    private function failed(int $uid, string $target): void
+    /**
+     * @param list<Violation> $violations
+     */
+    private function failed(int $uid, string $target, array $violations = []): void
     {
         $this->get(PublicationRepository::class)->recordFailure(
             new RecordReference('pages', $uid),
             $this->target($target),
             'id-' . $uid,
             PublicationKind::Page,
-            Outcome::rejected(400, 'Invalid page'),
+            Outcome::rejected(400, 'Invalid page', $violations),
             new \DateTimeImmutable('@' . (self::PUBLISHED_AT + 10)),
         );
     }
@@ -242,13 +246,32 @@ final class PageTreeStatusTest extends FunctionalTestCase
     }
 
     #[Test]
+    public function failureShowsTheFirstThreeViolations(): void
+    {
+        $this->failed(3, 'production', [
+            new Violation('/parent', 'parent page is not stored'),
+            new Violation('/data/title', 'is required'),
+            new Violation('/data/date', 'is not a date'),
+            new Violation('/data/teaser', 'is too long'),
+            new Violation('/slots/main/0', 'unknown type'),
+        ]);
+
+        $status = $this->statusFor(self::ADMIN, 3)[3][0];
+
+        self::assertSame(
+            'Fortlet: Production: last attempt failed (rejected): Invalid page [/parent: parent page is not stored; /data/title: is required; /data/date: is not a date; and 2 more]',
+            $status->label,
+        );
+    }
+
+    #[Test]
     public function lastAttemptFailed(): void
     {
         $this->failed(3, 'production');
 
         $status = $this->statusFor(self::ADMIN, 3)[3][0];
 
-        self::assertSame('Fortlet: Production: last attempt failed (rejected)', $status->label);
+        self::assertSame('Fortlet: Production: last attempt failed (rejected): Invalid page', $status->label);
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
     }
 
@@ -302,7 +325,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
         $status = $this->statusFor(self::ADMIN, 3)[3][0];
 
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
-        self::assertSame('Fortlet: Preview: published; Production: last attempt failed (rejected)', $status->label);
+        self::assertSame('Fortlet: Preview: published; Production: last attempt failed (rejected): Invalid page', $status->label);
     }
 
     #[Test]
@@ -367,7 +390,7 @@ final class PageTreeStatusTest extends FunctionalTestCase
 
         $status = $this->statusFor(self::ADMIN, 3)[3][0];
 
-        self::assertSame('Fortlet: Production: last attempt failed (rejected); Preview: queued for publication', $status->label);
+        self::assertSame('Fortlet: Production: last attempt failed (rejected): Invalid page; Preview: queued for publication', $status->label);
         self::assertSame(ContextualFeedbackSeverity::ERROR, $status->severity);
     }
 

@@ -31,7 +31,7 @@ final readonly class QueueRepository
      * target, of earlier jobs, are cancelled: a page has at most one pending action per target.
      *
      * @param int $depth levels below the page; 0 for all levels
-     * @param array<int, int> $pages level below the job's page, by page uid
+     * @param array<int, int> $pages level below the job's page (negative above it), by page uid
      * @param string $reason why the entries were queued without an editor asking, as `moved`
      * @return int the job's uid
      */
