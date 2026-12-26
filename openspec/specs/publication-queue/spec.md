@@ -115,3 +115,10 @@ The editor who enqueued a job, and admins, SHALL be able to cancel it. Cancellin
 - **GIVEN** a job with 1720 entries, of which 350 were sent
 - **WHEN** the editor cancels it
 - **THEN** the next run sends nothing for it, and the job shows 350 sent and 1370 cancelled
+
+### Requirement: Reasons of failed entries
+The reason of a failed entry of a job SHALL name the kind and message of the failure and, when the target rejected it, the first three violations with their locations and the number of further ones. The toolbar SHALL show this reason with the page.
+
+#### Scenario: Entry rejected for its parent
+- **WHEN** an entry of a job is rejected with the violation `/parent: parent page is not stored`
+- **THEN** the toolbar lists the page with a reason that contains `/parent: parent page is not stored`
