@@ -19,7 +19,8 @@ use TYPO3\CMS\Core\Resource\ProcessedFile;
  * rendering does. It is produced right away, also in backend requests, where TYPO3
  * would otherwise defer it until the address is first requested.
  *
- * - SVG: the original file for every size, with the dimensions of its metadata
+ * - SVG: scaled by TYPO3's SVG processing: the dimensions fitted to the size, the original file
+ *   unless a crop area applies
  * - a file that is not an image (a PDF, for example): the file itself, without dimensions
  */
 final class ImageSizes
@@ -61,10 +62,6 @@ final class ImageSizes
         if ($file->getType() !== FileType::IMAGE->value) {
             return new ImageSize($file, null, null);
         }
-        if (strtolower($file->getExtension()) === 'svg') {
-            return new ImageSize($file, self::pixels($file->getProperty('width')), self::pixels($file->getProperty('height')));
-        }
-
         try {
             $processed = $this->process($file, $dimensions, $this->crop($image, $file, $cropVariant));
         } catch (\Throwable) {

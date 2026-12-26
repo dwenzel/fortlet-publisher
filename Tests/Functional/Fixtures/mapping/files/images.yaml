@@ -65,9 +65,10 @@ content:
         picture:
           field: assets
           as: image
-          sizes: { s: { maxWidth: 320 }, m: { maxWidth: 640 }, full: {} }
+          sizes: { s: { maxWidth: 320 }, m: { maxWidth: 640 }, xs: { maxWidth: 100, maxHeight: 20 }, full: {} }
           data:
             sources: { as: object, data: { small: { as: imageUrl, size: s }, medium: { as: imageUrl, size: m } } }
+            box: { as: object, data: { width: { as: imageWidth, size: xs }, height: { as: imageHeight, size: xs } } }
             img:
               as: object
               data:
