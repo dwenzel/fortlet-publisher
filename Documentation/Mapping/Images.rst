@@ -70,8 +70,10 @@ A size for small screens with a crop of its own:
 
 *   Hidden references, references outside their time window and missing files
     are left out. A field without a published reference leaves the property out.
-*   An SVG file is published as the original for every size, with the dimensions
-    of its metadata.
+*   An SVG file keeps the address of the original for every size, unless a crop
+    area applies. Its width and height are fitted to each size as TYPO3 does,
+    never larger than the original: a logo of 345×147 with `maxWidth: 260` and
+    `maxHeight: 60` gets 141×60.
 *   A file that is not an image, such as a PDF, gives its address for every size
     and no dimensions.
 

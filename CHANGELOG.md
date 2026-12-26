@@ -6,6 +6,7 @@
 - Branch alias: `dev-main` counts as `0.1.x-dev`, so packages that require `^0.1` also accept the main branch.
 - A publication that stops at the check of the target's types (target not reachable, type not defined) is recorded as a failed attempt, so the page tree marks the page as failed. The toolbar of publishing jobs no longer counts failed pages as sent.
 - Entries for single pages: `pages.single` in the mapping file gives one page, named by a site setting (`setting: search.pageId`) or its id (`page`), a type, data and slots of its own, for the page and its translations. `fortlet:mapping:check` reports entries that name no page.
+- SVG images get the width and height of each size, fitted as TYPO3 does, instead of the dimensions of the original.
 - `id` and `ids` give, for a folder or spacer, the id of the nearest page above it that is not one, where its subpages appear on the target. Lists whose starting point is a folder were empty.
 - A data property, slot or menu list whose name is a whole number, such as `0`, makes the mapping file invalid. Such names were sent as JSON lists, which targets refuse.
 

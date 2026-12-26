@@ -173,7 +173,7 @@ final class ImageConverterTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function svgIsPublishedAsTheOriginalForEverySize(): void
+    public function svgIsPublishedAsTheOriginalWithTheDimensionsOfEachSize(): void
     {
         $picture = self::array($this->elements($this->preview())['Logo']['picture'] ?? null);
 
@@ -181,7 +181,8 @@ final class ImageConverterTest extends FunctionalTestCase
             ['small' => 'https://cms.example.org/fileadmin/images/logo.svg', 'medium' => 'https://cms.example.org/fileadmin/images/logo.svg'],
             $picture['sources'] ?? null,
         );
-        self::assertSame(['src' => 'https://cms.example.org/fileadmin/images/logo.svg', 'width' => 200, 'height' => 50], $picture['img'] ?? null);
+        self::assertSame(['src' => 'https://cms.example.org/fileadmin/images/logo.svg', 'width' => 200, 'height' => 50], $picture['img'] ?? null, 'not scaled up');
+        self::assertSame(['width' => 80, 'height' => 20], $picture['box'] ?? null, 'scaled to fit the size, as TYPO3 does');
     }
 
     #[Test]
