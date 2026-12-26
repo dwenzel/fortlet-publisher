@@ -35,6 +35,36 @@ Text and numbers
     and white space is collapsed, for example for teasers that templates
     shorten.
 
+..  confval:: firstText
+    :name: converter-firstText
+
+    The text of the first field in `fields` that is not empty, as TypoScript's
+    `field = nav_title // title` reads it. It reads no field of its own:
+    `{ as: firstText, fields: [nav_title, title] }`.
+
+..  confval:: htmlText
+    :name: converter-htmlText
+
+    Text as HTML, for templates that print a value unescaped: special
+    characters are escaped, entities are kept.
+
+    `softHyphen`
+        Text that becomes a soft hyphen (`&shy;`), for example `'--'`.
+
+..  confval:: label
+    :name: converter-label
+
+    A label of a language file in the language of the record.
+
+    `key`
+        An `LLL:` reference with `%s`, which is replaced by the value of the
+        field: `{ field: kind, as: label, key: 'LLL:EXT:my_site/Resources/Private/Language/locallang.xlf:kind.%s' }`.
+        A value without a label is left out.
+
+    `default`
+        An `LLL:` reference for an empty field. Without `key`, a filled field
+        gives its own text.
+
 ..  confval:: lines
     :name: converter-lines
 
@@ -49,6 +79,27 @@ Text and numbers
     :name: converter-link
 
     The resolved address of a link field.
+
+    `part`
+        `url`, the default, gives the address. `target` gives the target of the
+        link, such as `_blank`. `email` gives the address of an email link
+        without `mailto:` and parameters, `mailto` the same address as a
+        `mailto:` link. A part the field does not have is left out.
+
+..  confval:: pagePath
+    :name: converter-pagePath
+
+    The address of a page on the Fortlet site, in the language of the record.
+    It reads no field. Without options, the mapped page, or the page the record
+    is on.
+
+    `page: siteRoot`
+        The site's root page.
+
+    `setting`
+        The page whose uid the site setting holds, for example
+        `{ as: pagePath, setting: search.pageId }`. An unset setting gives no
+        value.
 
 ..  confval:: integer
     :name: converter-integer
@@ -194,6 +245,14 @@ Shape and choose values
     The site setting named by `setting`, as a dotted path. It reads no field and
     gives a value on the site's root page and its translations only.
 
+..  confval:: joinedList
+    :name: converter-joinedList
+
+    One list of the lists that the properties in `data` give, in their order,
+    for a template that loops over values from several fields. It reads no
+    field. A property that gives no list adds nothing:
+    `{ as: joinedList, data: { title: { field: image, as: images }, more: { field: assets, as: images } } }`.
+
 Templates often expect data in a shape the record does not have:
 
 ..  code-block:: yaml
@@ -250,6 +309,37 @@ Related records
     :name: converter-id
 
     The first id that `ids` gives, with the same options.
+
+..  confval:: siteSettingId
+    :name: converter-siteSettingId
+
+    The id of the record whose uid the site setting `setting` holds, of the
+    table `table`, for every record of the site. A list gives its first entry.
+    It reads no field and has the options of `ids`:
+    `{ as: siteSettingId, setting: events.storagePages, table: pages }`.
+
+..  confval:: contentAnchor
+    :name: converter-contentAnchor
+
+    The anchor of a content element, `c` and its uid in the default language,
+    as TYPO3 names it and as links to it use: `c123`, also for its
+    translations. It reads no field.
+
+..  confval:: sectionMenu
+    :name: converter-sectionMenu
+
+    The links of a section menu, for a content element: the elements of its page
+    marked to show in section menus, except section menus, in their order, each
+    as `{url: '#c123', label: …}`. A translation lists its translated elements
+    and the elements of all languages. It reads no field.
+
+    `titleFields`
+        The fields whose first filled value is the label; `[header]` by
+        default.
+
+    `excludeField`
+        A field that is not `0` for elements to leave out, for example the
+        parent field of a container extension.
 
 ..  confval:: selection
     :name: converter-selection

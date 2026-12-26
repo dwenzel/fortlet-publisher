@@ -58,6 +58,9 @@ A converter implements
     Returns the value. :php:`null`, an empty string and an empty array mean "no
     value", and the property is left out.
 
+A converter with the name of a built-in converter replaces it for all mappings
+of the installation.
+
 A converter that computes its value without a field of its own also implements
 :php:`\Dwenzel\FortletPublisher\Mapping\Converter\ReadsNoField`. Properties
 using it then name no field.
