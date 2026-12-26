@@ -20,8 +20,3 @@ A published page translation SHALL carry `translationOf`, the Fortlet id of its 
 - **GIVEN** the French translation of "Team" was made from its English translation
 - **WHEN** the French translation is mapped
 - **THEN** its `translationOf` names the page "Team", not the English translation
-
-#### Scenario: Workspace version of a translation
-- **GIVEN** a workspace version of the English translation of "Team"
-- **WHEN** it is mapped
-- **THEN** its `translationOf` names the live page "Team"

@@ -15,6 +15,7 @@ use TYPO3\CMS\Backend\Utility\BackendUtility;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 /**
@@ -90,6 +91,34 @@ final class TranslatedPagesTest extends FunctionalTestCase
         self::assertSame('our-team', $document['slug']);
         self::assertSame($this->id(9011), $document['parent']);
         self::assertArrayNotHasKey('locale', $document);
+    }
+
+    #[Test]
+    public function translationNamesItsDefaultPage(): void
+    {
+        self::assertSame($this->id(902), $this->document(9021)['translationOf']);
+        self::assertSame($this->id(902), $this->document(9022)['translationOf']);
+    }
+
+    #[Test]
+    public function startPageOfALanguageNamesTheRootPage(): void
+    {
+        self::assertSame($this->id(900), $this->document(9001)['translationOf']);
+    }
+
+    #[Test]
+    public function pageInTheDefaultLanguageNamesNoPage(): void
+    {
+        self::assertArrayNotHasKey('translationOf', $this->document(902));
+        self::assertArrayNotHasKey('translationOf', $this->document(900));
+    }
+
+    #[Test]
+    public function translationMadeFromAnotherTranslationNamesTheDefaultPage(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['l10n_source' => 9021], ['uid' => 9022]);
+
+        self::assertSame($this->id(902), $this->document(9022)['translationOf']);
     }
 
     #[Test]

@@ -73,3 +73,12 @@ Images are missing after temporary files were removed
 Scaled images are kept in the processing folder of the storage. After they were
 removed, for example with :guilabel:`Remove Temporary Assets`, publish the pages
 again.
+
+..  _trouble-language-menu:
+
+A language menu leaves out a translation
+========================================
+
+The translation was published before translations named their default page.
+Publish it again; see :ref:`translations-language-menus`. A menu also leaves out
+a language whose translation of the page is not on the target.

@@ -141,7 +141,8 @@ final readonly class StructurePageMapper implements PageMapper
         }
         $namespace = (string)$this->targetRegistry->forSite($site)->idNamespace;
         $id = $this->idGenerator->forUid($namespace, 'pages', $pageUid);
-        $document = ['id' => $id, 'name' => (string)$page['title']];
+        // all translations of a page name the default page, also one made from another translation
+        $document = ['id' => $id, 'name' => (string)$page['title'], 'translationOf' => $this->idGenerator->forUid($namespace, 'pages', $defaultUid)];
         if ($defaultUid === $site->getRootPageId()) {
             $document['slug'] = $segment;
             $document['parent'] = $this->idGenerator->forUid($namespace, 'pages', $site->getRootPageId());
