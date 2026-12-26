@@ -212,7 +212,7 @@ final readonly class QueueSender
                 // a failed item does not fail the page sent with it, but it is reported
                 foreach (array_slice($outcomes, 0, -1) as $position => $outcome) {
                     if ($outcome !== null && !$outcome->isSuccess()) {
-                        $report->fail('item ' . $sourced[$position]->entry->id, $outcome->kind->value . ': ' . $outcome->message);
+                        $report->fail('item ' . $sourced[$position]->entry->id, $outcome->reason());
                     }
                 }
             }
@@ -229,7 +229,7 @@ final readonly class QueueSender
                 $report->queueSent++;
                 continue;
             }
-            $this->settle($entry, EntryState::Failed, $report, $failure !== null ? $failure->kind->value . ': ' . $failure->message : 'no result', true);
+            $this->settle($entry, EntryState::Failed, $report, $failure !== null ? $failure->reason() : 'no result', true);
         }
         $this->queue->mark($sent, EntryState::Sent, $this->now(), '', true);
 

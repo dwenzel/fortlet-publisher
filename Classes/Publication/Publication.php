@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Publication;
 
 use Dwenzel\FortletPublisher\Client\OutcomeKind;
+use Dwenzel\FortletPublisher\Client\Violation;
 
 /**
  * What is known locally about a record on one target: the last successful
@@ -12,6 +13,9 @@ use Dwenzel\FortletPublisher\Client\OutcomeKind;
  */
 final readonly class Publication
 {
+    /**
+     * @param list<Violation> $failureViolations the target's violations of the recorded failure
+     */
     public function __construct(
         public RecordReference $source,
         public string $site,
@@ -26,6 +30,7 @@ final readonly class Publication
         public ?\DateTimeImmutable $waitsUntil = null,
         public ?\DateTimeImmutable $confirmedAt = null,
         public int $uid = 0,
+        public array $failureViolations = [],
     ) {}
 
     /**

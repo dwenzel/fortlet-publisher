@@ -20,6 +20,14 @@ shows how many pages the job covers, and how many are left out and why.
 
     The dialog shows the size of the job before it is queued.
 
+The target only accepts a page whose page above is already there. When pages
+above the chosen page are not on the target yet, the dialog names them. Check
+:guilabel:`Also publish the … page(s) above` to include them in the job: they
+are sent first, from the top down. If one of them cannot be published, for
+example because it is hidden, the dialog gives the reason and offers nothing;
+change that page first. The dialog goes by what was published from this
+installation: a page published to the target in another way is not known.
+
 :guilabel:`Queue` does not send the pages at once. It adds a job to the queue,
 which is processed in the background, usually every few minutes. The pages are
 published as they are when they are sent, so changes made after queueing are
@@ -47,7 +55,10 @@ Admins see the jobs of all users. Its badge counts the pending jobs.
     The number at the toolbar item is the number of pending jobs.
 
 For each job it shows how many of its pages were sent, how many failed, how
-many were cancelled, and the failed pages with their reasons. Failed and
+many were cancelled, and the failed pages with their reasons. When the target
+rejected a page, the reason names the target's first three objections, each
+with the place in the data it concerns, for example
+`rejected: Invalid page [/parent: parent page is not stored]`. Failed and
 cancelled pages are not counted as sent. The list is refreshed every 10 seconds
 while a job is pending.
 

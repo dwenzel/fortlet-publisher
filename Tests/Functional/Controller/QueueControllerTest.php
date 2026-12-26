@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\Tests\Functional\Controller;
 
+use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Controller\QueueController;
+use Dwenzel\FortletPublisher\Publication\PublicationKind;
+use Dwenzel\FortletPublisher\Publication\PublicationRepository;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Queue\EntryState;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
@@ -93,6 +97,107 @@ final class QueueControllerTest extends FunctionalTestCase
         $jobs = $this->get(QueueRepository::class)->jobs(null, new \DateTimeImmutable('@0'));
         self::assertCount(1, $jobs);
         self::assertSame([500, 2, QueueAction::Publish, self::EDITOR, 4], [$jobs[0]->page, $jobs[0]->depth, $jobs[0]->action, $jobs[0]->user, $jobs[0]->total]);
+    }
+
+    private function published(int ...$uids): void
+    {
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('main')->get('preview');
+        self::assertNotNull($target);
+        foreach ($uids as $uid) {
+            $this->get(PublicationRepository::class)->recordSuccess(
+                new RecordReference('pages', $uid),
+                $target,
+                'id-' . $uid,
+                PublicationKind::Page,
+                'checksum',
+                new \DateTimeImmutable('@' . self::NOW),
+            );
+        }
+    }
+
+    #[Test]
+    public function countNamesThePagesAboveThatAreNotOnTheTarget(): void
+    {
+        [, $json] = $this->request(self::ADMIN, ['action' => 'count', 'page' => 504, 'target' => 'preview', 'kind' => 'publish']);
+
+        self::assertSame([
+            'note' => 'These pages above are not on Preview, so the target would reject the pages of the job:',
+            'pages' => [['title' => 'Offer', 'reason' => ''], ['title' => 'Services', 'reason' => ''], ['title' => 'Home', 'reason' => '']],
+            'include' => 'Also publish the 3 page(s) above, before the others',
+            'blocked' => '',
+        ], $json['above']);
+    }
+
+    #[Test]
+    public function pagesAboveEndAtTheFirstPageOnTheTarget(): void
+    {
+        $this->published(1, 500);
+
+        [, $json] = $this->request(self::ADMIN, ['action' => 'count', 'page' => 504, 'target' => 'preview', 'kind' => 'publish']);
+
+        self::assertIsArray($json['above']);
+        self::assertSame([['title' => 'Offer', 'reason' => '']], $json['above']['pages']);
+    }
+
+    #[Test]
+    public function foldersAboveAreSkipped(): void
+    {
+        $this->published(1);
+
+        [, $json] = $this->request(self::ADMIN, ['action' => 'count', 'page' => 508, 'target' => 'preview', 'kind' => 'publish']);
+
+        self::assertIsArray($json['above']);
+        self::assertSame([['title' => 'Services', 'reason' => '']], $json['above']['pages']);
+    }
+
+    #[Test]
+    public function noNoteWhenThePagesAboveAreOnTheTargetOrForRemoval(): void
+    {
+        $this->published(1, 500);
+
+        self::assertNull($this->request(self::ADMIN, ['action' => 'count', 'page' => 501, 'target' => 'preview', 'kind' => 'publish'])[1]['above']);
+        self::assertNull($this->request(self::ADMIN, ['action' => 'count', 'page' => 504, 'target' => 'preview', 'kind' => 'remove'])[1]['above']);
+    }
+
+    #[Test]
+    public function pageAboveThatCannotBePublishedIsNamedAndNothingIsOffered(): void
+    {
+        $this->published(1, 500);
+
+        [, $json] = $this->request(self::ADMIN, ['action' => 'count', 'page' => 505, 'target' => 'preview', 'kind' => 'publish']);
+
+        self::assertSame([
+            'note' => 'These pages above are not on Preview, so the target would reject the pages of the job:',
+            'pages' => [['title' => 'Archive', 'reason' => 'Hidden pages are not published.']],
+            'include' => '',
+            'blocked' => 'They cannot be published as they are. Change them first.',
+        ], $json['above']);
+    }
+
+    #[Test]
+    public function enqueueWithThePagesAboveSendsThemFirst(): void
+    {
+        $this->published(1);
+
+        [$status, $json] = $this->request(self::EDITOR, ['action' => 'enqueue', 'page' => 504, 'target' => 'preview', 'kind' => 'publish', 'depth' => 1, 'above' => '1']);
+
+        self::assertSame(200, $status, (string)json_encode($json));
+        $queued = $this->get(QueueRepository::class)->queued('main', 'preview');
+        self::assertSame([500 => -2, 501 => -1, 504 => 0, 507 => 1], array_column(array_map(
+            static fn($entry): array => ['page' => $entry->page, 'level' => $entry->level],
+            $queued,
+        ), 'level', 'page'));
+        self::assertSame([500, 501, 504, 507], array_map(static fn($entry): int => $entry->page, $queued), 'the farthest page above first');
+    }
+
+    #[Test]
+    public function pagesAboveThatCannotBePublishedAreNotIncluded(): void
+    {
+        $this->published(1, 500);
+
+        [$status] = $this->request(self::ADMIN, ['action' => 'enqueue', 'page' => 501, 'target' => 'preview', 'kind' => 'publish', 'depth' => 0, 'above' => '1']);
+        self::assertSame(400, $status, 'nothing above to include');
+        self::assertSame([], $this->get(QueueRepository::class)->jobs(null, new \DateTimeImmutable('@0')));
     }
 
     #[Test]

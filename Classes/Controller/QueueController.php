@@ -6,9 +6,11 @@ namespace Dwenzel\FortletPublisher\Controller;
 
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Queue\EntryState;
 use Dwenzel\FortletPublisher\Queue\JobList;
+use Dwenzel\FortletPublisher\Queue\PagesAbove;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\Subtree;
@@ -42,6 +44,7 @@ final readonly class QueueController
         private TargetRegistry $targetRegistry,
         private PublishPermission $permission,
         private SubtreeSelector $selector,
+        private PagesAbove $pagesAbove,
         private QueueRepository $queue,
         private JobList $jobList,
         private LanguageServiceFactory $languageServiceFactory,
@@ -92,7 +95,9 @@ final readonly class QueueController
         if (($body['action'] ?? null) === 'count') {
             $title = is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $pageUid;
 
-            return $this->count($language, $this->selector->select($pageUid, $action, $target->identifier, $user), $action, $title, $target);
+            $above = $action === QueueAction::Publish ? $this->pagesAbove->notOnTarget($pageUid, $target->identifier) : [];
+
+            return $this->count($language, $this->selector->select($pageUid, $action, $target->identifier, $user), $action, $title, $target, $above);
         }
         $depth = filter_var($body['depth'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 4]]);
         if (!is_int($depth)) {
@@ -101,6 +106,16 @@ final readonly class QueueController
         $pages = $this->selector->select($pageUid, $action, $target->identifier, $user, $depth)->pages($depth);
         if ($pages === []) {
             return $this->refuse($language, 'nothingToQueue', 400);
+        }
+        if ($action === QueueAction::Publish && filter_var($body['above'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $above = $this->pagesAbove->notOnTarget($pageUid, $target->identifier);
+            if (!self::includable($above)) {
+                return $this->refuse($language, 'pagesAbove', 400);
+            }
+            // sent before the page, the farthest first
+            foreach ($above as $index => $page) {
+                $pages[$page['uid']] = -1 - $index;
+            }
         }
         $this->queue->enqueue($target->siteIdentifier, $target->identifier, $pageUid, $depth, $action, self::userUid($user), $pages, $this->now());
 
@@ -111,7 +126,10 @@ final readonly class QueueController
         );
     }
 
-    private function count(LanguageService $language, Subtree $subtree, QueueAction $action, string $title, Target $target): ResponseInterface
+    /**
+     * @param list<array{uid: int, title: string, refusal: ?NotPublishable}> $above
+     */
+    private function count(LanguageService $language, Subtree $subtree, QueueAction $action, string $title, Target $target, array $above = []): ResponseInterface
     {
         $depths = [];
         foreach (Subtree::DEPTHS as $depth) {
@@ -143,7 +161,29 @@ final readonly class QueueController
                 'cancel' => $this->label($language, 'queue.dialog.cancel'),
             ],
             'depths' => $depths,
+            'above' => $above === [] ? null : [
+                'note' => $this->label($language, 'queue.dialog.above', [$target->label]),
+                'pages' => array_map(
+                    fn(array $page): array => [
+                        'title' => $page['title'],
+                        'reason' => $page['refusal'] === null ? '' : vsprintf($language->sL($page['refusal']->labelKey()), $page['refusal']->arguments),
+                    ],
+                    $above,
+                ),
+                'include' => self::includable($above) ? $this->label($language, 'queue.dialog.above.include', [count($above)]) : '',
+                'blocked' => self::includable($above) ? '' : $this->label($language, 'queue.dialog.above.blocked'),
+            ],
         ]);
+    }
+
+    /**
+     * Whether the pages above can be included in the job: there are some, and all can be published.
+     *
+     * @param list<array{uid: int, title: string, refusal: ?NotPublishable}> $above
+     */
+    private static function includable(array $above): bool
+    {
+        return $above !== [] && array_filter($above, static fn(array $page): bool => $page['refusal'] !== null) === [];
     }
 
     /**

@@ -43,6 +43,12 @@ The colour follows the most important state, in this order:
     message you were shown. When it was published before, the target keeps
     that earlier version.
 
+For a failed attempt, the text names the reason: the target's message and,
+when it rejected the page, its first three objections with the place in the
+data each concerns, for example
+`last attempt failed (rejected): Invalid page [/parent: parent page is not stored]`.
+The objections are kept until the page is published successfully.
+
 Pages without a bar were never published. The :guilabel:`Publish` button shows
 the same states in words.
 
