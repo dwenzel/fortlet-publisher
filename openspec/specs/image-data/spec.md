@@ -84,12 +84,17 @@ Every address of an image SHALL follow the way the target the data is sent to re
 - **THEN** each of its addresses has the form `/files/<digest>/<name>`
 
 ### Requirement: Files that are not scaled
-A vector image (SVG) SHALL be published with the address of the original file for every size, with the dimensions of the original. A file that is not an image SHALL give its address for every size and no width or height.
+A vector image (SVG) SHALL be produced for each size by TYPO3's image processing: its width and height fitted to the size in the original's aspect ratio, not larger than the original, and its address that of the original file unless a crop area applies. A file that is not an image SHALL give its address for every size and no width or height.
 
 #### Scenario: Logo as SVG
 - **GIVEN** the site's logo is an SVG file
 - **WHEN** it is mapped with the sizes `s` and `m`
 - **THEN** both sizes are the address of the SVG file
+
+#### Scenario: SVG fitted to a size
+- **GIVEN** an SVG of 200×50
+- **WHEN** it is mapped with a size of `maxWidth: 100` and `maxHeight: 20`
+- **THEN** that size has the width 80 and the height 20
 
 ### Requirement: Images wherever data is mapped
 The image converters SHALL work wherever data is mapped from a record: in pages, content elements, related records, and in data that an installation's own converters or shared document sources map from a record with the mapping's converters. The references SHALL be read from the record being mapped.
