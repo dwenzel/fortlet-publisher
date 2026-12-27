@@ -78,7 +78,8 @@ final readonly class PublishModuleController
             return $this->message($view, $language, 'module.noTarget');
         }
         if (!in_array($query->target, array_map(static fn(Target $target): string => $target->identifier, $targets), true)) {
-            $query = new ListQuery($defaultUid, $query->depth, $query->language, '', $query->states, $query->rowsPage);
+            // the filter always has a target: the first the user may publish to, unless chosen
+            $query = new ListQuery($defaultUid, $query->depth, $query->language, $targets[0]->identifier, $query->states, $query->rowsPage);
         }
         $result = $this->publishList->list($query, $user, $language);
 
@@ -109,7 +110,7 @@ final readonly class PublishModuleController
                 fn(ListState $state): array => [
                     'value' => $state->value,
                     'label' => $this->label($language, 'module.state.' . $state->value),
-                    'checked' => in_array($state, $query->states, true),
+                    'checked' => $query->states === [] || in_array($state, $query->states, true),
                 ],
                 ListState::cases(),
             ),
@@ -131,7 +132,7 @@ final readonly class PublishModuleController
             'rows' => $this->rows($result, $language),
             'total' => $result->total,
             'paging' => $this->paging($result, $defaultUid, $query),
-            'formAction' => (string)$this->uriBuilder->buildUriFromRoute(self::MODULE),
+            ...$this->form(),
             'queued' => array_sum(array_map(static fn(array $counts): int => $counts[ListState::Queued->value] ?? 0, $result->counts)),
         ]);
 
@@ -239,6 +240,21 @@ final readonly class PublishModuleController
         }
 
         return $rows;
+    }
+
+    /**
+     * The filter form is sent with GET, and a browser drops the query of a GET form's action.
+     * The query of the module's URI, with its route token, goes into hidden fields: without the
+     * token TYPO3 sends the request to the login, which loads the whole backend into the module.
+     *
+     * @return array{formAction: string, formFields: array<array-key, mixed>}
+     */
+    private function form(): array
+    {
+        $uri = $this->uriBuilder->buildUriFromRoute(self::MODULE);
+        parse_str($uri->getQuery(), $fields);
+
+        return ['formAction' => (string)$uri->withQuery(''), 'formFields' => $fields];
     }
 
     /**

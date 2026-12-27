@@ -53,9 +53,12 @@ final readonly class ListQuery
         );
     }
 
+    /**
+     * Whether the states narrow the list: none chosen or all chosen show every page.
+     */
     public function isFiltered(): bool
     {
-        return $this->target !== '' && $this->states !== [];
+        return $this->target !== '' && $this->states !== [] && count($this->states) < count(ListState::cases());
     }
 
     /**

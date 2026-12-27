@@ -63,8 +63,8 @@ To publish only the pages in certain states, for example everything edited or
 failed on Production:
 
 #.  Choose the target under :guilabel:`Filter by target`.
-#.  Check the states, for example :guilabel:`edited since publication` and
-    :guilabel:`failed`.
+#.  Check only the states you want, for example :guilabel:`edited since
+    publication` and :guilabel:`failed`, and uncheck the others.
 #.  Click :guilabel:`Show`. The table lists only these pages.
 #.  Click :guilabel:`Publish the listed pages` on the target's card.
 
@@ -78,8 +78,9 @@ confirm, so a page published by someone else in the meantime is not queued.
 The toolbar item :guilabel:`Fortlet publishing jobs` shows such a job as
 "Publish 6 chosen pages below …".
 
-The filter stays while you select other pages in the tree. Choose
-:guilabel:`No filter` to list all pages again.
+The filter stays while you select other pages in the tree. At first all states
+are checked and the list shows every page; check all states again to list all
+pages.
 
 While pages of the list are queued, the module reloads the list when the job has
 been sent.
