@@ -4,7 +4,7 @@ Editors can publish a page, or a page with its subpages, from the page tree, its
 
 ## What Changes
 
-- A new backend module "Fortlet" in the Web group, with the page tree as navigation, like the page and list modules.
+- A new backend module "Publish" (German "Veröffentlichen") in the Web group, with the page tree as navigation, like the page and list modules.
 - For the page selected in the tree, the module lists the page and its subpages down to a chosen depth (1, 2, 3 or 4 levels, or all levels), in the default language or one language of the site, paged.
 - Each row shows the page's state on each target the editor may publish to, as the page tree indicator derives it: not published, published, edited since, failed (with the reason), queued for publication or removal, waiting for the start time. It also shows when the page was last published there.
 - Above the list, counts per target for the listed subtree: how many pages are in each state.

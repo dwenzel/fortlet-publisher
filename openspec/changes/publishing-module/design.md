@@ -27,7 +27,7 @@ The module adds a view over these, not a second way of publishing.
 ## Decisions
 
 ### Module registration
-`Configuration/Backend/Modules.php` registers `web_fortlet` in the `web` group with `navigationComponent` `@typo3/backend/tree/page-tree-element`, `access` `user`, and a route to one controller action. Module access is then granted per backend group in the usual way; in addition the module shows nothing to users who may publish to no target. Both TYPO3 13.4 and 14 accept this registration. Rendering uses `ModuleTemplateFactory` and a Fluid template, as core modules do, so the docheader and the language menu behave like in the page module.
+`Configuration/Backend/Modules.php` registers `web_fortletpublisher`, labelled "Publish" ("Veröffentlichen" in German), in the `web` group with `navigationComponent` `@typo3/backend/tree/page-tree-element`, `access` `user`, and a route to one controller action. Module access is then granted per backend group in the usual way; in addition the module shows nothing to users who may publish to no target. Both TYPO3 13.4 and 14 accept this registration. Rendering uses `ModuleTemplateFactory` and a Fluid template, as core modules do, so the docheader and the language menu behave like in the page module.
 
 Alternative: an Extbase module. Not chosen: the extension has no Extbase parts, and a plain controller keeps routing and access checks in one place.
 

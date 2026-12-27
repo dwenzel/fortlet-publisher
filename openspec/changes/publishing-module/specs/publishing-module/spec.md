@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Backend module with the page tree
-The extension SHALL provide a backend module "Fortlet" in the Web group that shows the page tree as navigation. The module SHALL be available to admins and to backend users whose groups grant access to it, and only to users who may publish to at least one target. It SHALL act on the page selected in the page tree. When no page is selected, or the selected page belongs to no site with a usable target the user may publish to, the module SHALL say so and show no list.
+The extension SHALL provide a backend module "Publish" in the Web group that shows the page tree as navigation. The module SHALL be available to admins and to backend users whose groups grant access to it, and only to users who may publish to at least one target. It SHALL act on the page selected in the page tree. When no page is selected, or the selected page belongs to no site with a usable target the user may publish to, the module SHALL say so and show no list.
 
 #### Scenario: Editor opens the module
 - **GIVEN** an editor whose group grants the module and the permission to publish to Preview

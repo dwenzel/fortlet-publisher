@@ -18,7 +18,7 @@
 
 ## 4. Module
 
-- [ ] 4.1 Register the module `web_fortlet` with the page tree as navigation; module icon; labels in English and German.
+- [ ] 4.1 Register the module `web_fortletpublisher`, labelled "Publish" ("Veröffentlichen" in German), with the page tree as navigation; module icon; labels in English and German.
 - [ ] 4.2 Controller and Fluid template: messages for no page and no target, depth and language choice, counts, filter, table with state per target and time of last publication, paging.
 - [ ] 4.3 JavaScript: open the depth dialog for publish and remove with subpages; dialog for "Publish the listed pages"; reload after actions and while rows are queued.
 - [ ] 4.4 Functional tests for the controller: access, targets shown per permission, rows and counts rendered.
