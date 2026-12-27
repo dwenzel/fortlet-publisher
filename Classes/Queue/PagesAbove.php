@@ -43,7 +43,8 @@ final readonly class PagesAbove
     public function notOnTarget(int $pageUid, string $targetIdentifier): array
     {
         try {
-            $rootPageId = $this->siteFinder->getSiteByPageId($pageUid)->getRootPageId();
+            // through the default page: the translation of the root page lies outside the root line
+            $rootPageId = $this->siteFinder->getSiteByPageId($this->language($pageUid)[0])->getRootPageId();
         } catch (SiteNotFoundException) {
             return [];
         }

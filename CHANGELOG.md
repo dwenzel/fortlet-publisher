@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Publishing or removing with subpages from the translation of a site's root page (the start page of a language) was refused with "The site of this page has no usable target". The queue now finds the site through the default page, as single-page publishing does; the job covers the translations of the subtree in that language.
 - Backend module "Publish" (Web): the page selected in the page tree with its subpages, their state on each target and counts per state, a filter by target and state, publishing and removing with subpages, and "Publish the listed pages", which queues one job with exactly the pages the filter lists. Reads the publication records only; actions go through the queue. Needs a database schema update (new field `selection` on publishing jobs).
 - Page translations send `translationOf`, the id of their page in the default language (the start page of a language names the root page), so that targets group a page with its translations for language menus. Translations already on a target get it when they are published again.
 - Formatted values in the language of the record: the converter `date` takes an ICU date pattern (`pattern`, also one per language), and the new converter `fileSize` gives sizes such as `514.45 KB`. Mapping a field twice sends raw and formatted values side by side.
