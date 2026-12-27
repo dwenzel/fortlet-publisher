@@ -49,12 +49,12 @@ final class RecordContextMenuProvider extends AbstractProvider
         foreach ($this->permittedTargets() as $target) {
             $children[self::PUBLISH . $target->identifier] = [
                 'label' => $this->label('contextMenu.publish', $target->label),
-                'iconIdentifier' => 'actions-upload',
+                'iconIdentifier' => 'actions-cloud-upload',
                 'callbackAction' => 'publishRecord',
             ];
             $children[self::REMOVE . $target->identifier] = [
                 'label' => $this->label('contextMenu.remove', $target->label),
-                'iconIdentifier' => 'actions-delete',
+                'iconIdentifier' => 'actions-cloud-slash',
                 'callbackAction' => 'removeRecord',
             ];
         }
@@ -64,7 +64,7 @@ final class RecordContextMenuProvider extends AbstractProvider
             'fortlet' => [
                 'type' => 'submenu',
                 'label' => self::LANGUAGE_FILE . ':contextMenu.submenu',
-                'iconIdentifier' => 'actions-upload',
+                'iconIdentifier' => 'actions-cloud-upload',
                 'callbackAction' => 'openSubmenu',
                 'childItems' => $children,
             ],

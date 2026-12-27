@@ -307,7 +307,7 @@ final readonly class PublishModuleController
         $icons = [['icon' => $icon, 'tone' => $tone, 'text' => $text]];
         if ($status?->queued !== null) {
             $icons[] = [
-                'icon' => $status->queued === QueueAction::Remove ? 'actions-cloud-slash' : 'actions-cloud-upload',
+                'icon' => $status->queued === QueueAction::Remove ? 'actions-arrow-down-alt' : 'actions-arrow-up-alt',
                 'tone' => 'text-info',
                 'text' => $this->label($language, 'state.queued.' . $status->queued->value),
             ];

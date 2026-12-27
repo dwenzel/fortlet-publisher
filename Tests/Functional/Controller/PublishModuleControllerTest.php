@@ -283,7 +283,7 @@ final class PublishModuleControllerTest extends FunctionalTestCase
         self::assertStringContainsString('data-fortlet-page-action="remove" data-page="501" data-target="preview" title="Unpublish from Preview" aria-label="Unpublish from Preview"', $rows[501]);
         self::assertStringContainsString('data-fortlet-page-action="publish" data-page="500" data-target="preview" title="Publish to Preview" aria-label="Publish to Preview"', $rows[500], 'edited: both');
         self::assertStringContainsString('data-fortlet-page-action="remove" data-page="500"', $rows[500]);
-        self::assertStringContainsString('data-identifier="actions-download"', $rows[500], 'unpublishing does not look like deleting');
+        self::assertStringContainsString('data-identifier="actions-cloud-slash"', $rows[500], 'unpublishing does not look like deleting');
         self::assertStringContainsString('<span class="text-warning me-1" title="edited since publication">', $rows[500]);
         self::assertMatchesRegularExpression('#<button type="button" class="btn btn-default opacity-50" aria-disabled="true" title="([^"]+)" aria-label="\1" data-fortlet-page-refused>#', $rows[502], 'hidden and edited: publish shown, deactivated, with the reason');
         self::assertStringNotContainsString('data-fortlet-page-action="publish" data-page="502"', $rows[502]);

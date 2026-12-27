@@ -140,13 +140,13 @@
                                                 <f:if condition="{row.refusal}">
                                                     <f:then>
                                                         <button type="button" class="btn btn-default opacity-50" aria-disabled="true" title="{row.refusal}" aria-label="{row.refusal}" data-fortlet-page-refused>
-                                                            <core:icon identifier="actions-upload" size="small" />
+                                                            <core:icon identifier="actions-cloud-upload" size="small" />
                                                         </button>
                                                     </f:then>
                                                     <f:else>
                                                         <f:variable name="text"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.row.publish" arguments="{0: actionTarget}" /></f:variable>
                                                         <button type="button" class="btn btn-default" data-fortlet-page-action="publish" data-page="{row.uid}" data-target="{query.target}" title="{text}" aria-label="{text}">
-                                                            <core:icon identifier="actions-upload" size="small" />
+                                                            <core:icon identifier="actions-cloud-upload" size="small" />
                                                         </button>
                                                     </f:else>
                                                 </f:if>
@@ -159,7 +159,7 @@
                                                     data-confirm-blocked="{row.confirm.blocked}"
                                                     data-confirm-ok="{row.confirm.ok}"
                                                     data-confirm-cancel="{row.confirm.cancel}">
-                                                    <core:icon identifier="actions-download" size="small" />
+                                                    <core:icon identifier="actions-cloud-slash" size="small" />
                                                 </button>
                                             </f:if>
                                         </div>

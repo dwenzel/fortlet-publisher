@@ -7,6 +7,7 @@
 - [x] 1.5 On TYPO3 14, use `setPageBreadcrumb()` and `checkRecordEditAccess()`; verify that the 14.3 test run shows no deprecation from the module.
 
 - [x] 1.6 After the first preview: unpublish icon `actions-download` in place of the trash bin, the state checkboxes in their own row below the selections, the table shows "Status" and "Published" for the filter's target only, the cards keep the counts per target; verify in the controller test.
+- [x] 1.7 After the second preview: the cloud pair (`actions-cloud-upload` / `actions-cloud-slash`) for publishing and unpublishing in the module, the context menus and the edit form; queued states as blue arrows; the context menu group "Publish"; verify in the controller test.
 
 ## 2. Checks
 

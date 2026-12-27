@@ -98,7 +98,7 @@ final readonly class PublishButtons
         $buttons = [];
         $hasSubpages = $this->subtrees->hasSubpages($pageUid);
         if ($this->pageMapper->isPublishable($pageUid)) {
-            $publish = $this->button($language, 'publish', 'actions-upload');
+            $publish = $this->button($language, 'publish', 'actions-cloud-upload');
             foreach ($targets as $target) {
                 $state = $states[$target->identifier] ?? null;
                 $text = $this->labels->state($language, $state->state ?? TargetState::NotPublished, $state);
@@ -135,7 +135,7 @@ final readonly class PublishButtons
             fn(Target $target): bool => $this->subtrees->select($pageUid, QueueAction::Remove, $target->identifier, $user)->pages !== [],
         ) : [];
         if ($published !== [] || $withSubpages !== []) {
-            $unpublish = $this->button($language, 'unpublish', 'actions-delete');
+            $unpublish = $this->button($language, 'unpublish', 'actions-cloud-slash');
             foreach ($published as $target) {
                 $unpublish->addItem($this->item($language, $pageUid, $target, 'remove', $target->label));
             }

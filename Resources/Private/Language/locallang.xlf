@@ -178,7 +178,7 @@
 				<source>You may not publish to %s.</source>
 			</trans-unit>
 			<trans-unit id="contextMenu.submenu" resname="contextMenu.submenu">
-				<source>Fortlet</source>
+				<source>Publish</source>
 			</trans-unit>
 			<trans-unit id="contextMenu.publish" resname="contextMenu.publish">
 				<source>Publish to %s</source>

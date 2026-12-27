@@ -65,7 +65,7 @@ a card per target counts the listed pages in each state:
         -   red circle with an exclamation mark
         -   The last attempt failed; pointing at the icon gives the reason.
     *   -   queued
-        -   blue cloud with an arrow up (publish) or crossed out (remove)
+        -   blue arrow up (publish) or down (remove)
         -   A job will publish or remove the page with the next run.
     *   -   waiting for the start time
         -   blue clock

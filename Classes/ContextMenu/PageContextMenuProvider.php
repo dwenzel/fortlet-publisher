@@ -76,33 +76,33 @@ final class PageContextMenuProvider extends AbstractProvider
             if ($publishable) {
                 $children[self::PUBLISH . $target->identifier] = [
                     'label' => $this->label('contextMenu.publish', $target->label),
-                    'iconIdentifier' => 'actions-upload',
+                    'iconIdentifier' => 'actions-cloud-upload',
                     'callbackAction' => 'publishPage',
                 ];
             }
             if ($publishable && $this->language() === 0 && array_intersect($translated, array_diff($target->languages, [0])) !== []) {
                 $children[self::PUBLISH_TRANSLATIONS . $target->identifier] = [
                     'label' => $this->label('contextMenu.publishTranslations', $target->label),
-                    'iconIdentifier' => 'actions-upload',
+                    'iconIdentifier' => 'actions-cloud-upload',
                     'callbackAction' => 'publishPage',
                 ];
             }
             if ($publishable && $hasSubpages) {
                 $children[self::PUBLISH_TREE . $target->identifier] = [
                     'label' => $this->label('contextMenu.publishTree', $target->label),
-                    'iconIdentifier' => 'actions-upload',
+                    'iconIdentifier' => 'actions-cloud-upload',
                     'callbackAction' => 'publishTree',
                 ];
             }
             $children[self::REMOVE . $target->identifier] = [
                 'label' => $this->label('contextMenu.remove', $target->label),
-                'iconIdentifier' => 'actions-delete',
+                'iconIdentifier' => 'actions-cloud-slash',
                 'callbackAction' => 'removePage',
             ];
             if ($hasSubpages && $this->subtrees->select($this->pageUid(), QueueAction::Remove, $target->identifier, $this->backendUser)->pages !== []) {
                 $children[self::REMOVE_TREE . $target->identifier] = [
                     'label' => $this->label('contextMenu.removeTree', $target->label),
-                    'iconIdentifier' => 'actions-delete',
+                    'iconIdentifier' => 'actions-cloud-slash',
                     'callbackAction' => 'removeTree',
                 ];
             }
@@ -120,7 +120,7 @@ final class PageContextMenuProvider extends AbstractProvider
             'fortlet' => [
                 'type' => 'submenu',
                 'label' => self::LANGUAGE_FILE . ':contextMenu.submenu',
-                'iconIdentifier' => 'actions-upload',
+                'iconIdentifier' => 'actions-cloud-upload',
                 'callbackAction' => 'openSubmenu',
                 'childItems' => $children,
             ],
