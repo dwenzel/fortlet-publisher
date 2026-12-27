@@ -73,3 +73,6 @@ count. Records that are published on their own have :ref:`their own state
 
 Nothing is sent when a page is marked as edited. You decide when to publish it
 again.
+
+The :ref:`Publish module <publish-module>` shows the state of a whole branch at
+once, with counts per target.

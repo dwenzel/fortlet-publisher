@@ -51,10 +51,14 @@ final readonly class JobList
             $failures = $job->count(EntryState::Failed) > 0 ? $this->queue->failures($job->uid) : [];
             $list[] = [
                 'uid' => $job->uid,
-                'title' => $this->label($language, 'queue.job.' . $job->action->value, [self::title($job->page), $target]),
-                'depth' => $job->depth === 0
-                    ? $this->label($language, 'queue.depth.all')
-                    : $this->label($language, 'queue.depth.levels', [$job->depth]),
+                'title' => $job->selection
+                    ? $this->label($language, 'queue.job.chosen.' . $job->action->value, [$job->total, self::title($job->page), $target])
+                    : $this->label($language, 'queue.job.' . $job->action->value, [self::title($job->page), $target]),
+                'depth' => match (true) {
+                    $job->selection => $this->label($language, 'queue.depth.chosen'),
+                    $job->depth === 0 => $this->label($language, 'queue.depth.all'),
+                    default => $this->label($language, 'queue.depth.levels', [$job->depth]),
+                },
                 'progress' => $this->label($language, 'queue.progress', [$sent, $job->total]),
                 'details' => $details,
                 'state' => $this->label($language, 'queue.state.' . match (true) {

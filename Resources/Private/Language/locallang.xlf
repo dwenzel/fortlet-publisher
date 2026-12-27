@@ -366,6 +366,9 @@
 			<trans-unit id="refused.nothingToQueue" resname="refused.nothingToQueue">
 				<source>There is no page to queue at this depth.</source>
 			</trans-unit>
+			<trans-unit id="refused.nothingListed" resname="refused.nothingListed">
+				<source>None of the listed pages can be published.</source>
+			</trans-unit>
 			<trans-unit id="refused.unknownJob" resname="refused.unknownJob">
 				<source>The job does not exist (any more).</source>
 			</trans-unit>
@@ -377,6 +380,15 @@
 			</trans-unit>
 			<trans-unit id="queue.job.remove" resname="queue.job.remove">
 				<source>Remove "%1$s" from %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.job.chosen.publish" resname="queue.job.chosen.publish">
+				<source>Publish %1$d chosen pages below "%2$s" to %3$s</source>
+			</trans-unit>
+			<trans-unit id="queue.job.chosen.remove" resname="queue.job.chosen.remove">
+				<source>Remove %1$d chosen pages below "%2$s" from %3$s</source>
+			</trans-unit>
+			<trans-unit id="queue.depth.chosen" resname="queue.depth.chosen">
+				<source>chosen pages</source>
 			</trans-unit>
 			<trans-unit id="queue.depth.all" resname="queue.depth.all">
 				<source>all levels</source>
@@ -419,6 +431,15 @@
 			</trans-unit>
 			<trans-unit id="queue.dialog.title.remove" resname="queue.dialog.title.remove">
 				<source>Remove "%1$s" with subpages from %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.title.listed" resname="queue.dialog.title.listed">
+				<source>Publish the listed pages below "%1$s" to %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.listed" resname="queue.dialog.listed">
+				<source>The filter lists %d page(s).</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.listed.queued" resname="queue.dialog.listed.queued">
+				<source>To be queued</source>
 			</trans-unit>
 			<trans-unit id="queue.dialog.depth" resname="queue.dialog.depth">
 				<source>Depth below the page</source>
@@ -464,6 +485,81 @@
 			</trans-unit>
 			<trans-unit id="state.queued.remove" resname="state.queued.remove">
 				<source>queued for removal</source>
+			</trans-unit>
+			<trans-unit id="module.title" resname="module.title">
+				<source>Publish</source>
+			</trans-unit>
+			<trans-unit id="module.noPage" resname="module.noPage">
+				<source>Select a page in the page tree.</source>
+			</trans-unit>
+			<trans-unit id="module.noTarget" resname="module.noTarget">
+				<source>The site of this page has no Fortlet target you may publish to in this language.</source>
+			</trans-unit>
+			<trans-unit id="module.depth" resname="module.depth">
+				<source>Depth below the page</source>
+			</trans-unit>
+			<trans-unit id="module.language" resname="module.language">
+				<source>Language</source>
+			</trans-unit>
+			<trans-unit id="module.filter.target" resname="module.filter.target">
+				<source>Filter by target</source>
+			</trans-unit>
+			<trans-unit id="module.filter.none" resname="module.filter.none">
+				<source>No filter</source>
+			</trans-unit>
+			<trans-unit id="module.filter.states" resname="module.filter.states">
+				<source>States</source>
+			</trans-unit>
+			<trans-unit id="module.filter.apply" resname="module.filter.apply">
+				<source>Show</source>
+			</trans-unit>
+			<trans-unit id="module.state.notPublished" resname="module.state.notPublished">
+				<source>not published</source>
+			</trans-unit>
+			<trans-unit id="module.state.published" resname="module.state.published">
+				<source>published</source>
+			</trans-unit>
+			<trans-unit id="module.state.edited" resname="module.state.edited">
+				<source>edited since publication</source>
+			</trans-unit>
+			<trans-unit id="module.state.failed" resname="module.state.failed">
+				<source>failed</source>
+			</trans-unit>
+			<trans-unit id="module.state.queued" resname="module.state.queued">
+				<source>queued</source>
+			</trans-unit>
+			<trans-unit id="module.state.waiting" resname="module.state.waiting">
+				<source>waiting for the start time</source>
+			</trans-unit>
+			<trans-unit id="module.action.publish" resname="module.action.publish">
+				<source>Publish with subpages</source>
+			</trans-unit>
+			<trans-unit id="module.action.remove" resname="module.action.remove">
+				<source>Remove with subpages</source>
+			</trans-unit>
+			<trans-unit id="module.action.listed" resname="module.action.listed">
+				<source>Publish the listed pages</source>
+			</trans-unit>
+			<trans-unit id="module.column.page" resname="module.column.page">
+				<source>Page</source>
+			</trans-unit>
+			<trans-unit id="module.hidden" resname="module.hidden">
+				<source>hidden</source>
+			</trans-unit>
+			<trans-unit id="module.publishedAt" resname="module.publishedAt">
+				<source>published %s</source>
+			</trans-unit>
+			<trans-unit id="module.paging" resname="module.paging">
+				<source>Page %1$d of %2$d, %3$d pages listed</source>
+			</trans-unit>
+			<trans-unit id="module.paging.previous" resname="module.paging.previous">
+				<source>Previous</source>
+			</trans-unit>
+			<trans-unit id="module.paging.next" resname="module.paging.next">
+				<source>Next</source>
+			</trans-unit>
+			<trans-unit id="module.noRows" resname="module.noRows">
+				<source>No page is listed. Choose another depth or filter.</source>
 			</trans-unit>
 		</body>
 	</file>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+	<file source-language="en" datatype="plaintext" original="EXT:fortlet_publisher/Resources/Private/Language/locallang_mod.xlf" product-name="fortlet_publisher">
+		<header/>
+		<body>
+			<trans-unit id="mlang_tabs_tab" resname="mlang_tabs_tab">
+				<source>Publish</source>
+			</trans-unit>
+			<trans-unit id="mlang_labels_tablabel" resname="mlang_labels_tablabel">
+				<source>Publishing state of pages on the Fortlet targets</source>
+			</trans-unit>
+			<trans-unit id="mlang_labels_tabdescr" resname="mlang_labels_tabdescr">
+				<source>Lists a page and its subpages with their state on each Fortlet target, and publishes or removes them, all of them or those in chosen states, through the publishing queue.</source>
+			</trans-unit>
+		</body>
+	</file>
+</xliff>

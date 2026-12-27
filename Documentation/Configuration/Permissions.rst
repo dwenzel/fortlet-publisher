@@ -24,3 +24,8 @@ the target's identifier, granted through a backend user group:
 The permission applies to every site with a target of that identifier. Which
 pages a user can reach still follows from the page mounts and page permissions.
 Only usable targets are offered in the list.
+
+The module :guilabel:`Web > Publish` (see :ref:`publish-module`) is granted to
+a group like other modules: under :guilabel:`Modules`, select
+:guilabel:`Web > Publish`. It shows a user only the targets they may publish
+to; a user without any is told so.

@@ -33,6 +33,7 @@ final readonly class QueueRepository
      * @param int $depth levels below the page; 0 for all levels
      * @param array<int, int> $pages level below the job's page (negative above it), by page uid
      * @param string $reason why the entries were queued without an editor asking, as `moved`
+     * @param bool $selection whether the pages were chosen below the page instead of being the page with its subpages
      * @return int the job's uid
      */
     public function enqueue(
@@ -45,6 +46,7 @@ final readonly class QueueRepository
         array $pages,
         \DateTimeImmutable $at,
         string $reason = '',
+        bool $selection = false,
     ): int {
         $time = $at->getTimestamp();
         $this->cancelQueued($site, $target, array_keys($pages), $time);
@@ -60,6 +62,7 @@ final readonly class QueueRepository
             'created_at' => $time,
             'total' => count($pages),
             'finished_at' => $pages === [] ? $time : 0,
+            'selection' => $selection ? 1 : 0,
         ]);
         $job = (int)$jobs->lastInsertId();
 
@@ -398,6 +401,7 @@ final readonly class QueueRepository
             self::time($row['cancelled_at'] ?? 0),
             (int)self::scalar($row['total'] ?? 0),
             $counts,
+            (int)self::scalar($row['selection'] ?? 0) === 1,
         );
     }
 

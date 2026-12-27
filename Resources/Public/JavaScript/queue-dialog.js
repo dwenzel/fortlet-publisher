@@ -42,22 +42,29 @@ export const queueChanged = () => {
   top.document.dispatchEvent(new CustomEvent('typo3:pagetree:refresh'));
 };
 
+let opening = false;
+
 /**
  * @param {number|string} page uid of the page
  * @param {string} target identifier of the target
  * @param {string} kind "publish" or "remove"
+ * @param {object} options `depth`: the depth to preselect; `listed`: the publishing module's
+ *   filter (`depth`, `language`, `states`), to queue exactly the pages it lists instead of the
+ *   page with its subpages
  */
-let opening = false;
-
-export const openQueueDialog = async (page, target, kind) => {
+export const openQueueDialog = async (page, target, kind, options = {}) => {
   // Counting a large tree takes a moment; a second click must not open a second dialog.
   if (opening) {
     return;
   }
   opening = true;
+  const listed = options.listed ?? null;
+  const request = listed
+    ? { action: 'countListed', page, target, depth: listed.depth, language: listed.language, states: listed.states }
+    : { action: 'count', page, target, kind };
   let counted;
   try {
-    counted = await post({ action: 'count', page, target, kind });
+    counted = await post(request);
   } finally {
     opening = false;
   }
@@ -73,12 +80,19 @@ export const openQueueDialog = async (page, target, kind) => {
   select.id = 'fortlet-queue-depth';
   const label = element('label', 'form-label', labels.depth);
   label.htmlFor = select.id;
-  depths.forEach((option, index) => {
+  const preselected = options.depth !== undefined && depths.some((option) => String(option.depth) === String(options.depth))
+    ? String(options.depth)
+    : String(depths[depths.length - 1].depth);
+  depths.forEach((option) => {
     const entry = element('option', '', option.label + ' (' + option.summary + ')');
     entry.value = String(option.depth);
-    entry.selected = index === depths.length - 1;
+    entry.selected = entry.value === preselected;
     select.append(entry);
   });
+  if (listed) {
+    // one choice only: the listed pages
+    select.disabled = true;
+  }
   field.append(label, select);
   const leftOut = element('div', 'mt-3');
   content.append(field, leftOut);
@@ -136,7 +150,9 @@ export const openQueueDialog = async (page, target, kind) => {
         name: 'queue',
         trigger: async (event, modal) => {
           modal.hideModal();
-          const body = { action: 'enqueue', page, target, kind, depth: select.value };
+          const body = listed
+            ? { action: 'enqueueListed', page, target, depth: listed.depth, language: listed.language, states: listed.states }
+            : { action: 'enqueue', page, target, kind, depth: select.value };
           if (includeAbove && includeAbove.checked) {
             body.above = '1';
           }

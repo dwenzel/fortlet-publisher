@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Queue;
 
 use Doctrine\DBAL\ArrayParameterType;
+use Dwenzel\FortletPublisher\Mapping\PageChain;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
@@ -53,6 +54,80 @@ final readonly class SubtreeSelector
         }
 
         return $action === QueueAction::Publish ? $this->publishable($levels) : $this->onTarget($levels, $targetIdentifier);
+    }
+
+    /**
+     * The page and the pages below it down to a depth that the user may show, in the order of
+     * the page tree, for a list: pages of types that are never published are left out, the pages
+     * below them are not. In a language other than the default, the translations of these pages
+     * in that language, at the place of their default pages; pages without one are left out.
+     *
+     * @param int $pageUid the page in the default language
+     * @param int $depth levels below the page; 0 for all levels
+     * @return list<array{uid: int, default: int, level: int, title: string, hidden: bool}>
+     */
+    public function tree(int $pageUid, BackendUserAuthentication $user, int $depth, int $language = 0): array
+    {
+        if (!$user->isAdmin() && $user->isInWebMount($pageUid) === null) {
+            return [];
+        }
+        $rows = $this->rows([$pageUid]);
+        if (!isset($rows[$pageUid]) || $this->visible([$pageUid], $user) === []) {
+            return [];
+        }
+        $children = [];
+        $current = [$pageUid];
+        for ($level = 1; $current !== [] && ($depth === 0 || $level <= $depth); $level++) {
+            $below = $this->rows($this->children($current));
+            $visible = $this->visible(array_keys($below), $user);
+            foreach ($visible as $uid) {
+                $children[$below[$uid]['pid']][] = $uid;
+                $rows[$uid] = $below[$uid];
+            }
+            $current = $visible;
+        }
+        $ordered = [];
+        $stack = [[$pageUid, 0]];
+        while ($stack !== []) {
+            [$uid, $level] = array_pop($stack);
+            $ordered[$uid] = $level;
+            foreach (array_reverse($children[$uid] ?? []) as $child) {
+                $stack[] = [$child, $level + 1];
+            }
+        }
+        $ordered = array_filter(
+            $ordered,
+            static fn(int $uid): bool => !in_array($rows[$uid]['doktype'], PageChain::NOT_PUBLISHED_TYPES, true),
+            ARRAY_FILTER_USE_KEY,
+        );
+        if ($language === 0) {
+            $list = [];
+            foreach ($ordered as $uid => $level) {
+                $list[] = ['uid' => $uid, 'default' => $uid, 'level' => $level, 'title' => $rows[$uid]['title'], 'hidden' => $rows[$uid]['hidden']];
+            }
+
+            return $list;
+        }
+        $translations = $this->translationRows(array_keys($ordered), $language);
+        $list = [];
+        foreach ($ordered as $uid => $level) {
+            $translation = $translations[$uid] ?? null;
+            if ($translation !== null) {
+                $list[] = ['uid' => $translation['uid'], 'default' => $uid, 'level' => $level, 'title' => $translation['title'], 'hidden' => $translation['hidden']];
+            }
+        }
+
+        return $list;
+    }
+
+    /**
+     * Splits pages into those that can be offered for publishing and those left out with the reason.
+     *
+     * @param array<int, int> $levels level by page uid
+     */
+    public function offerable(array $levels): Subtree
+    {
+        return $this->publishable($levels);
     }
 
     /**
@@ -210,6 +285,75 @@ final readonly class SubtreeSelector
         }
 
         return $children;
+    }
+
+    /**
+     * Uid, parent, title, type and hidden flag of pages, live and not deleted.
+     *
+     * @param list<int> $uids
+     * @return array<int, array{pid: int, title: string, doktype: int, hidden: bool}>
+     */
+    private function rows(array $uids): array
+    {
+        $rows = [];
+        foreach (array_chunk($uids, 500) as $chunk) {
+            $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+            $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+            $result = $queryBuilder
+                ->select('uid', 'pid', 'title', 'doktype', 'hidden')
+                ->from('pages')
+                ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)))
+                ->executeQuery();
+            while ($row = $result->fetchAssociative()) {
+                $rows[self::int($row['uid'] ?? null)] = [
+                    'pid' => self::int($row['pid'] ?? null),
+                    'title' => is_scalar($row['title'] ?? null) ? (string)$row['title'] : '',
+                    'doktype' => self::int($row['doktype'] ?? null),
+                    'hidden' => self::int($row['hidden'] ?? null) === 1,
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Translations of pages in one language, by default page uid.
+     *
+     * @param list<int> $defaults
+     * @return array<int, array{uid: int, title: string, hidden: bool}>
+     */
+    private function translationRows(array $defaults, int $language): array
+    {
+        $translations = [];
+        foreach (array_chunk($defaults, 500) as $chunk) {
+            $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+            $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+            $expr = $queryBuilder->expr();
+            $result = $queryBuilder
+                ->select('uid', 'l10n_parent', 'title', 'hidden')
+                ->from('pages')
+                ->where(
+                    $expr->in('l10n_parent', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                    $expr->eq('sys_language_uid', $queryBuilder->createNamedParameter($language, \Doctrine\DBAL\ParameterType::INTEGER)),
+                    $expr->eq('t3ver_wsid', 0),
+                )
+                ->executeQuery();
+            while ($row = $result->fetchAssociative()) {
+                $translations[self::int($row['l10n_parent'] ?? null)] = [
+                    'uid' => self::int($row['uid'] ?? null),
+                    'title' => is_scalar($row['title'] ?? null) ? (string)$row['title'] : '',
+                    'hidden' => self::int($row['hidden'] ?? null) === 1,
+                ];
+            }
+        }
+
+        return $translations;
+    }
+
+    private static function int(mixed $value): int
+    {
+        return is_numeric($value) ? (int)$value : 0;
     }
 
     /**
