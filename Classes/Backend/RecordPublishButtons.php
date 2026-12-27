@@ -103,7 +103,7 @@ final readonly class RecordPublishButtons
             $states[$state->publication->target] = $state;
         }
 
-        $publish = $this->button($language, 'publish', 'actions-upload');
+        $publish = $this->button($language, 'publish', 'actions-cloud-upload');
         foreach ($targets as $target) {
             $state = $states[$target->identifier] ?? null;
             $text = $this->labels->state($language, $state->state ?? TargetState::NotPublished, $state);
@@ -113,7 +113,7 @@ final readonly class RecordPublishButtons
 
         $published = array_filter($targets, static fn(Target $target): bool => ($states[$target->identifier] ?? null)?->isOnTarget() ?? false);
         if ($published !== []) {
-            $unpublish = $this->button($language, 'unpublish', 'actions-delete');
+            $unpublish = $this->button($language, 'unpublish', 'actions-cloud-slash');
             foreach ($published as $target) {
                 $unpublish->addItem($this->item($language, $table, $uid, $target, 'remove', $target->label));
             }

@@ -6,11 +6,14 @@ namespace Dwenzel\FortletPublisher\Module;
 
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Queue\SubtreeSelector;
 use Dwenzel\FortletPublisher\Status\PageStatus;
 use Dwenzel\FortletPublisher\Status\PageStatuses;
+use Dwenzel\FortletPublisher\Status\TargetState;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Localization\LanguageService;
@@ -30,6 +33,7 @@ final readonly class PublishList
         private PublishPermission $permission,
         private SiteFinder $siteFinder,
         private PublicationRepository $publications,
+        private PageMapper $pageMapper,
     ) {}
 
     /**
@@ -76,7 +80,7 @@ final readonly class PublishList
         }
         $tree = $this->lines($this->prune($rows, $query));
         $listed = count(array_filter($tree, static fn(array $row): bool => $row['kind'] === RowKind::Page));
-        $shown = $this->withPublishedBelow(array_slice($tree, 0, ListQuery::LIMIT), $query);
+        $shown = $this->withActionData(array_slice($tree, 0, ListQuery::LIMIT), $query);
 
         return new ListResult($targets, $shown, $counts, count($tree), $listed);
     }
@@ -225,13 +229,14 @@ final readonly class PublishList
     }
 
     /**
-     * Adds whether a page has subpages on the filter's target, for the rows that offer to remove
-     * the page alone: the target refuses to remove a page whose subpages are still there.
+     * Adds what the actions for the page alone need, on the filter's target: why a page that is
+     * not published as it is now cannot be published (null when it can), and whether a page
+     * that can be removed has subpages there, as the target refuses to remove such a page.
      *
      * @param list<array{uid: int, default: int, level: int, title: string, record: array<string, mixed>, kind: RowKind, statuses: array<string, ?PageStatus>, lines: list<bool>, last: bool}> $rows
-     * @return list<array{uid: int, default: int, level: int, title: string, record: array<string, mixed>, kind: RowKind, statuses: array<string, ?PageStatus>, lines: list<bool>, last: bool, publishedBelow: bool}>
+     * @return list<array{uid: int, default: int, level: int, title: string, record: array<string, mixed>, kind: RowKind, statuses: array<string, ?PageStatus>, lines: list<bool>, last: bool, publishedBelow: bool, refusal: ?NotPublishable}>
      */
-    private function withPublishedBelow(array $rows, ListQuery $query): array
+    private function withActionData(array $rows, ListQuery $query): array
     {
         $removable = [];
         foreach ($rows as $row) {
@@ -249,7 +254,12 @@ final readonly class PublishList
         $result = [];
         foreach ($rows as $row) {
             $below = array_filter($subpages[$row['default']] ?? [], static fn(int $uid): bool => isset($published[$uid]));
-            $result[] = $row + ['publishedBelow' => $below !== []];
+            $status = $row['statuses'][$query->target] ?? null;
+            $offersPublish = $row['kind'] === RowKind::Page && $status?->state() !== TargetState::Published;
+            $result[] = $row + [
+                'publishedBelow' => $below !== [],
+                'refusal' => $offersPublish ? $this->pageMapper->refusal($row['uid']) : null,
+            ];
         }
 
         return $result;

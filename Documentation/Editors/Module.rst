@@ -18,7 +18,9 @@ like :guilabel:`Web > Info > Pagetree overview`:
 
 Each row has the page icon of the page tree, with its overlays for hidden
 pages, start and end times, pages hidden in menus and access restrictions.
-Pointing at the icon shows the same information as text.
+Pointing at the icon shows the same information as text. Clicking the icon
+opens the context menu of the page, as in the page tree overview of the Info
+module, when you may edit the page. The title is plain text.
 
 Some rows are dimmed. They are there so that the tree stays readable, have no
 actions and are not counted:
@@ -35,32 +37,42 @@ tree stops there with a note; choose fewer levels, or a page further down in
 the page tree, to see the rest. The counts and the actions still cover all
 pages.
 
-The table has a column for each target you may publish to. It shows the same
-state as the bar in the page tree (see :ref:`state`), and when the page was last
-published there. Above the table, a card per target counts the listed pages in
-each state:
+The table shows the target chosen under :guilabel:`Filter by target` (the
+first target, unless you choose another). :guilabel:`Status` shows the same
+state as the bar in the page tree (see :ref:`state`) as an icon; pointing at
+the icon shows the state as text. :guilabel:`Published` shows the date and time
+of the last publication there, and is empty when the page is not on the target.
+To see another target, choose it and click :guilabel:`Show`. Above the table,
+a card per target counts the listed pages in each state:
 
 ..  list-table::
     :header-rows: 1
-    :widths: 30 70
+    :widths: 25 20 55
 
     *   -   State
+        -   Icon
         -   Meaning
     *   -   not published
+        -   grey circle
         -   The page has not been published to the target, or was removed.
     *   -   published
+        -   green circle with a check mark
         -   The target has the page as it is now.
     *   -   edited since publication
+        -   yellow pencil on a page
         -   The page or its content was saved after its publication.
     *   -   failed
-        -   The last attempt failed; the table gives the reason.
+        -   red circle with an exclamation mark
+        -   The last attempt failed; pointing at the icon gives the reason.
     *   -   queued
+        -   blue arrow up (publish) or down (remove)
         -   A job will publish or remove the page with the next run.
     *   -   waiting for the start time
+        -   blue clock
         -   The page will be published when its start time is reached.
 
 A page is counted in one of the first four states, and in addition as queued or
-waiting when it is.
+waiting when it is; the icons for queued and waiting follow the state's icon.
 
 Showing the list sends nothing to the targets. It goes by what this installation
 has published, like the page tree.
@@ -68,12 +80,16 @@ has published, like the page tree.
 Publish or remove one page
 ==========================
 
-The last column has buttons for the target chosen under
-:guilabel:`Filter by target` (the first target, unless you choose another):
+The last column has icon buttons for the target chosen under
+:guilabel:`Filter by target` (the first target, unless you choose another).
+Pointing at a button shows its text:
 
 *   :guilabel:`Publish to …` for a page that is not on the target, was edited
-    since, or failed.
-*   :guilabel:`Unpublish from …` for a page that is on the target.
+    since, or failed. When the page cannot be published, for example because
+    it is hidden or its end time has passed, the button is shown deactivated,
+    and pointing at it gives the reason.
+*   :guilabel:`Unpublish from …` for a page that is on the target, also when
+    it is hidden now.
 
 They act on that page alone, at once, as :guilabel:`Publish to …` and
 :guilabel:`Remove from …` in the context menu do (see :ref:`publish-page`).
@@ -98,7 +114,7 @@ To publish only the pages in certain states, for example everything edited or
 failed on Production:
 
 #.  Choose the target under :guilabel:`Filter by target`.
-#.  Check only the states you want, for example :guilabel:`edited since
+#.  Below it, check only the states you want, for example :guilabel:`edited since
     publication` and :guilabel:`failed`, and uncheck the others.
 #.  Click :guilabel:`Show`. The table lists only these pages, with the pages
     above them dimmed.

@@ -9,12 +9,12 @@ Publish and remove a page
 From the page tree
 ==================
 
-Open the context menu of a page and choose :guilabel:`Fortlet`. For every target
+Open the context menu of a page and choose :guilabel:`Publish`. For every target
 you may publish to, there is an entry :guilabel:`Publish to …` and an entry
 :guilabel:`Remove from …`.
 
 ..  figure:: /Images/ContextMenu.png
-    :alt: Context menu of the page "Services" with the submenu "Fortlet":
+    :alt: Context menu of the page "Services" with the submenu "Publish":
         publish and remove, each alone and with subpages, for the targets
         Preview and Production
     :width: 605px
