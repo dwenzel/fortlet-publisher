@@ -6,6 +6,8 @@
 - [x] 1.4 Action column as a group of icon-only buttons with a visually hidden heading; verify in the controller test.
 - [x] 1.5 On TYPO3 14, use `setPageBreadcrumb()` and `checkRecordEditAccess()`; verify that the 14.3 test run shows no deprecation from the module.
 
+- [x] 1.6 After the first preview: unpublish icon `actions-download` in place of the trash bin, the state checkboxes in their own row below the selections, the table shows "Status" and "Published" for the filter's target only, the cards keep the counts per target; verify in the controller test.
+
 ## 2. Checks
 
 - [ ] 2.1 Show it in the installation on the branch before the PR: tree lines unbroken as in Web > Info, icons, deactivated button; the user confirms.

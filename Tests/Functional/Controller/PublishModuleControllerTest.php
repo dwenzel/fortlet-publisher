@@ -150,8 +150,9 @@ final class PublishModuleControllerTest extends FunctionalTestCase
         self::assertStringContainsString('<h1>Services</h1>', $html);
         $rows = self::rowsOf($html);
         self::assertSame([500, 501, 502, 513], array_keys($rows), 'the folder has nothing listed below it at this depth');
-        self::assertStringContainsString('<th>Preview</th>', $html);
-        self::assertStringContainsString('<th>Production</th>', $html);
+        self::assertSame(1, substr_count($html, '<th>Status</th>'), 'one state column, for the filter\'s target (the first one)');
+        self::assertSame(1, substr_count($html, '<th>Published</th>'));
+        self::assertStringContainsString('<h2 class="card-title h4 mb-0">Production</h2>', $html, 'the counts stay per target');
         self::assertStringContainsString('<span class="text-success me-1" title="published">', $rows[501]);
         self::assertStringContainsString('<span class="visually-hidden">published</span>', $rows[501]);
         self::assertStringContainsString('<td class="nowrap">' . BackendUtility::datetime(1797000000) . '</td>', $rows[501], 'the time of publication in its own column');
@@ -282,6 +283,7 @@ final class PublishModuleControllerTest extends FunctionalTestCase
         self::assertStringContainsString('data-fortlet-page-action="remove" data-page="501" data-target="preview" title="Unpublish from Preview" aria-label="Unpublish from Preview"', $rows[501]);
         self::assertStringContainsString('data-fortlet-page-action="publish" data-page="500" data-target="preview" title="Publish to Preview" aria-label="Publish to Preview"', $rows[500], 'edited: both');
         self::assertStringContainsString('data-fortlet-page-action="remove" data-page="500"', $rows[500]);
+        self::assertStringContainsString('data-identifier="actions-download"', $rows[500], 'unpublishing does not look like deleting');
         self::assertStringContainsString('<span class="text-warning me-1" title="edited since publication">', $rows[500]);
         self::assertMatchesRegularExpression('#<button type="button" class="btn btn-default opacity-50" aria-disabled="true" title="([^"]+)" aria-label="\1" data-fortlet-page-refused>#', $rows[502], 'hidden and edited: publish shown, deactivated, with the reason');
         self::assertStringNotContainsString('data-fortlet-page-action="publish" data-page="502"', $rows[502]);
@@ -315,9 +317,10 @@ final class PublishModuleControllerTest extends FunctionalTestCase
     {
         $html = $this->render(self::EDITOR, ['id' => 500]);
 
-        self::assertStringContainsString('<th>Preview</th>', $html);
-        self::assertStringNotContainsString('<th>Production</th>', $html);
-        self::assertStringNotContainsString('>Restricted</a>', $html, 'pages the editor may not show are not listed');
+        self::assertStringContainsString('<th>Status</th>', $html);
+        self::assertStringContainsString('<th>Published</th>', $html);
+        self::assertStringNotContainsString('Production', $html);
+        self::assertStringNotContainsString(' Restricted', implode('', self::rowsOf($html)), 'pages the editor may not show are not listed');
     }
 
     #[Test]

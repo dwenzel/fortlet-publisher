@@ -37,12 +37,13 @@ tree stops there with a note; choose fewer levels, or a page further down in
 the page tree, to see the rest. The counts and the actions still cover all
 pages.
 
-The table has two columns for each target you may publish to. The first shows
-the same state as the bar in the page tree (see :ref:`state`) as an icon;
-pointing at the icon shows the state as text. The second, :guilabel:`Published`,
-shows the date and time of the last publication there, and is empty when the
-page is not on the target. Above the table, a card per target counts the listed
-pages in each state:
+The table shows the target chosen under :guilabel:`Filter by target` (the
+first target, unless you choose another). :guilabel:`Status` shows the same
+state as the bar in the page tree (see :ref:`state`) as an icon; pointing at
+the icon shows the state as text. :guilabel:`Published` shows the date and time
+of the last publication there, and is empty when the page is not on the target.
+To see another target, choose it and click :guilabel:`Show`. Above the table,
+a card per target counts the listed pages in each state:
 
 ..  list-table::
     :header-rows: 1
@@ -113,7 +114,7 @@ To publish only the pages in certain states, for example everything edited or
 failed on Production:
 
 #.  Choose the target under :guilabel:`Filter by target`.
-#.  Check only the states you want, for example :guilabel:`edited since
+#.  Below it, check only the states you want, for example :guilabel:`edited since
     publication` and :guilabel:`failed`, and uncheck the others.
 #.  Click :guilabel:`Show`. The table lists only these pages, with the pages
     above them dimmed.

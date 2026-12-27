@@ -229,9 +229,9 @@ final readonly class PublishModuleController
 
     /**
      * The rows for the template: the core page icon with its descriptive text, which opens the
-     * context menu as in the backend's page tree overview, the tree lines, the state per target
-     * as icons, the time of the last publication, and, for the filter's target, the actions for
-     * the page alone.
+     * context menu as in the backend's page tree overview, the tree lines, and, for the filter's
+     * target, the state as icons, the time of the last publication and the actions for the page
+     * alone.
      *
      * @return list<array<string, mixed>>
      */
@@ -240,16 +240,8 @@ final readonly class PublishModuleController
         $rows = [];
         $actionTarget = $this->targetLabel($result, $query->target);
         foreach ($result->rows as $row) {
-            $cells = [];
-            foreach ($result->targets as $target) {
-                $status = $row['kind'] === RowKind::Structure ? null : ($row['statuses'][$target->identifier] ?? null);
-                $publishedAt = $status?->publishedAt();
-                $cells[] = [
-                    'states' => $row['kind'] === RowKind::Structure ? [] : $this->stateIcons($status, $language),
-                    'publishedAt' => $publishedAt === null ? '' : BackendUtility::datetime($publishedAt->getTimestamp()),
-                ];
-            }
             $status = $row['statuses'][$query->target] ?? null;
+            $publishedAt = $row['kind'] === RowKind::Structure ? null : $status?->publishedAt();
             $page = $row['kind'] === RowKind::Page;
             $iconText = BackendUtility::getRecordIconAltText($row['record'], 'pages', false);
             $icon = '<span title="' . htmlspecialchars($iconText) . '" aria-label="' . htmlspecialchars($iconText) . '" role="img">'
@@ -266,7 +258,8 @@ final readonly class PublishModuleController
                 'icon' => $icon,
                 'lines' => array_map(static fn(bool $line): string => $line ? 'line' : 'clear', $row['lines']),
                 'join' => $row['level'] === 0 ? '' : ($row['last'] ? 'joinbottom' : 'join'),
-                'cells' => $cells,
+                'states' => $row['kind'] === RowKind::Structure ? [] : $this->stateIcons($status, $language),
+                'publishedAt' => $publishedAt === null ? '' : BackendUtility::datetime($publishedAt->getTimestamp()),
                 'publish' => $page && $status?->state() !== TargetState::Published,
                 'refusal' => $refusal === null ? '' : vsprintf($language->sL($refusal->labelKey()), $refusal->arguments),
                 'remove' => $page && $status?->detail?->canBeRemoved() === true,

@@ -543,6 +543,9 @@
 			<trans-unit id="module.limit" resname="module.limit">
 				<source>Showing %1$s of %2$s pages. Choose fewer levels or a page further down to see the rest.</source>
 			</trans-unit>
+			<trans-unit id="module.column.status" resname="module.column.status">
+				<source>Status</source>
+			</trans-unit>
 			<trans-unit id="module.column.published" resname="module.column.published">
 				<source>Published</source>
 			</trans-unit>

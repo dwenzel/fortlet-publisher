@@ -20,6 +20,10 @@ The tree view (`module-tree-view`, archived 2026-12-27) took its markup from Web
 
 A page shows its state icon, followed by the queued and waiting icons when they apply. Each icon has the state's text as `title` and in a `visually-hidden` span. "Removed" is not a separate state: a removed page is "not published", as in the page tree.
 
+**Action icons.** "Publish" is `actions-upload` and "Unpublish" is `actions-download`, the same shape with the arrow reversed, so they read as a pair and never as a state. The trash bin (`actions-delete`) read as deleting the page. `actions-cloud-slash` is taken by "queued for removal". The second choice was `actions-unlink` for "Unpublish".
+
+**One target in the table.** State, time of publication and actions all refer to the target chosen in the filter, which defaults to the first one, so the headings are just "Status" and "Published" and the target's name stays in the select above. The cards keep the counts per target. Showing a column pair per target made the headings need the target's name and widened the table.
+
 **Context menu.** The page icon is wrapped with `BackendUtility::wrapClickMenuOnIcon()` when the user may edit the page, as the Info module does. The module loads `@typo3/backend/context-menu.js`.
 
 **Why "Publish" is deactivated.** For each shown row that would offer "Publish", the list asks `PageMapper::refusal()`, the same check the queue and the single-page action use, and shows its text. This costs about 1 ms per page and is limited to the at most 1,000 shown rows. The button is marked with `aria-disabled` and dimmed, not given the `disabled` attribute, so its title still shows on hover. It has no action.

@@ -54,6 +54,8 @@
                     </f:for>
                 </select>
             </div>
+        </div>
+        <div class="row g-3 align-items-end mt-0">
             <div class="col-auto">
                 <span class="form-label d-block"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.filter.states" /></span>
                 <f:for each="{states}" as="state">
@@ -116,10 +118,8 @@
                     <thead>
                         <tr>
                             <th class="col-title-flexible"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.page" /></th>
-                            <f:for each="{targets}" as="target">
-                                <th>{target.label}</th>
-                                <th><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.published" /></th>
-                            </f:for>
+                            <th><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.status" /></th>
+                            <th><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.published" /></th>
                             <th class="col-control"><span class="visually-hidden"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.actions" arguments="{0: actionTarget}" /></span></th>
                         </tr>
                     </thead>
@@ -131,10 +131,8 @@
                                         <f:for each="{row.lines}" as="line"><span class="treeline-icon treeline-icon-{line}"></span></f:for><f:if condition="{row.join}"><span class="treeline-icon treeline-icon-{row.join}"></span></f:if>{row.icon -> f:format.raw()} {row.title}
                                     </div>
                                 </td>
-                                <f:for each="{row.cells}" as="cell">
-                                    <td class="nowrap"><f:for each="{cell.states}" as="state"><span class="{state.tone} me-1" title="{state.text}"><core:icon identifier="{state.icon}" size="small" /><span class="visually-hidden">{state.text}</span></span></f:for></td>
-                                    <td class="nowrap">{cell.publishedAt}</td>
-                                </f:for>
+                                <td class="nowrap"><f:for each="{row.states}" as="state"><span class="{state.tone} me-1" title="{state.text}"><core:icon identifier="{state.icon}" size="small" /><span class="visually-hidden">{state.text}</span></span></f:for></td>
+                                <td class="nowrap">{row.publishedAt}</td>
                                 <td class="col-control nowrap">
                                     <f:if condition="{row.publish} || {row.remove}">
                                         <div class="btn-group" role="group">
@@ -161,7 +159,7 @@
                                                     data-confirm-blocked="{row.confirm.blocked}"
                                                     data-confirm-ok="{row.confirm.ok}"
                                                     data-confirm-cancel="{row.confirm.cancel}">
-                                                    <core:icon identifier="actions-delete" size="small" />
+                                                    <core:icon identifier="actions-download" size="small" />
                                                 </button>
                                             </f:if>
                                         </div>
