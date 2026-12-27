@@ -504,9 +504,6 @@
 			<trans-unit id="module.filter.target" resname="module.filter.target">
 				<source>Filter by target</source>
 			</trans-unit>
-			<trans-unit id="module.filter.none" resname="module.filter.none">
-				<source>No filter</source>
-			</trans-unit>
 			<trans-unit id="module.filter.states" resname="module.filter.states">
 				<source>States</source>
 			</trans-unit>
