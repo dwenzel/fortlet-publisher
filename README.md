@@ -8,7 +8,7 @@ and items and delivers them as a website, rendered with a template set. This
 extension maps TYPO3 content to the page and item types of that template set
 and sends the data to the Fortlet backend API.
 
-Status: early development; first release 0.1.0. See [CHANGELOG.md](CHANGELOG.md).
+Status: early development; current release 0.2.0. See [CHANGELOG.md](CHANGELOG.md).
 
 ## Features
 
@@ -27,7 +27,7 @@ Status: early development; first release 0.1.0. See [CHANGELOG.md](CHANGELOG.md)
 
 - TYPO3 13.4 LTS or 14
 - PHP 8.3, 8.4 or 8.5
-- a Fortlet server
+- a Fortlet server 0.1 or later; language menus need Fortlet 0.8 or later
 
 ## Installation
 
