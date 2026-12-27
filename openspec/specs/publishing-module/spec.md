@@ -59,17 +59,22 @@ The module SHALL list the pages in the default language or, when the editor choo
 - **THEN** "About us" is shown dimmed with its default-language title and no states, and "Team" in English is listed below it
 
 ### Requirement: State per page and target
-Each row SHALL show, for each usable target of the site the user may publish to, the page's state on that target as the page tree status derives it: not published, published, edited since publication, failed, queued for publication or for removal, or waiting for its start time. A failed state SHALL show the reason of the last attempt. A page on the target SHALL show the time of its last successful publication there. Showing the list SHALL NOT send requests to targets and SHALL NOT map pages.
+Each row SHALL show, in a column headed "Status", the page's state on the filter's target only, as the page tree status derives it, including queued and waiting. Each state SHALL be an icon with its text as title and for assistive technology; a failed state's text SHALL name the reason. Showing the list SHALL NOT send requests to targets and SHALL NOT map pages.
 
 #### Scenario: Edited page
 - **GIVEN** a page published on Production yesterday and saved today
-- **WHEN** the module lists it
+- **WHEN** the module lists it with Production chosen as the target
 - **THEN** its row shows "edited since publication" for Production, with yesterday's time of publication
 
 #### Scenario: Failed page
 - **GIVEN** a page whose last attempt on Preview was rejected by the target
-- **WHEN** the module lists it
+- **WHEN** the module lists it with Preview chosen as the target
 - **THEN** its row shows "failed" for Preview with the kind and message of the failure
+
+#### Scenario: Two targets
+- **GIVEN** the user may publish to Preview and Production
+- **WHEN** the module lists pages with Preview chosen as the target
+- **THEN** the table has one "Status" and one "Published" column, both for Preview, and the cards above still count the pages of both targets
 
 ### Requirement: Counts per target
 Above the list the module SHALL show, for each target shown, how many of the listed pages, for the chosen depth and language and before any filter, are in each state.
@@ -136,12 +141,16 @@ With a filter set, each page above a listed page, up to the selected page, that 
 - **THEN** "About us" is shown dimmed above "Team", and "Publish the listed pages" covers "Team" but not "About us"
 
 ### Requirement: Page icons
-Each row SHALL show the backend's icon for the page record, with the overlays the backend shows in its page tree: hidden, start or end time, hidden in menus, access restrictions, page type and the like. The icon SHALL carry the backend's descriptive text for the record (such as its id, "hidden" and its start and end time) as its title and as its accessible label, so the state stays readable without seeing the icon. A translation SHALL show the icon of the translated record.
+Each row SHALL show the backend's icon for the page record, with the overlays the backend shows in its page tree, and the backend's descriptive text for the record as the icon's title and accessible label. A translation SHALL show the icon of the translated record. When the user may edit the page, the icon SHALL open the backend's context menu for it, as in the page tree overview. The title SHALL be plain text.
 
 #### Scenario: Hidden page with an end time
 - **GIVEN** a hidden page with an end time below "Services"
 - **WHEN** the module shows it
 - **THEN** its row shows the page icon with the hidden overlay, and the icon's title and accessible label say that it is hidden and name the end time
+
+#### Scenario: Context menu
+- **WHEN** an editor who may edit "Offer" clicks its icon
+- **THEN** the backend's context menu for "Offer" opens, and the title "Offer" is not a link
 
 ### Requirement: Row limit
 The module SHALL show at most 1,000 rows, cut in the order of the page tree. When the tree is cut, the module SHALL say how many pages the tree has and that the editor can choose fewer levels or a page further down to see the rest. The counts per target and the actions SHALL cover all pages, not only the shown rows.
@@ -165,7 +174,7 @@ For the filter's target, each listed page SHALL offer actions for that page alon
 - **THEN** it offers no action
 
 ### Requirement: Buttons of the page actions
-The actions per page SHALL be icon buttons in an action column of the tree table, as the backend's record list shows its actions, with their text as title and as accessible label.
+The actions per page SHALL be a group of icon-only buttons in the last column, as the backend's record list shows its actions, each with its text as title and as accessible label. The icon for unpublishing SHALL NOT be the one for deleting. The column SHALL have no visible heading.
 
 #### Scenario: Button text
 - **WHEN** the editor points at the publish button of a row for Production
@@ -190,3 +199,19 @@ After an action on one page, the editor SHALL see a notification naming the page
 - **GIVEN** the editor has scrolled to row 400 of a filtered tree
 - **WHEN** the editor publishes one page there
 - **THEN** a notification names the page and the target, and the tree shows the same filter at the same position with the page's new state
+
+### Requirement: Time of publication
+The module SHALL show the time of the page's last successful publication on the filter's target in its own column headed "Published", in the backend's date and time format, and SHALL leave it empty when the page is not on the target.
+
+#### Scenario: Published page
+- **GIVEN** "Offer" was published on Production on 27 December 2026 at 10:30
+- **WHEN** the module lists it with Production chosen as the target
+- **THEN** the "Published" column for Production shows that date and time, and the state column shows only the state
+
+### Requirement: Pages that cannot be published
+When a page offers "Publish" but cannot be published (for example, because it is hidden or its end time has passed), the publish button SHALL be shown deactivated, with the reason as its title and accessible label, and SHALL do nothing. "Unpublish" SHALL stay available when the page is on the target.
+
+#### Scenario: Hidden page that is still on the target
+- **GIVEN** "Archive" is hidden, published on Preview, and edited since
+- **WHEN** the module lists it for Preview
+- **THEN** its publish button is deactivated with the text "Hidden pages are not published.", and its unpublish button is available

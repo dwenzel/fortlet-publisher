@@ -11,7 +11,7 @@
 
 ## 2. Checks
 
-- [ ] 2.1 Show it in the installation on the branch before the PR: tree lines unbroken as in Web > Info, icons, deactivated button; the user confirms.
+- [x] 2.1 Show it in the installation on the branch before the PR: tree lines unbroken as in Web > Info, icons, deactivated button; the user confirms.
 - [x] 2.2 PHPStan, unit and functional tests on TYPO3 13.4 and 14.3; documentation renders.
 - [x] 2.3 Documentation: the editors' page (state icons, the Published column, the deactivated button, the context menu).
-- [ ] 2.4 Scheduler task in the installation stays OK on the branch.
+- [x] 2.4 Scheduler task in the installation stays OK on the branch.
