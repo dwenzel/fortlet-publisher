@@ -11,6 +11,7 @@ use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Module\ListQuery;
 use Dwenzel\FortletPublisher\Module\ListState;
 use Dwenzel\FortletPublisher\Module\PublishList;
+use Dwenzel\FortletPublisher\Module\RowKind;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
@@ -99,17 +100,21 @@ final class PublishListTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function treeListsPagesInTreeOrderWithoutPagesThatAreNeverPublished(): void
+    public function treeHasAllPagesInTreeOrderAndMarksThoseThatAreNeverPublished(): void
     {
         $tree = $this->get(SubtreeSelector::class)->tree(500, $this->setUpBackendUser(self::ADMIN), 0);
 
         self::assertSame(
-            [500 => 0, 501 => 1, 504 => 2, 507 => 3, 509 => 4, 510 => 5, 502 => 1, 505 => 2, 506 => 2, 508 => 2, 512 => 2, 513 => 1, 514 => 2],
+            [500 => 0, 501 => 1, 504 => 2, 507 => 3, 509 => 4, 510 => 5, 502 => 1, 505 => 2, 506 => 2, 503 => 1, 508 => 2, 511 => 1, 512 => 2, 513 => 1, 514 => 2],
             self::levels($tree),
-            'the folder and the shortcut are left out, the pages below them are not',
         );
+        $listed = array_column($tree, 'listed', 'uid');
+        self::assertFalse($listed[503], 'the folder is not listed');
+        self::assertFalse($listed[511], 'the shortcut is not listed');
+        self::assertTrue($listed[508], 'the page in the folder is');
         self::assertSame('Archive', $tree[6]['title']);
         self::assertTrue($tree[6]['hidden']);
+        self::assertSame(1, $tree[6]['record']['hidden'] ?? null, 'the full record, for the page icon');
     }
 
     #[Test]
@@ -117,7 +122,7 @@ final class PublishListTest extends FunctionalTestCase
     {
         $tree = $this->get(SubtreeSelector::class)->tree(500, $this->setUpBackendUser(self::ADMIN), 1);
 
-        self::assertSame([500 => 0, 501 => 1, 502 => 1, 513 => 1], self::levels($tree));
+        self::assertSame([500 => 0, 501 => 1, 502 => 1, 503 => 1, 511 => 1, 513 => 1], self::levels($tree));
     }
 
     #[Test]
@@ -135,7 +140,9 @@ final class PublishListTest extends FunctionalTestCase
     {
         $tree = $this->get(SubtreeSelector::class)->tree(500, $this->setUpBackendUser(self::ADMIN), 0, 1);
 
-        self::assertSame([['uid' => 516, 'default' => 500, 'level' => 0, 'title' => 'Services (fr)', 'hidden' => false]], $tree);
+        self::assertSame(['uid' => 516, 'default' => 500, 'level' => 0, 'title' => 'Services (fr)', 'hidden' => false, 'listed' => true], array_diff_key($tree[0], ['record' => true]));
+        self::assertSame(516, $tree[0]['record']['uid'] ?? null);
+        self::assertSame([], array_filter(array_slice($tree, 1), static fn(array $row): bool => $row['listed']), 'pages without a translation are not listed');
     }
 
     #[Test]
@@ -191,8 +198,10 @@ final class PublishListTest extends FunctionalTestCase
 
         $result = $this->get(PublishList::class)->list($query, $user, $this->language());
 
-        self::assertSame([501, 502], array_column($result->rows, 'uid'));
-        self::assertSame(2, $result->total);
+        self::assertSame([500, 501, 502], array_column($result->rows, 'uid'), 'the page above is shown for context');
+        self::assertSame([RowKind::Context, RowKind::Page, RowKind::Page], array_column($result->rows, 'kind'));
+        self::assertSame(3, $result->total);
+        self::assertSame(2, $result->listed);
         self::assertSame(1, $result->counts['preview']['published'], 'counts are taken before the filter');
         self::assertSame([501 => 1, 502 => 1], $this->get(PublishList::class)->listed($query, $user, $this->language()));
     }
@@ -207,39 +216,78 @@ final class PublishListTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function rowsArePaged(): void
+    public function treeIsCutAtTheLimitAndCountsCoverAllPages(): void
     {
-        $rows = [];
-        for ($uid = 600; $uid < 750; $uid++) {
-            $rows[] = ['uid' => $uid, 'pid' => 500, 'title' => 'Page ' . $uid, 'slug' => '/p' . $uid, 'doktype' => 1, 'sorting' => $uid, 'perms_everybody' => 1];
-        }
         $connection = $this->get(ConnectionPool::class)->getConnectionForTable('pages');
-        foreach ($rows as $row) {
-            $connection->insert('pages', $row);
+        for ($uid = 600; $uid < 1650; $uid++) {
+            $connection->insert('pages', ['uid' => $uid, 'pid' => 500, 'title' => 'Page ' . $uid, 'slug' => '/p' . $uid, 'doktype' => 1, 'sorting' => 2000 + $uid, 'perms_everybody' => 1]);
         }
+
+        $result = $this->get(PublishList::class)->list(new ListQuery(500), $this->setUpBackendUser(self::ADMIN), $this->language());
+
+        self::assertCount(ListQuery::LIMIT, $result->rows);
+        self::assertSame(1054, $result->total);
+        self::assertTrue($result->isCut());
+        self::assertSame(1054, $result->counts['preview']['notPublished']);
+        self::assertSame(1054, $result->listed);
+    }
+
+    #[Test]
+    public function folderIsShownAsStructureOnlyWithListedPagesBelowIt(): void
+    {
         $user = $this->setUpBackendUser(self::ADMIN);
         $list = $this->get(PublishList::class);
 
-        $first = $list->list(new ListQuery(500), $user, $this->language());
-        $second = $list->list(new ListQuery(500, 1, 0, '', [], 2), $user, $this->language());
-        $beyond = $list->list(new ListQuery(500, 1, 0, '', [], 9), $user, $this->language());
+        $oneLevel = $list->list(new ListQuery(500), $user, $this->language());
+        $allLevels = $list->list(new ListQuery(500, 0), $user, $this->language());
 
-        self::assertSame(154, $first->total);
-        self::assertSame(2, $first->rowsPages());
-        self::assertCount(100, $first->rows);
-        self::assertCount(54, $second->rows);
-        self::assertSame(2, $beyond->rowsPage, 'a page of rows beyond the last shows the last');
+        self::assertNotContains(503, array_column($oneLevel->rows, 'uid'), 'nothing listed below the folder within one level');
+        $kinds = array_column($allLevels->rows, 'kind', 'uid');
+        self::assertSame(RowKind::Structure, $kinds[503]);
+        self::assertSame(RowKind::Structure, $kinds[511]);
+        self::assertSame(RowKind::Page, $kinds[508]);
+        self::assertSame(13, $allLevels->counts['preview']['notPublished'], 'the folder and the shortcut are not counted');
+        self::assertSame([], array_column($allLevels->rows, 'statuses', 'uid')[503]);
+    }
+
+    #[Test]
+    public function rowsCarryTheTreeLines(): void
+    {
+        $result = $this->get(PublishList::class)->list(new ListQuery(500, 0), $this->setUpBackendUser(self::ADMIN), $this->language());
+
+        $rows = array_column($result->rows, null, 'uid');
+        self::assertSame([[], false], [$rows[501]['lines'], $rows[501]['last']]);
+        self::assertSame([[true], true], [$rows[504]['lines'], $rows[504]['last']], 'below "Offer", whose siblings follow');
+        self::assertSame([[true, false, false], true], [$rows[509]['lines'], $rows[509]['last']]);
+        self::assertSame([[], true], [$rows[513]['lines'], $rows[513]['last']], 'the last page below "Services"');
+        self::assertSame([[false], true], [$rows[514]['lines'], $rows[514]['last']]);
+    }
+
+    #[Test]
+    public function rowsSayWhetherSubpagesAreOnTheTarget(): void
+    {
+        $this->published(500, 'preview');
+        $this->published(501, 'preview');
+        $this->published(504, 'preview');
+        $this->published(502, 'preview');
+
+        $result = $this->get(PublishList::class)->list(new ListQuery(500, 1, 0, 'preview'), $this->setUpBackendUser(self::ADMIN), $this->language());
+
+        $below = array_column($result->rows, 'publishedBelow', 'uid');
+        self::assertTrue($below[500]);
+        self::assertTrue($below[501], 'its subpage is on the target, though not shown at this depth');
+        self::assertFalse($below[502]);
+        self::assertFalse($below[513], 'not on the target itself');
     }
 
     #[Test]
     public function queryFromParametersFallsBackToDefaults(): void
     {
-        $query = ListQuery::fromParameters(500, ['depth' => '7', 'language' => '-1', 'states' => 'edited,unknown,failed', 'target' => 'preview', 'rowsPage' => '0']);
+        $query = ListQuery::fromParameters(500, ['depth' => '7', 'language' => '-1', 'states' => 'edited,unknown,failed', 'target' => 'preview']);
 
         self::assertSame(1, $query->depth);
         self::assertSame(0, $query->language);
         self::assertSame(['edited', 'failed'], $query->stateValues());
-        self::assertSame(1, $query->rowsPage);
         self::assertTrue($query->isFiltered());
         self::assertSame(0, ListQuery::fromParameters(500, ['depth' => '0'])->depth);
     }

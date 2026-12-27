@@ -9,15 +9,31 @@ once: which pages are on each target, which were edited since, which failed,
 and which are queued. From there you can publish the branch, remove it, or
 publish only the pages in certain states.
 
-Select a page in the page tree. The module lists it with its subpages:
+Select a page in the page tree. The module shows it with its subpages as a tree,
+like :guilabel:`Web > Info > Pagetree overview`:
 
 *   :guilabel:`Depth below the page`: one to four levels, or all levels.
 *   :guilabel:`Language`: the pages in the default language, or their
-    translations in one language of the site. Pages without a translation in
-    that language are not listed then.
+    translations in one language of the site.
 
-Folders, spacers, shortcuts and links are never published, so they are not
-listed; the pages below them are. Pages you may not see are not listed.
+Each row has the page icon of the page tree, with its overlays for hidden
+pages, start and end times, pages hidden in menus and access restrictions.
+Pointing at the icon shows the same information as text.
+
+Some rows are dimmed. They are there so that the tree stays readable, have no
+actions and are not counted:
+
+*   Folders, spacers, shortcuts and links: they are never published, but the
+    pages below them are. A folder with nothing listed below it is left out.
+*   In a language other than the default, pages without a translation in that
+    language, when translated pages lie below them.
+*   With a filter, the pages above the listed pages that do not match the
+    filter themselves.
+
+Pages you may not see are not shown. The tree shows at most 1,000 rows. A larger
+tree stops there with a note; choose fewer levels, or a page further down in
+the page tree, to see the rest. The counts and the actions still cover all
+pages.
 
 The table has a column for each target you may publish to. It shows the same
 state as the bar in the page tree (see :ref:`state`), and when the page was last
@@ -49,6 +65,25 @@ waiting when it is.
 Showing the list sends nothing to the targets. It goes by what this installation
 has published, like the page tree.
 
+Publish or remove one page
+==========================
+
+The last column has buttons for the target chosen under
+:guilabel:`Filter by target` (the first target, unless you choose another):
+
+*   :guilabel:`Publish to …` for a page that is not on the target, was edited
+    since, or failed.
+*   :guilabel:`Unpublish from …` for a page that is on the target.
+
+They act on that page alone, at once, as :guilabel:`Publish to …` and
+:guilabel:`Remove from …` in the context menu do (see :ref:`publish-page`).
+The module then shows a message and the same list again, at the same place.
+
+:guilabel:`Unpublish from …` asks first. Removing a page in the default language
+also removes its translations from the target. A target does not remove a page
+whose subpages are still on it; the question says so, and you can use
+:guilabel:`Remove with subpages` instead.
+
 Publish or remove the branch
 ============================
 
@@ -65,10 +100,12 @@ failed on Production:
 #.  Choose the target under :guilabel:`Filter by target`.
 #.  Check only the states you want, for example :guilabel:`edited since
     publication` and :guilabel:`failed`, and uncheck the others.
-#.  Click :guilabel:`Show`. The table lists only these pages.
-#.  Click :guilabel:`Publish the listed pages` on the target's card.
+#.  Click :guilabel:`Show`. The table lists only these pages, with the pages
+    above them dimmed.
+#.  Click :guilabel:`Publish the listed pages` on the target's card. The button
+    names how many pages the filter lists, also those beyond the 1,000 rows.
 
-The dialog says how many pages the filter lists, on all pages of the table, and
+The dialog says how many pages the filter lists, and
 how many of them cannot be published and why, for example because they are
 hidden. As with subpages, it names the pages above that are not on the target
 and can include them. :guilabel:`Queue` adds one job with exactly these pages;

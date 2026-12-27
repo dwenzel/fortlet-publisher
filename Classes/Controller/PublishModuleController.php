@@ -9,9 +9,11 @@ use Dwenzel\FortletPublisher\Module\ListQuery;
 use Dwenzel\FortletPublisher\Module\ListResult;
 use Dwenzel\FortletPublisher\Module\ListState;
 use Dwenzel\FortletPublisher\Module\PublishList;
+use Dwenzel\FortletPublisher\Module\RowKind;
 use Dwenzel\FortletPublisher\Queue\Subtree;
 use Dwenzel\FortletPublisher\Status\PageStatus;
 use Dwenzel\FortletPublisher\Status\StateLabels;
+use Dwenzel\FortletPublisher\Status\TargetState;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Backend\Module\ModuleData;
@@ -21,6 +23,8 @@ use TYPO3\CMS\Backend\Template\ModuleTemplateFactory;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
+use TYPO3\CMS\Core\Imaging\IconFactory;
+use TYPO3\CMS\Core\Imaging\IconSize;
 use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Page\PageRenderer;
@@ -44,6 +48,7 @@ final readonly class PublishModuleController
         private SiteFinder $siteFinder,
         private UriBuilder $uriBuilder,
         private PageRenderer $pageRenderer,
+        private IconFactory $iconFactory,
     ) {}
 
     public function handleRequest(ServerRequestInterface $request): ResponseInterface
@@ -79,7 +84,7 @@ final readonly class PublishModuleController
         }
         if (!in_array($query->target, array_map(static fn(Target $target): string => $target->identifier, $targets), true)) {
             // the filter always has a target: the first the user may publish to, unless chosen
-            $query = new ListQuery($defaultUid, $query->depth, $query->language, $targets[0]->identifier, $query->states, $query->rowsPage);
+            $query = new ListQuery($defaultUid, $query->depth, $query->language, $targets[0]->identifier, $query->states);
         }
         $result = $this->publishList->list($query, $user, $language);
 
@@ -129,9 +134,12 @@ final readonly class PublishModuleController
                 ],
                 $targets,
             ),
-            'rows' => $this->rows($result, $language),
+            'rows' => $this->rows($result, $query, $language),
             'total' => $result->total,
-            'paging' => $this->paging($result, $defaultUid, $query),
+            'listed' => $result->listed,
+            'listedLabel' => $this->label($language, 'module.action.listed', [$this->number($result->listed, $language)]),
+            'cut' => $result->isCut() ? $this->label($language, 'module.limit', [$this->number(count($result->rows), $language), $this->number($result->total, $language)]) : '',
+            'actionTarget' => $this->targetLabel($result, $query->target),
             ...$this->form(),
             'queued' => array_sum(array_map(static fn(array $counts): int => $counts[ListState::Queued->value] ?? 0, $result->counts)),
         ]);
@@ -143,7 +151,7 @@ final readonly class PublishModuleController
      * Depth, language, target and states from the request, else as last chosen by the user;
      * stored for the next request, so the filter stays while other pages are selected.
      *
-     * @return array{depth: int|string, language: int|string, target: string, states: string, rowsPage: int|string}
+     * @return array{depth: int|string, language: int|string, target: string, states: string}
      */
     private function parameters(ServerRequestInterface $request, BackendUserAuthentication $user): array
     {
@@ -168,8 +176,6 @@ final readonly class PublishModuleController
             }
             $user->pushModuleData(self::MODULE, $moduleData->toArray());
         }
-        $rowsPage = $query['rowsPage'] ?? 1;
-        $parameters['rowsPage'] = is_numeric($rowsPage) ? (int)$rowsPage : 1;
 
         return $parameters;
     }
@@ -211,14 +217,22 @@ final readonly class PublishModuleController
     }
 
     /**
-     * @return list<array{uid: int, title: string, level: int, hidden: bool, editUrl: string, cells: list<array{target: string, text: string, badge: string, publishedAt: string, queued: bool}>}>
+     * The rows for the template: the core page icon with its descriptive text, the tree lines,
+     * the state per target and, for the filter's target, the actions for the page alone.
+     *
+     * @return list<array<string, mixed>>
      */
-    private function rows(ListResult $result, LanguageService $language): array
+    private function rows(ListResult $result, ListQuery $query, LanguageService $language): array
     {
         $rows = [];
+        $actionTarget = $this->targetLabel($result, $query->target);
         foreach ($result->rows as $row) {
             $cells = [];
             foreach ($result->targets as $target) {
+                if ($row['kind'] === RowKind::Structure) {
+                    $cells[] = ['target' => $target->label, 'text' => '', 'badge' => '', 'publishedAt' => '', 'queued' => false];
+                    continue;
+                }
                 $status = $row['statuses'][$target->identifier] ?? null;
                 $publishedAt = $status?->publishedAt();
                 $cells[] = [
@@ -229,17 +243,64 @@ final readonly class PublishModuleController
                     'queued' => $status?->queued !== null,
                 ];
             }
+            $status = $row['statuses'][$query->target] ?? null;
+            $page = $row['kind'] === RowKind::Page;
             $rows[] = [
                 'uid' => $row['uid'],
                 'title' => $row['title'],
-                'level' => $row['level'],
-                'hidden' => $row['hidden'],
+                'kind' => $row['kind']->value,
+                'dimmed' => $row['kind']->isDimmed(),
+                'icon' => $this->iconFactory->getIconForRecord('pages', $row['record'], IconSize::SMALL)->render(),
+                'iconText' => BackendUtility::getRecordIconAltText($row['record'], 'pages', false),
+                'lines' => array_map(static fn(bool $line): string => $line ? 'line' : 'clear', $row['lines']),
+                'join' => $row['level'] === 0 ? '' : ($row['last'] ? 'joinbottom' : 'join'),
                 'editUrl' => (string)$this->uriBuilder->buildUriFromRoute('record_edit', ['edit' => ['pages' => [$row['uid'] => 'edit']]]),
                 'cells' => $cells,
+                'publish' => $page && $status?->state() !== TargetState::Published,
+                'remove' => $page && $status?->detail?->canBeRemoved() === true,
+                'confirm' => $this->confirmation($row, $actionTarget, $language),
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * The texts of the confirmation before a page is removed alone.
+     *
+     * @param array{uid: int, default: int, title: string, publishedBelow: bool} $row
+     * @return array{title: string, text: string, blocked: string, ok: string, cancel: string}
+     */
+    private function confirmation(array $row, string $target, LanguageService $language): array
+    {
+        $text = $this->label($language, 'module.unpublish.text', [$target]);
+        if ($row['uid'] === $row['default']) {
+            $text .= ' ' . $this->label($language, 'module.unpublish.translations', [$target]);
+        }
+
+        return [
+            'title' => $this->label($language, 'module.unpublish.title', [$row['title'], $target]),
+            'text' => $text,
+            'blocked' => $row['publishedBelow'] ? $this->label($language, 'module.unpublish.below', [$target]) : '',
+            'ok' => $this->label($language, 'module.unpublish.confirm'),
+            'cancel' => $this->label($language, 'module.unpublish.cancel'),
+        ];
+    }
+
+    private function number(int $number, LanguageService $language): string
+    {
+        return number_format($number, 0, '', $this->label($language, 'module.thousands'));
+    }
+
+    private function targetLabel(ListResult $result, string $identifier): string
+    {
+        foreach ($result->targets as $target) {
+            if ($target->identifier === $identifier) {
+                return $target->label;
+            }
+        }
+
+        return '';
     }
 
     /**
@@ -255,21 +316,6 @@ final readonly class PublishModuleController
         parse_str($uri->getQuery(), $fields);
 
         return ['formAction' => (string)$uri->withQuery(''), 'formFields' => $fields];
-    }
-
-    /**
-     * @return array{current: int, pages: int, previous: string, next: string}
-     */
-    private function paging(ListResult $result, int $pageUid, ListQuery $query): array
-    {
-        $uri = fn(int $rowsPage): string => (string)$this->uriBuilder->buildUriFromRoute(self::MODULE, ['id' => $pageUid, 'rowsPage' => $rowsPage]);
-
-        return [
-            'current' => $result->rowsPage,
-            'pages' => $result->rowsPages(),
-            'previous' => $result->rowsPage > 1 ? $uri($result->rowsPage - 1) : '',
-            'next' => $result->rowsPage < $result->rowsPages() ? $uri($result->rowsPage + 1) : '',
-        ];
     }
 
     private static function badge(?PageStatus $status): string
