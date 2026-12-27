@@ -11,8 +11,9 @@ Requirements
 
 *   TYPO3 13.4 LTS or 14
 *   PHP 8.3, 8.4 or 8.5
-*   A Fortlet server the TYPO3 server can reach over HTTP or HTTPS, and its API
-    key. See `Fortlet: installation
+*   A Fortlet server 0.1 or later that the TYPO3 server can reach over HTTP or
+    HTTPS, and its API key. Language menus need Fortlet 0.8 or later (see
+    :ref:`translations-language-menus`). See `Fortlet: installation
     <https://dwenzel.github.io/fe-server/operators/>`__.
 *   Optional, but needed for start and end times and for publishing with
     subpages: the TYPO3 scheduler or cron, see :ref:`scheduled-command`.
