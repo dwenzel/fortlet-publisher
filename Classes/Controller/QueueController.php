@@ -342,10 +342,16 @@ final readonly class QueueController
         return count(array_filter($jobs, static fn(array $job): bool => $job['pending']));
     }
 
+    /**
+     * The target of the page's site. A translation is looked up through its default page: the
+     * translation of the root page lies outside the root line of its site.
+     */
     private function target(int $pageUid, string $identifier): ?Target
     {
+        $page = BackendUtility::getRecord('pages', $pageUid, 'l10n_parent,sys_language_uid', '', false);
+        $defaultUid = is_array($page) && is_numeric($page['l10n_parent'] ?? null) && (int)$page['l10n_parent'] > 0 ? (int)$page['l10n_parent'] : $pageUid;
         try {
-            $site = $this->siteFinder->getSiteByPageId($pageUid);
+            $site = $this->siteFinder->getSiteByPageId($defaultUid);
         } catch (SiteNotFoundException) {
             return null;
         }
