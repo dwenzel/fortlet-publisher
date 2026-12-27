@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Module;
 
 use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Status\PageStatus;
 
 /**
  * The rows the publishing module shows as a tree, with the counts of the whole list.
  *
- * @phpstan-type TreeRow array{uid: int, default: int, level: int, title: string, record: array<string, mixed>, kind: RowKind, statuses: array<string, ?PageStatus>, lines: list<bool>, last: bool, publishedBelow: bool}
+ * @phpstan-type TreeRow array{uid: int, default: int, level: int, title: string, record: array<string, mixed>, kind: RowKind, statuses: array<string, ?PageStatus>, lines: list<bool>, last: bool, publishedBelow: bool, refusal: ?NotPublishable}
  */
 final readonly class ListResult
 {

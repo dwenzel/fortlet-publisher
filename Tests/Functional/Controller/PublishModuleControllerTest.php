@@ -13,6 +13,7 @@ use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Backend\Module\ModuleData;
 use TYPO3\CMS\Backend\Module\ModuleProvider;
 use TYPO3\CMS\Backend\Routing\Route;
+use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Core\SystemEnvironmentBuilder;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\CMS\Core\FormProtection\FormProtectionFactory;
@@ -111,16 +112,14 @@ final class PublishModuleControllerTest extends FunctionalTestCase
     }
 
     #[Test]
-    public function pagingAndEditLinksCarryTheirRouteToken(): void
+    public function titlesAreTextAndTheIconOpensTheContextMenu(): void
     {
         $html = $this->render(self::ADMIN, ['id' => 500]);
 
-        preg_match_all('#href="(/?typo3/(?:module|record)/[^"]*)"#', html_entity_decode($html), $links);
-        self::assertNotSame([], $links[1]);
-        foreach ($links[1] as $link) {
-            self::assertStringNotContainsString('/typo3/main', $link);
-            self::assertStringContainsString('token=', $link, $link);
-        }
+        self::assertDoesNotMatchRegularExpression('#href="[^"]*typo3/(record|main)#', html_entity_decode($html), 'no link to the edit form or the backend');
+        $rows = self::rowsOf($html);
+        self::assertMatchesRegularExpression('#<button type="button" class="btn btn-link"[^>]*data-contextmenu-trigger="click"[^>]*data-contextmenu-table="pages"[^>]*data-contextmenu-uid="501"#', $rows[501]);
+        self::assertMatchesRegularExpression('#</button> Offer\s*</div>#', $rows[501], 'the title as text after the icon');
     }
 
     #[Test]
@@ -149,12 +148,14 @@ final class PublishModuleControllerTest extends FunctionalTestCase
         $html = $this->render(self::ADMIN, ['id' => 500, 'depth' => '1']);
 
         self::assertStringContainsString('<h1>Services</h1>', $html);
-        self::assertStringContainsString('>Offer</a>', $html);
-        self::assertStringContainsString('>Archive</a>', $html);
-        self::assertStringNotContainsString('>Downloads</a>', $html, 'folders are not listed');
+        $rows = self::rowsOf($html);
+        self::assertSame([500, 501, 502, 513], array_keys($rows), 'the folder has nothing listed below it at this depth');
         self::assertStringContainsString('<th>Preview</th>', $html);
         self::assertStringContainsString('<th>Production</th>', $html);
-        self::assertStringContainsString('badge-success">published</span>', $html);
+        self::assertStringContainsString('<span class="text-success me-1" title="published">', $rows[501]);
+        self::assertStringContainsString('<span class="visually-hidden">published</span>', $rows[501]);
+        self::assertStringContainsString('<td class="nowrap">' . BackendUtility::datetime(1797000000) . '</td>', $rows[501], 'the time of publication in its own column');
+        self::assertStringContainsString('<span class="text-body-secondary me-1" title="not published">', $rows[502]);
         self::assertStringContainsString('published: <strong>1</strong>', $html);
         self::assertStringContainsString('data-fortlet-module-action="publish" data-page="500" data-target="preview" data-depth="1"', $html);
         self::assertStringNotContainsString('data-fortlet-module-action="listed"', $html, 'no filter, no "publish the listed pages"');
@@ -166,7 +167,7 @@ final class PublishModuleControllerTest extends FunctionalTestCase
         $html = $this->render(self::ADMIN, ['id' => 500, 'depth' => '0', 'filter' => '1', 'target' => 'preview', 'states' => ['notPublished']]);
 
         self::assertStringContainsString('data-fortlet-module-action="listed" data-page="500" data-target="preview" data-depth="0" data-language="0" data-states="notPublished"', $html);
-        self::assertStringContainsString('>Deeper</a>', $html);
+        self::assertArrayHasKey(510, self::rowsOf($html));
         self::assertStringContainsString('Publish the listed pages (13)', $html);
     }
 
@@ -181,8 +182,8 @@ final class PublishModuleControllerTest extends FunctionalTestCase
 
         $html = $this->render(self::ADMIN, ['id' => 500, 'depth' => '1', 'filter' => '1', 'target' => 'preview', 'states' => $allButPublished]);
 
-        self::assertStringNotContainsString('>Offer</a>', $html, 'page 501 is published on Preview');
-        self::assertStringContainsString('>Archive</a>', $html);
+        self::assertArrayNotHasKey(501, self::rowsOf($html), 'page 501 is published on Preview');
+        self::assertArrayHasKey(502, self::rowsOf($html));
         self::assertStringNotContainsString('value="published" id="fortlet-module-state-published" checked', $html);
         self::assertStringContainsString('value="edited" id="fortlet-module-state-edited" checked', $html);
         self::assertStringContainsString('published: <strong>1</strong>', $html, 'the counts stay those of all pages');
@@ -197,8 +198,7 @@ final class PublishModuleControllerTest extends FunctionalTestCase
         self::assertIsArray($json);
         self::assertIsArray($json['depths']);
         self::assertIsArray($json['depths'][0]);
-        preg_match_all('#>([^<>]+)</a>#', $html, $titles);
-        $listedRows = count(array_filter($titles[1], static fn(string $title): bool => !in_array($title, ['Previous', 'Next', 'Deeper'], true)));
+        $listedRows = count(array_filter(self::rowsOf($html), static fn(string $row): bool => str_starts_with($row, '<tr data-uid="') && str_contains($row, 'data-fortlet-module-row="page"')));
         self::assertStringContainsString((string)$listedRows, (string)json_encode($json['labels'] ?? null), '"publish the listed pages" counts the rows the list shows');
     }
 
@@ -220,12 +220,10 @@ final class PublishModuleControllerTest extends FunctionalTestCase
      */
     private static function rowsOf(string $html): array
     {
-        preg_match_all('#<tr data-fortlet-module-row="\w+".*?</tr>#s', $html, $matches);
+        preg_match_all('#<tr data-uid="(\d+)" data-fortlet-module-row="\w+".*?</tr>#s', $html, $matches, PREG_SET_ORDER);
         $rows = [];
-        foreach ($matches[0] as $row) {
-            if (preg_match('#edit%5Bpages%5D%5B(\d+)%5D#', $row, $uid) === 1) {
-                $rows[(int)$uid[1]] = $row;
-            }
+        foreach ($matches as $match) {
+            $rows[(int)$match[1]] = $match[0];
         }
 
         return $rows;
@@ -256,13 +254,13 @@ final class PublishModuleControllerTest extends FunctionalTestCase
 
         $rows = self::rowsOf($this->render(self::ADMIN, ['id' => 500, 'depth' => '0', 'filter' => '1', 'target' => 'preview', 'states' => ['notPublished']]));
 
-        self::assertStringStartsWith('<tr data-fortlet-module-row="context" class="opacity-50">', $rows[500], 'published, shown for context');
-        self::assertStringStartsWith('<tr data-fortlet-module-row="structure" class="opacity-50">', $rows[503], 'the folder');
-        self::assertStringStartsWith('<tr data-fortlet-module-row="page">', $rows[508]);
+        self::assertStringStartsWith('<tr data-uid="500" data-fortlet-module-row="context" class="opacity-50">', $rows[500], 'published, shown for context');
+        self::assertStringStartsWith('<tr data-uid="503" data-fortlet-module-row="structure" class="opacity-50">', $rows[503], 'the folder');
+        self::assertStringStartsWith('<tr data-uid="508" data-fortlet-module-row="page">', $rows[508]);
         self::assertStringNotContainsString('data-fortlet-page-action', $rows[500]);
         self::assertStringNotContainsString('data-fortlet-page-action', $rows[503]);
         self::assertStringNotContainsString('badge', $rows[503], 'no states for the folder');
-        self::assertStringContainsString('badge-success', $rows[500], 'a context row shows its states');
+        self::assertStringContainsString('<span class="text-success me-1" title="published">', $rows[500], 'a context row shows its states');
     }
 
     #[Test]
@@ -275,20 +273,26 @@ final class PublishModuleControllerTest extends FunctionalTestCase
             $publications->recordSuccess(new RecordReference('pages', $uid), $target, 'id-' . $uid, PublicationKind::Page, 'checksum', new \DateTimeImmutable('@1797000000'));
         }
         // edited after its publication
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['tstamp' => 1797000100], ['uid' => 500]);
         $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['tstamp' => 1797000100], ['uid' => 502]);
 
         $rows = self::rowsOf($this->render(self::ADMIN, ['id' => 500, 'depth' => '1', 'target' => 'preview']));
 
         self::assertStringNotContainsString('data-fortlet-page-action="publish"', $rows[501], 'published: unpublish only');
         self::assertStringContainsString('data-fortlet-page-action="remove" data-page="501" data-target="preview" title="Unpublish from Preview" aria-label="Unpublish from Preview"', $rows[501]);
-        self::assertStringContainsString('data-fortlet-page-action="publish" data-page="502" data-target="preview" title="Publish to Preview" aria-label="Publish to Preview"', $rows[502], 'edited: both');
-        self::assertStringContainsString('data-fortlet-page-action="remove" data-page="502"', $rows[502]);
+        self::assertStringContainsString('data-fortlet-page-action="publish" data-page="500" data-target="preview" title="Publish to Preview" aria-label="Publish to Preview"', $rows[500], 'edited: both');
+        self::assertStringContainsString('data-fortlet-page-action="remove" data-page="500"', $rows[500]);
+        self::assertStringContainsString('<span class="text-warning me-1" title="edited since publication">', $rows[500]);
+        self::assertMatchesRegularExpression('#<button type="button" class="btn btn-default opacity-50" aria-disabled="true" title="([^"]+)" aria-label="\1" data-fortlet-page-refused>#', $rows[502], 'hidden and edited: publish shown, deactivated, with the reason');
+        self::assertStringNotContainsString('data-fortlet-page-action="publish" data-page="502"', $rows[502]);
+        self::assertStringContainsString('data-fortlet-page-action="remove" data-page="502"', $rows[502], 'still on the target: unpublish stays');
         self::assertStringContainsString('data-fortlet-page-action="publish" data-page="513"', $rows[513], 'not published: publish only');
         self::assertStringNotContainsString('data-fortlet-page-action="remove"', $rows[513]);
         self::assertStringContainsString('data-confirm-title="Unpublish &quot;Offer&quot; from Preview?"', $rows[501]);
         self::assertStringContainsString('Its translations on Preview are removed with it.', $rows[501]);
         self::assertStringContainsString('data-confirm-blocked="Subpages of this page are still on Preview', $rows[501], 'its subpage 504 is on Preview');
         self::assertStringContainsString('data-confirm-blocked=""', $rows[502]);
+        self::assertStringContainsString('title="Hidden pages are not published."', $rows[502]);
     }
 
     #[Test]

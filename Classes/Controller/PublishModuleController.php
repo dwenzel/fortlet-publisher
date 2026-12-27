@@ -10,6 +10,7 @@ use Dwenzel\FortletPublisher\Module\ListResult;
 use Dwenzel\FortletPublisher\Module\ListState;
 use Dwenzel\FortletPublisher\Module\PublishList;
 use Dwenzel\FortletPublisher\Module\RowKind;
+use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\Subtree;
 use Dwenzel\FortletPublisher\Status\PageStatus;
 use Dwenzel\FortletPublisher\Status\StateLabels;
@@ -29,6 +30,7 @@ use TYPO3\CMS\Core\Localization\LanguageService;
 use TYPO3\CMS\Core\Localization\LanguageServiceFactory;
 use TYPO3\CMS\Core\Page\PageRenderer;
 use TYPO3\CMS\Core\Site\SiteFinder;
+use TYPO3\CMS\Core\Information\Typo3Version;
 use TYPO3\CMS\Core\Type\Bitmask\Permission;
 
 /**
@@ -49,6 +51,8 @@ final readonly class PublishModuleController
         private UriBuilder $uriBuilder,
         private PageRenderer $pageRenderer,
         private IconFactory $iconFactory,
+        private StateLabels $stateLabels,
+        private Typo3Version $typo3Version,
     ) {}
 
     public function handleRequest(ServerRequestInterface $request): ResponseInterface
@@ -68,7 +72,13 @@ final readonly class PublishModuleController
         if (!is_array($page) || !is_numeric($page['uid'] ?? null)) {
             return $this->message($view, $language, 'module.noPage');
         }
-        $view->getDocHeaderComponent()->setMetaInformation($page);
+        $docHeader = $view->getDocHeaderComponent();
+        // TYPO3 14 shows the page as a breadcrumb; TYPO3 13 as meta information
+        if ($this->typo3Version->getMajorVersion() >= 14) {
+            $docHeader->setPageBreadcrumb($page);
+        } else {
+            $docHeader->setMetaInformation($page);
+        }
         $pageUid = (int)$page['uid'];
         $defaultUid = is_numeric($page['l10n_parent'] ?? null) && (int)$page['l10n_parent'] > 0 ? (int)$page['l10n_parent'] : $pageUid;
 
@@ -89,6 +99,7 @@ final readonly class PublishModuleController
         $result = $this->publishList->list($query, $user, $language);
 
         $this->pageRenderer->loadJavaScriptModule('@dwenzel/fortlet-publisher/publish-module.js');
+        $this->pageRenderer->loadJavaScriptModule('@typo3/backend/context-menu.js');
         $this->pageRenderer->addInlineLanguageLabelFile('EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf', 'module.');
         $view->assignMultiple([
             'page' => [
@@ -134,7 +145,7 @@ final readonly class PublishModuleController
                 ],
                 $targets,
             ),
-            'rows' => $this->rows($result, $query, $language),
+            'rows' => $this->rows($result, $query, $user, $language),
             'total' => $result->total,
             'listed' => $result->listed,
             'listedLabel' => $this->label($language, 'module.action.listed', [$this->number($result->listed, $language)]),
@@ -217,52 +228,107 @@ final readonly class PublishModuleController
     }
 
     /**
-     * The rows for the template: the core page icon with its descriptive text, the tree lines,
-     * the state per target and, for the filter's target, the actions for the page alone.
+     * The rows for the template: the core page icon with its descriptive text, which opens the
+     * context menu as in the backend's page tree overview, the tree lines, the state per target
+     * as icons, the time of the last publication, and, for the filter's target, the actions for
+     * the page alone.
      *
      * @return list<array<string, mixed>>
      */
-    private function rows(ListResult $result, ListQuery $query, LanguageService $language): array
+    private function rows(ListResult $result, ListQuery $query, BackendUserAuthentication $user, LanguageService $language): array
     {
         $rows = [];
         $actionTarget = $this->targetLabel($result, $query->target);
         foreach ($result->rows as $row) {
             $cells = [];
             foreach ($result->targets as $target) {
-                if ($row['kind'] === RowKind::Structure) {
-                    $cells[] = ['target' => $target->label, 'text' => '', 'badge' => '', 'publishedAt' => '', 'queued' => false];
-                    continue;
-                }
-                $status = $row['statuses'][$target->identifier] ?? null;
+                $status = $row['kind'] === RowKind::Structure ? null : ($row['statuses'][$target->identifier] ?? null);
                 $publishedAt = $status?->publishedAt();
                 $cells[] = [
-                    'target' => $target->label,
-                    'text' => $status->text ?? $this->label($language, 'module.state.notPublished'),
-                    'badge' => self::badge($status),
+                    'states' => $row['kind'] === RowKind::Structure ? [] : $this->stateIcons($status, $language),
                     'publishedAt' => $publishedAt === null ? '' : BackendUtility::datetime($publishedAt->getTimestamp()),
-                    'queued' => $status?->queued !== null,
                 ];
             }
             $status = $row['statuses'][$query->target] ?? null;
             $page = $row['kind'] === RowKind::Page;
+            $iconText = BackendUtility::getRecordIconAltText($row['record'], 'pages', false);
+            $icon = '<span title="' . htmlspecialchars($iconText) . '" aria-label="' . htmlspecialchars($iconText) . '" role="img">'
+                . $this->iconFactory->getIconForRecord('pages', $row['record'], IconSize::SMALL)->render() . '</span>';
+            if ($this->mayEdit($user, $row['record'])) {
+                $icon = BackendUtility::wrapClickMenuOnIcon($icon, 'pages', $row['uid']);
+            }
+            $refusal = $row['refusal'];
             $rows[] = [
                 'uid' => $row['uid'],
                 'title' => $row['title'],
                 'kind' => $row['kind']->value,
                 'dimmed' => $row['kind']->isDimmed(),
-                'icon' => $this->iconFactory->getIconForRecord('pages', $row['record'], IconSize::SMALL)->render(),
-                'iconText' => BackendUtility::getRecordIconAltText($row['record'], 'pages', false),
+                'icon' => $icon,
                 'lines' => array_map(static fn(bool $line): string => $line ? 'line' : 'clear', $row['lines']),
                 'join' => $row['level'] === 0 ? '' : ($row['last'] ? 'joinbottom' : 'join'),
-                'editUrl' => (string)$this->uriBuilder->buildUriFromRoute('record_edit', ['edit' => ['pages' => [$row['uid'] => 'edit']]]),
                 'cells' => $cells,
                 'publish' => $page && $status?->state() !== TargetState::Published,
+                'refusal' => $refusal === null ? '' : vsprintf($language->sL($refusal->labelKey()), $refusal->arguments),
                 'remove' => $page && $status?->detail?->canBeRemoved() === true,
                 'confirm' => $this->confirmation($row, $actionTarget, $language),
             ];
         }
 
         return $rows;
+    }
+
+    /**
+     * Whether the user may edit the page, as the backend's page tree overview checks it before
+     * the page icon opens the context menu.
+     *
+     * @param array<string, mixed> $record
+     */
+    private function mayEdit(BackendUserAuthentication $user, array $record): bool
+    {
+        // TYPO3 14 deprecates recordEditAccessInternals() for checkRecordEditAccess()
+        if ($this->typo3Version->getMajorVersion() >= 14) {
+            return $user->checkRecordEditAccess('pages', $record)->isAllowed;
+        }
+
+        return $user->recordEditAccessInternals('pages', $record);
+    }
+
+    /**
+     * The state of a page on a target as core icons, each with its text: the state, and in
+     * addition queued or waiting for the start time.
+     *
+     * @return list<array{icon: string, tone: string, text: string}>
+     */
+    private function stateIcons(?PageStatus $status, LanguageService $language): array
+    {
+        $state = $status?->state() ?? TargetState::NotPublished;
+        [$icon, $tone] = match ($state) {
+            TargetState::NotPublished => ['actions-circle', 'text-body-secondary'],
+            TargetState::Published => ['actions-check-circle', 'text-success'],
+            TargetState::Edited => ['actions-document-edit', 'text-warning'],
+            TargetState::Failed => ['actions-exclamation-circle', 'text-danger'],
+        };
+        $text = $state === TargetState::Failed && $status !== null
+            ? $this->stateLabels->state($language, TargetState::Failed, $status->detail)
+            : $this->label($language, 'state.' . $state->value);
+        $icons = [['icon' => $icon, 'tone' => $tone, 'text' => $text]];
+        if ($status?->queued !== null) {
+            $icons[] = [
+                'icon' => $status->queued === QueueAction::Remove ? 'actions-cloud-slash' : 'actions-cloud-upload',
+                'tone' => 'text-info',
+                'text' => $this->label($language, 'state.queued.' . $status->queued->value),
+            ];
+        }
+        $waitsUntil = $status?->detail?->publication->waitsUntil;
+        if ($waitsUntil !== null) {
+            $icons[] = [
+                'icon' => 'actions-clock',
+                'tone' => 'text-info',
+                'text' => $this->label($language, 'state.waiting', [BackendUtility::datetime($waitsUntil->getTimestamp())]),
+            ];
+        }
+
+        return $icons;
     }
 
     /**
@@ -316,17 +382,6 @@ final readonly class PublishModuleController
         parse_str($uri->getQuery(), $fields);
 
         return ['formAction' => (string)$uri->withQuery(''), 'formFields' => $fields];
-    }
-
-    private static function badge(?PageStatus $status): string
-    {
-        return match ($status?->rank) {
-            PageStatus::FAILED => 'danger',
-            PageStatus::EDITED => 'warning',
-            PageStatus::QUEUED, PageStatus::WAITING => 'info',
-            PageStatus::PUBLISHED => 'success',
-            default => 'default',
-        };
     }
 
     private function message(ModuleTemplate $view, LanguageService $language, string $key): ResponseInterface

@@ -540,11 +540,11 @@
 			<trans-unit id="module.column.page" resname="module.column.page">
 				<source>Page</source>
 			</trans-unit>
-			<trans-unit id="module.publishedAt" resname="module.publishedAt">
-				<source>published %s</source>
-			</trans-unit>
 			<trans-unit id="module.limit" resname="module.limit">
 				<source>Showing %1$s of %2$s pages. Choose fewer levels or a page further down to see the rest.</source>
+			</trans-unit>
+			<trans-unit id="module.column.published" resname="module.column.published">
+				<source>Published</source>
 			</trans-unit>
 			<trans-unit id="module.column.actions" resname="module.column.actions">
 				<source>Actions on %s</source>
