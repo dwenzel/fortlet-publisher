@@ -23,4 +23,4 @@
 - [x] 4.1 Measure the module for the root of the CMS copy with all levels (about 2,200 pages): reading and rendering time; keep it under one second, else lower the limit.
 - [x] 4.2 PHPStan, unit and functional tests on TYPO3 13.4 and 14.3; render the documentation.
 - [x] 4.3 Documentation: the editors' page on the module (tree, icons, dimmed rows, limit, per-page actions) and the CHANGELOG.
-- [ ] 4.4 Check in the CMS copy that scheduler task 21 stays OK.
+- [x] 4.4 Check in the CMS copy that scheduler task 21 stays OK.
