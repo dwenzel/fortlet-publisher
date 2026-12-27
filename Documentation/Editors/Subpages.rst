@@ -36,6 +36,9 @@ included.
 A page has at most one queued action per target. Queueing it again replaces the
 earlier one.
 
+To publish only the pages of a branch that were edited or failed, use the
+:ref:`Publish module <publish-module>`.
+
 ..  _jobs:
 
 Follow the progress

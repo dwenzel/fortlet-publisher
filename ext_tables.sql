@@ -57,6 +57,7 @@ CREATE TABLE tx_fortletpublisher_job (
 	finished_at int(11) unsigned DEFAULT '0' NOT NULL,
 	cancelled_at int(11) unsigned DEFAULT '0' NOT NULL,
 	total int(11) unsigned DEFAULT '0' NOT NULL,
+	selection smallint(5) unsigned DEFAULT '0' NOT NULL,
 
 	PRIMARY KEY (uid),
 	KEY site_target (site, target),

@@ -13,6 +13,7 @@ in TYPO3 alone changes nothing on the website. The names of the targets, here
 
     PublishPage
     Subpages
+    Module
     Translations
     State
     StartEndTimes

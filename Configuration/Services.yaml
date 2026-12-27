@@ -86,6 +86,15 @@ services:
   Dwenzel\FortletPublisher\PageTree\PageTreeStatus:
     public: true
 
+  Dwenzel\FortletPublisher\Status\PageStatuses:
+    public: true
+
+  Dwenzel\FortletPublisher\Module\PublishList:
+    public: true
+
+  Dwenzel\FortletPublisher\Controller\PublishModuleController:
+    public: true
+
   Dwenzel\FortletPublisher\Backend\PublishButtons:
     public: true
 

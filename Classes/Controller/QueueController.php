@@ -7,6 +7,8 @@ namespace Dwenzel\FortletPublisher\Controller;
 use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
+use Dwenzel\FortletPublisher\Module\ListQuery;
+use Dwenzel\FortletPublisher\Module\PublishList;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Queue\EntryState;
 use Dwenzel\FortletPublisher\Queue\JobList;
@@ -29,7 +31,8 @@ use TYPO3\CMS\Core\Type\Bitmask\Permission;
 
 /**
  * The AJAX route for publishing jobs: count the pages a job would cover per depth, enqueue
- * a job, cancel a job, and list the jobs the user sees. Nothing is sent to a target here.
+ * a job, count and enqueue the pages the publishing module lists, cancel a job, and list the
+ * jobs the user sees. Nothing is sent to a target here.
  */
 final readonly class QueueController
 {
@@ -49,6 +52,7 @@ final readonly class QueueController
         private JobList $jobList,
         private LanguageServiceFactory $languageServiceFactory,
         private Context $context,
+        private PublishList $publishList,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -65,6 +69,7 @@ final readonly class QueueController
             'jobs' => new JsonResponse(['success' => true, 'jobs' => $jobs = $this->jobList->forUser($user, $language), 'pending' => $this->pending($jobs)]),
             'cancel' => $this->cancel($user, $language, $body),
             'count', 'enqueue' => $this->forPage($user, $language, $body),
+            'countListed', 'enqueueListed' => $this->forListed($user, $language, $body),
             default => $this->refuse($language, 'badRequest', 400),
         };
     }
@@ -127,6 +132,118 @@ final readonly class QueueController
     }
 
     /**
+     * The pages the publishing module lists with a filter on one target: counted for the dialog,
+     * or enqueued as one publication job of exactly these pages. They are read again from the
+     * filter, so the job covers the pages in the chosen states at the time of the request.
+     *
+     * @param array<array-key, mixed> $body
+     */
+    private function forListed(BackendUserAuthentication $user, LanguageService $language, array $body): ResponseInterface
+    {
+        $pageUid = filter_var($body['page'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $targetIdentifier = $body['target'] ?? null;
+        if (!is_int($pageUid) || !is_string($targetIdentifier)) {
+            return $this->refuse($language, 'badRequest', 400);
+        }
+        $page = BackendUtility::readPageAccess($pageUid, $user->getPagePermsClause(Permission::PAGE_SHOW));
+        if (!is_array($page)) {
+            return $this->refuse($language, 'pageAccess', 403);
+        }
+        $target = $this->target($pageUid, $targetIdentifier);
+        if ($target === null) {
+            return $this->refuse($language, 'unknownTarget', 400, [$targetIdentifier]);
+        }
+        if (!$this->permission->mayPublish($user, $target)) {
+            return $this->refuse($language, 'permission', 403, [$target->label]);
+        }
+        $query = ListQuery::fromParameters($pageUid, $body);
+        if (!$query->isFiltered()) {
+            return $this->refuse($language, 'badRequest', 400);
+        }
+        $listed = $this->publishList->listed($query, $user, $language);
+        $subtree = $this->selector->offerable($listed);
+        $aboveUid = $this->pageInLanguage($pageUid, $query->language);
+        $title = is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $pageUid;
+
+        if (($body['action'] ?? null) === 'countListed') {
+            $above = $aboveUid === null ? [] : $this->pagesAbove->notOnTarget($aboveUid, $target->identifier);
+
+            return $this->countListed($language, $subtree, count($listed), $query->depth, $title, $target, $above);
+        }
+        $pages = $subtree->pages(0);
+        if ($pages === []) {
+            return $this->refuse($language, 'nothingListed', 400);
+        }
+        if ($aboveUid !== null && filter_var($body['above'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $above = $this->pagesAbove->notOnTarget($aboveUid, $target->identifier);
+            if (!self::includable($above)) {
+                return $this->refuse($language, 'pagesAbove', 400);
+            }
+            foreach ($above as $index => $abovePage) {
+                $pages[$abovePage['uid']] = -1 - $index;
+            }
+        }
+        $this->queue->enqueue($target->siteIdentifier, $target->identifier, $pageUid, $query->depth, QueueAction::Publish, self::userUid($user), $pages, $this->now(), '', true);
+
+        return $this->answer(
+            true,
+            $this->label($language, 'queue.enqueued.title'),
+            $this->label($language, 'queue.enqueued.publish', [count($pages), $target->label]),
+        );
+    }
+
+    /**
+     * @param list<array{uid: int, title: string, refusal: ?NotPublishable}> $above
+     */
+    private function countListed(LanguageService $language, Subtree $subtree, int $listed, int $depth, string $title, Target $target, array $above): ResponseInterface
+    {
+        $leftOut = [];
+        foreach ($subtree->leftOut(0) as $reason => $number) {
+            $key = in_array($reason, self::LEFT_OUT_LABELS, true) ? $reason : 'other';
+            $leftOut[$key] = ($leftOut[$key] ?? 0) + $number;
+        }
+        $pages = count($subtree->pages(0));
+
+        return new JsonResponse([
+            'success' => true,
+            'labels' => [
+                'title' => $this->label($language, 'queue.dialog.title.listed', [$title, $target->label]),
+                'depth' => $this->label($language, 'queue.dialog.listed', [$listed]),
+                'leftOut' => $this->label($language, 'queue.dialog.leftOut'),
+                'queue' => $this->label($language, 'queue.dialog.queue'),
+                'cancel' => $this->label($language, 'queue.dialog.cancel'),
+            ],
+            'depths' => [[
+                'depth' => $depth,
+                'label' => $this->label($language, 'queue.dialog.listed.queued'),
+                'pages' => $pages,
+                'summary' => $this->label($language, 'queue.dialog.pages', [$pages]),
+                'leftOut' => array_map(
+                    fn(string $reason, int $number): array => ['label' => $this->label($language, 'queue.leftOut.' . $reason), 'count' => $number],
+                    array_keys($leftOut),
+                    array_values($leftOut),
+                ),
+            ]],
+            'above' => $this->aboveForDialog($language, $target, $above),
+        ]);
+    }
+
+    /**
+     * The page in a language: the page itself in the default language, else its translation.
+     */
+    private function pageInLanguage(int $pageUid, int $language): ?int
+    {
+        if ($language === 0) {
+            return $pageUid;
+        }
+        $translations = BackendUtility::getRecordLocalization('pages', $pageUid, $language);
+        $first = is_array($translations) ? ($translations[0] ?? null) : null;
+        $uid = is_array($first) ? ($first['uid'] ?? null) : null;
+
+        return is_numeric($uid) ? (int)$uid : null;
+    }
+
+    /**
      * @param list<array{uid: int, title: string, refusal: ?NotPublishable}> $above
      */
     private function count(LanguageService $language, Subtree $subtree, QueueAction $action, string $title, Target $target, array $above = []): ResponseInterface
@@ -161,19 +278,28 @@ final readonly class QueueController
                 'cancel' => $this->label($language, 'queue.dialog.cancel'),
             ],
             'depths' => $depths,
-            'above' => $above === [] ? null : [
-                'note' => $this->label($language, 'queue.dialog.above', [$target->label]),
-                'pages' => array_map(
-                    fn(array $page): array => [
-                        'title' => $page['title'],
-                        'reason' => $page['refusal'] === null ? '' : vsprintf($language->sL($page['refusal']->labelKey()), $page['refusal']->arguments),
-                    ],
-                    $above,
-                ),
-                'include' => self::includable($above) ? $this->label($language, 'queue.dialog.above.include', [count($above)]) : '',
-                'blocked' => self::includable($above) ? '' : $this->label($language, 'queue.dialog.above.blocked'),
-            ],
+            'above' => $this->aboveForDialog($language, $target, $above),
         ]);
+    }
+
+    /**
+     * @param list<array{uid: int, title: string, refusal: ?NotPublishable}> $above
+     * @return array{note: string, pages: list<array{title: string, reason: string}>, include: string, blocked: string}|null
+     */
+    private function aboveForDialog(LanguageService $language, Target $target, array $above): ?array
+    {
+        return $above === [] ? null : [
+            'note' => $this->label($language, 'queue.dialog.above', [$target->label]),
+            'pages' => array_map(
+                fn(array $page): array => [
+                    'title' => $page['title'],
+                    'reason' => $page['refusal'] === null ? '' : vsprintf($language->sL($page['refusal']->labelKey()), $page['refusal']->arguments),
+                ],
+                $above,
+            ),
+            'include' => self::includable($above) ? $this->label($language, 'queue.dialog.above.include', [count($above)]) : '',
+            'blocked' => self::includable($above) ? '' : $this->label($language, 'queue.dialog.above.blocked'),
+        ];
     }
 
     /**
