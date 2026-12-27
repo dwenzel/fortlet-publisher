@@ -7,18 +7,18 @@ namespace Dwenzel\FortletPublisher\Module;
 use Dwenzel\FortletPublisher\Queue\Subtree;
 
 /**
- * What the publishing module lists: the page, the depth, the language, an optional filter by
- * one target and states, and the page of rows.
+ * What the publishing module lists: the page, the depth, the language, and the filter by one
+ * target and states.
  */
 final readonly class ListQuery
 {
-    public const ROWS = 100;
+    /** the most rows the module shows */
+    public const LIMIT = 1000;
 
     /**
      * @param int $page the page selected in the page tree, in the default language
      * @param int $depth levels below the page; 0 for all levels
      * @param list<ListState> $states the filter; empty for none
-     * @param int $rowsPage the page of rows, from 1
      */
     public function __construct(
         public int $page,
@@ -26,7 +26,6 @@ final readonly class ListQuery
         public int $language = 0,
         public string $target = '',
         public array $states = [],
-        public int $rowsPage = 1,
     ) {}
 
     /**
@@ -38,7 +37,6 @@ final readonly class ListQuery
     {
         $depth = filter_var($parameters['depth'] ?? null, FILTER_VALIDATE_INT);
         $language = filter_var($parameters['language'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
-        $rowsPage = filter_var($parameters['rowsPage'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $states = $parameters['states'] ?? [];
         $states = is_array($states) ? $states : explode(',', is_string($states) ? $states : '');
         $target = $parameters['target'] ?? '';
@@ -49,7 +47,6 @@ final readonly class ListQuery
             is_int($language) ? $language : 0,
             is_string($target) ? $target : '',
             ListState::fromValues(array_values(array_filter($states, 'is_string'))),
-            is_int($rowsPage) ? $rowsPage : 1,
         );
     }
 

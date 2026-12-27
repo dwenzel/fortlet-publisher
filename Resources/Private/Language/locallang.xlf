@@ -535,25 +535,46 @@
 				<source>Remove with subpages</source>
 			</trans-unit>
 			<trans-unit id="module.action.listed" resname="module.action.listed">
-				<source>Publish the listed pages</source>
+				<source>Publish the listed pages (%s)</source>
 			</trans-unit>
 			<trans-unit id="module.column.page" resname="module.column.page">
 				<source>Page</source>
 			</trans-unit>
-			<trans-unit id="module.hidden" resname="module.hidden">
-				<source>hidden</source>
-			</trans-unit>
 			<trans-unit id="module.publishedAt" resname="module.publishedAt">
 				<source>published %s</source>
 			</trans-unit>
-			<trans-unit id="module.paging" resname="module.paging">
-				<source>Page %1$d of %2$d, %3$d pages listed</source>
+			<trans-unit id="module.limit" resname="module.limit">
+				<source>Showing %1$s of %2$s pages. Choose fewer levels or a page further down to see the rest.</source>
 			</trans-unit>
-			<trans-unit id="module.paging.previous" resname="module.paging.previous">
-				<source>Previous</source>
+			<trans-unit id="module.column.actions" resname="module.column.actions">
+				<source>Actions on %s</source>
 			</trans-unit>
-			<trans-unit id="module.paging.next" resname="module.paging.next">
-				<source>Next</source>
+			<trans-unit id="module.row.publish" resname="module.row.publish">
+				<source>Publish to %s</source>
+			</trans-unit>
+			<trans-unit id="module.row.remove" resname="module.row.remove">
+				<source>Unpublish from %s</source>
+			</trans-unit>
+			<trans-unit id="module.unpublish.title" resname="module.unpublish.title">
+				<source>Unpublish &quot;%1$s&quot; from %2$s?</source>
+			</trans-unit>
+			<trans-unit id="module.unpublish.text" resname="module.unpublish.text">
+				<source>The page is removed from %s. Its subpages are not changed.</source>
+			</trans-unit>
+			<trans-unit id="module.unpublish.translations" resname="module.unpublish.translations">
+				<source>Its translations on %s are removed with it.</source>
+			</trans-unit>
+			<trans-unit id="module.unpublish.below" resname="module.unpublish.below">
+				<source>Subpages of this page are still on %s, and the target refuses to remove a page whose subpages are still there. Use &quot;Remove with subpages&quot; instead.</source>
+			</trans-unit>
+			<trans-unit id="module.unpublish.confirm" resname="module.unpublish.confirm">
+				<source>Unpublish</source>
+			</trans-unit>
+			<trans-unit id="module.unpublish.cancel" resname="module.unpublish.cancel">
+				<source>Cancel</source>
+			</trans-unit>
+			<trans-unit id="module.thousands" resname="module.thousands">
+				<source>,</source>
 			</trans-unit>
 			<trans-unit id="module.noRows" resname="module.noRows">
 				<source>No page is listed. Choose another depth or filter.</source>

@@ -93,7 +93,7 @@
                             </f:if>
                             <f:if condition="{query.filtered} && {target.identifier} == {query.target}">
                                 <button type="button" class="btn btn-primary" data-fortlet-module-action="listed" data-page="{page.uid}" data-target="{target.identifier}" data-depth="{query.depth}" data-language="{query.language}" data-states="{query.states -> f:join(separator: ',')}">
-                                    <f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.action.listed" />
+                                    {listedLabel}
                                 </button>
                             </f:if>
                         </div>
@@ -102,6 +102,12 @@
             </div>
         </f:for>
     </div>
+
+    <f:if condition="{cut}">
+        <div class="callout callout-info" data-fortlet-module-limit>
+            <div class="callout-body">{cut}</div>
+        </div>
+    </f:if>
 
     <f:if condition="{rows}">
         <f:then>
@@ -113,35 +119,55 @@
                             <f:for each="{targets}" as="target">
                                 <th>{target.label}</th>
                             </f:for>
+                            <th class="col-control"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.actions" arguments="{0: actionTarget}" /></th>
                         </tr>
                     </thead>
                     <tbody>
                         <f:for each="{rows}" as="row">
-                            <tr>
-                                <td style="padding-left: calc({row.level} * 1.25rem + .75rem)">
-                                    <a href="{row.editUrl}">{row.title}</a>
-                                    <f:if condition="{row.hidden}"> <span class="badge badge-default"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.hidden" /></span></f:if>
+                            <tr data-fortlet-module-row="{row.kind}"{f:if(condition: row.dimmed, then: ' class="opacity-50"')}>
+                                <td class="col-title">
+                                    <div class="treeline-container">
+                                        <f:for each="{row.lines}" as="line"><span class="treeline-icon treeline-icon-{line}"></span></f:for><f:if condition="{row.join}"><span class="treeline-icon treeline-icon-{row.join}"></span></f:if>
+                                        <span title="{row.iconText}" aria-label="{row.iconText}" role="img">{row.icon -> f:format.raw()}</span>
+                                        <a href="{row.editUrl}">{row.title}</a>
+                                    </div>
                                 </td>
                                 <f:for each="{row.cells}" as="cell">
                                     <td>
-                                        <span class="badge badge-{cell.badge}">{cell.text}</span>
-                                        <f:if condition="{cell.publishedAt}">
-                                            <div class="text-body-secondary small"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.publishedAt" arguments="{0: cell.publishedAt}" /></div>
+                                        <f:if condition="{cell.text}">
+                                            <span class="badge badge-{cell.badge}">{cell.text}</span>
+                                            <f:if condition="{cell.publishedAt}">
+                                                <div class="text-body-secondary small"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.publishedAt" arguments="{0: cell.publishedAt}" /></div>
+                                            </f:if>
                                         </f:if>
                                     </td>
                                 </f:for>
+                                <td class="col-control">
+                                    <div class="btn-group" role="group">
+                                        <f:if condition="{row.publish}">
+                                            <f:variable name="text"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.row.publish" arguments="{0: actionTarget}" /></f:variable>
+                                            <button type="button" class="btn btn-default btn-sm" data-fortlet-page-action="publish" data-page="{row.uid}" data-target="{query.target}" title="{text}" aria-label="{text}">
+                                                <core:icon identifier="actions-upload" size="small" />
+                                            </button>
+                                        </f:if>
+                                        <f:if condition="{row.remove}">
+                                            <f:variable name="text"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.row.remove" arguments="{0: actionTarget}" /></f:variable>
+                                            <button type="button" class="btn btn-default btn-sm" data-fortlet-page-action="remove" data-page="{row.uid}" data-target="{query.target}" title="{text}" aria-label="{text}"
+                                                data-confirm-title="{row.confirm.title}"
+                                                data-confirm-text="{row.confirm.text}"
+                                                data-confirm-blocked="{row.confirm.blocked}"
+                                                data-confirm-ok="{row.confirm.ok}"
+                                                data-confirm-cancel="{row.confirm.cancel}">
+                                                <core:icon identifier="actions-delete" size="small" />
+                                            </button>
+                                        </f:if>
+                                    </div>
+                                </td>
                             </tr>
                         </f:for>
                     </tbody>
                 </table>
             </div>
-            <f:if condition="{paging.pages} > 1">
-                <nav class="mt-3 d-flex align-items-center gap-2">
-                    <f:if condition="{paging.previous}"><a class="btn btn-default" href="{paging.previous}"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.paging.previous" /></a></f:if>
-                    <span><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.paging" arguments="{0: paging.current, 1: paging.pages, 2: total}" /></span>
-                    <f:if condition="{paging.next}"><a class="btn btn-default" href="{paging.next}"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.paging.next" /></a></f:if>
-                </nav>
-            </f:if>
         </f:then>
         <f:else>
             <div class="callout callout-info">

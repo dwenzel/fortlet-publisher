@@ -167,6 +167,7 @@ final class PublishModuleControllerTest extends FunctionalTestCase
 
         self::assertStringContainsString('data-fortlet-module-action="listed" data-page="500" data-target="preview" data-depth="0" data-language="0" data-states="notPublished"', $html);
         self::assertStringContainsString('>Deeper</a>', $html);
+        self::assertStringContainsString('Publish the listed pages (13)', $html);
     }
 
 
@@ -211,6 +212,98 @@ final class PublishModuleControllerTest extends FunctionalTestCase
         }
         self::assertStringNotContainsString('No filter', $html, 'the filter always has a target');
         self::assertMatchesRegularExpression('#<option value="preview"\s+selected#', $html);
+    }
+
+
+    /**
+     * @return array<int, string> the markup of each row, by page uid
+     */
+    private static function rowsOf(string $html): array
+    {
+        preg_match_all('#<tr data-fortlet-module-row="\w+".*?</tr>#s', $html, $matches);
+        $rows = [];
+        foreach ($matches[0] as $row) {
+            if (preg_match('#edit%5Bpages%5D%5B(\d+)%5D#', $row, $uid) === 1) {
+                $rows[(int)$uid[1]] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
+    #[Test]
+    public function rowsShowTheCorePageIconWithItsTextAndTreeLines(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['endtime' => 1893456000], ['uid' => 502]);
+
+        $rows = self::rowsOf($this->render(self::ADMIN, ['id' => 500, 'depth' => '0']));
+
+        self::assertMatchesRegularExpression('#<span title="id=502 - Archive - Hidden - [^"]*2030-01-01[^"]*" aria-label="id=502 - Archive - Hidden - [^"]*" role="img"><span class="t3js-icon[^"]*" data-identifier="apps-pagetree-page-default"#', $rows[502], 'hidden and the end time are readable as text');
+        self::assertStringContainsString('overlay-hidden', $rows[502], 'the core icon has the hidden overlay');
+        self::assertStringNotContainsString('badge-default">hidden<', $rows[502], 'no separate badge');
+        self::assertStringNotContainsString('treeline-icon', $rows[500], 'the selected page is the root of the tree');
+        self::assertStringContainsString('<span class="treeline-icon treeline-icon-join"></span>', $rows[501]);
+        self::assertStringContainsString('<span class="treeline-icon treeline-icon-line"></span><span class="treeline-icon treeline-icon-joinbottom"></span>', $rows[504]);
+        self::assertStringContainsString('<span class="treeline-icon treeline-icon-clear"></span><span class="treeline-icon treeline-icon-joinbottom"></span>', $rows[514]);
+    }
+
+    #[Test]
+    public function foldersAndPagesAboveFilteredPagesAreDimmedWithoutActions(): void
+    {
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('main')->get('preview');
+        self::assertNotNull($target);
+        $this->get(PublicationRepository::class)->recordSuccess(new RecordReference('pages', 500), $target, 'id-500', PublicationKind::Page, 'checksum', new \DateTimeImmutable('@1797000000'));
+
+        $rows = self::rowsOf($this->render(self::ADMIN, ['id' => 500, 'depth' => '0', 'filter' => '1', 'target' => 'preview', 'states' => ['notPublished']]));
+
+        self::assertStringStartsWith('<tr data-fortlet-module-row="context" class="opacity-50">', $rows[500], 'published, shown for context');
+        self::assertStringStartsWith('<tr data-fortlet-module-row="structure" class="opacity-50">', $rows[503], 'the folder');
+        self::assertStringStartsWith('<tr data-fortlet-module-row="page">', $rows[508]);
+        self::assertStringNotContainsString('data-fortlet-page-action', $rows[500]);
+        self::assertStringNotContainsString('data-fortlet-page-action', $rows[503]);
+        self::assertStringNotContainsString('badge', $rows[503], 'no states for the folder');
+        self::assertStringContainsString('badge-success', $rows[500], 'a context row shows its states');
+    }
+
+    #[Test]
+    public function actionsPerPageFollowTheStateOnTheFiltersTarget(): void
+    {
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('main')->get('preview');
+        self::assertNotNull($target);
+        $publications = $this->get(PublicationRepository::class);
+        foreach ([500, 501, 502, 504] as $uid) {
+            $publications->recordSuccess(new RecordReference('pages', $uid), $target, 'id-' . $uid, PublicationKind::Page, 'checksum', new \DateTimeImmutable('@1797000000'));
+        }
+        // edited after its publication
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['tstamp' => 1797000100], ['uid' => 502]);
+
+        $rows = self::rowsOf($this->render(self::ADMIN, ['id' => 500, 'depth' => '1', 'target' => 'preview']));
+
+        self::assertStringNotContainsString('data-fortlet-page-action="publish"', $rows[501], 'published: unpublish only');
+        self::assertStringContainsString('data-fortlet-page-action="remove" data-page="501" data-target="preview" title="Unpublish from Preview" aria-label="Unpublish from Preview"', $rows[501]);
+        self::assertStringContainsString('data-fortlet-page-action="publish" data-page="502" data-target="preview" title="Publish to Preview" aria-label="Publish to Preview"', $rows[502], 'edited: both');
+        self::assertStringContainsString('data-fortlet-page-action="remove" data-page="502"', $rows[502]);
+        self::assertStringContainsString('data-fortlet-page-action="publish" data-page="513"', $rows[513], 'not published: publish only');
+        self::assertStringNotContainsString('data-fortlet-page-action="remove"', $rows[513]);
+        self::assertStringContainsString('data-confirm-title="Unpublish &quot;Offer&quot; from Preview?"', $rows[501]);
+        self::assertStringContainsString('Its translations on Preview are removed with it.', $rows[501]);
+        self::assertStringContainsString('data-confirm-blocked="Subpages of this page are still on Preview', $rows[501], 'its subpage 504 is on Preview');
+        self::assertStringContainsString('data-confirm-blocked=""', $rows[502]);
+    }
+
+    #[Test]
+    public function aCutTreeSaysSoAndTheListedActionNamesAllPages(): void
+    {
+        $connection = $this->get(ConnectionPool::class)->getConnectionForTable('pages');
+        for ($uid = 600; $uid < 1650; $uid++) {
+            $connection->insert('pages', ['uid' => $uid, 'pid' => 500, 'title' => 'Page ' . $uid, 'slug' => '/p' . $uid, 'doktype' => 1, 'sorting' => 2000 + $uid, 'perms_everybody' => 1]);
+        }
+
+        $html = $this->render(self::ADMIN, ['id' => 500, 'depth' => '1', 'filter' => '1', 'target' => 'preview', 'states' => ['notPublished']]);
+
+        self::assertStringContainsString('Showing 1,000 of 1,054 pages. Choose fewer levels or a page further down to see the rest.', $html);
+        self::assertStringContainsString('Publish the listed pages (1,054)', $html);
+        self::assertCount(1000, self::rowsOf($html));
     }
 
     #[Test]

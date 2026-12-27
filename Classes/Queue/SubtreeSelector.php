@@ -58,13 +58,15 @@ final readonly class SubtreeSelector
 
     /**
      * The page and the pages below it down to a depth that the user may show, in the order of
-     * the page tree, for a list: pages of types that are never published are left out, the pages
-     * below them are not. In a language other than the default, the translations of these pages
-     * in that language, at the place of their default pages; pages without one are left out.
+     * the page tree, for the publishing module. Every page is returned at its level; `listed` is
+     * false for pages of types that are never published and, in a language other than the
+     * default, for pages without a translation in that language. A translated page is returned as
+     * its translation, with the translation's record. `record` is the full page row, as the
+     * backend's page icon needs it.
      *
      * @param int $pageUid the page in the default language
      * @param int $depth levels below the page; 0 for all levels
-     * @return list<array{uid: int, default: int, level: int, title: string, hidden: bool}>
+     * @return list<array{uid: int, default: int, level: int, title: string, hidden: bool, listed: bool, record: array<string, mixed>}>
      */
     public function tree(int $pageUid, BackendUserAuthentication $user, int $depth, int $language = 0): array
     {
@@ -95,29 +97,44 @@ final readonly class SubtreeSelector
                 $stack[] = [$child, $level + 1];
             }
         }
-        $ordered = array_filter(
-            $ordered,
-            static fn(int $uid): bool => !in_array($rows[$uid]['doktype'], PageChain::NOT_PUBLISHED_TYPES, true),
-            ARRAY_FILTER_USE_KEY,
-        );
-        if ($language === 0) {
-            $list = [];
-            foreach ($ordered as $uid => $level) {
-                $list[] = ['uid' => $uid, 'default' => $uid, 'level' => $level, 'title' => $rows[$uid]['title'], 'hidden' => $rows[$uid]['hidden']];
-            }
-
-            return $list;
-        }
-        $translations = $this->translationRows(array_keys($ordered), $language);
+        $translations = $language === 0 ? [] : $this->translationRows(array_keys($ordered), $language);
         $list = [];
         foreach ($ordered as $uid => $level) {
+            $publishable = !in_array($rows[$uid]['doktype'], PageChain::NOT_PUBLISHED_TYPES, true);
             $translation = $translations[$uid] ?? null;
             if ($translation !== null) {
-                $list[] = ['uid' => $translation['uid'], 'default' => $uid, 'level' => $level, 'title' => $translation['title'], 'hidden' => $translation['hidden']];
+                $list[] = ['uid' => $translation['uid'], 'default' => $uid, 'level' => $level, 'title' => $translation['title'], 'hidden' => $translation['hidden'], 'listed' => $publishable, 'record' => $translation['record']];
+                continue;
             }
+            $list[] = ['uid' => $uid, 'default' => $uid, 'level' => $level, 'title' => $rows[$uid]['title'], 'hidden' => $rows[$uid]['hidden'], 'listed' => $publishable && $language === 0, 'record' => $rows[$uid]['record']];
         }
 
         return $list;
+    }
+
+    /**
+     * The subpages of pages in one language: the default-language subpages, or for a language
+     * other than the default their translations in it. Does not check access.
+     *
+     * @param list<int> $defaultUids pages in the default language
+     * @return array<int, list<int>> uids of the subpages, or of their translations, by default page uid
+     */
+    public function subpagesIn(array $defaultUids, int $language): array
+    {
+        if ($defaultUids === []) {
+            return [];
+        }
+        $children = $this->rows($this->children($defaultUids));
+        $translations = $language === 0 ? [] : $this->translationRows(array_keys($children), $language);
+        $subpages = [];
+        foreach ($children as $uid => $child) {
+            $shown = $language === 0 ? $uid : ($translations[$uid]['uid'] ?? null);
+            if ($shown !== null) {
+                $subpages[$child['pid']][] = $shown;
+            }
+        }
+
+        return $subpages;
     }
 
     /**
@@ -291,7 +308,7 @@ final readonly class SubtreeSelector
      * Uid, parent, title, type and hidden flag of pages, live and not deleted.
      *
      * @param list<int> $uids
-     * @return array<int, array{pid: int, title: string, doktype: int, hidden: bool}>
+     * @return array<int, array{pid: int, title: string, doktype: int, hidden: bool, record: array<string, mixed>}>
      */
     private function rows(array $uids): array
     {
@@ -300,7 +317,7 @@ final readonly class SubtreeSelector
             $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
             $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
             $result = $queryBuilder
-                ->select('uid', 'pid', 'title', 'doktype', 'hidden')
+                ->select('*')
                 ->from('pages')
                 ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)))
                 ->executeQuery();
@@ -310,6 +327,7 @@ final readonly class SubtreeSelector
                     'title' => is_scalar($row['title'] ?? null) ? (string)$row['title'] : '',
                     'doktype' => self::int($row['doktype'] ?? null),
                     'hidden' => self::int($row['hidden'] ?? null) === 1,
+                    'record' => $row,
                 ];
             }
         }
@@ -321,7 +339,7 @@ final readonly class SubtreeSelector
      * Translations of pages in one language, by default page uid.
      *
      * @param list<int> $defaults
-     * @return array<int, array{uid: int, title: string, hidden: bool}>
+     * @return array<int, array{uid: int, title: string, hidden: bool, record: array<string, mixed>}>
      */
     private function translationRows(array $defaults, int $language): array
     {
@@ -331,7 +349,7 @@ final readonly class SubtreeSelector
             $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
             $expr = $queryBuilder->expr();
             $result = $queryBuilder
-                ->select('uid', 'l10n_parent', 'title', 'hidden')
+                ->select('*')
                 ->from('pages')
                 ->where(
                     $expr->in('l10n_parent', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
@@ -344,6 +362,7 @@ final readonly class SubtreeSelector
                     'uid' => self::int($row['uid'] ?? null),
                     'title' => is_scalar($row['title'] ?? null) ? (string)$row['title'] : '',
                     'hidden' => self::int($row['hidden'] ?? null) === 1,
+                    'record' => $row,
                 ];
             }
         }
