@@ -35,10 +35,10 @@
 
 ## 6. Records in the Publish module
 
-- [ ] 6.1 `PublishList`: records section per mapped table for the selected page or folder, default language, user restrictions, paging by 50, filter by target and state; functional tests in `PublishModuleControllerTest` for a folder, records on an ordinary page, an unmapped table, paging and the filter
-- [ ] 6.2 Record rows: state per target, usage count with the page list on demand, actions per mode with the page action buttons; functional tests and a JavaScript check of the usage dialog in the existing module script tests
-- [ ] 6.3 Jobs of chosen records: `selection` kind for records, enqueue from "Publish the listed records" with the dialog counting left-out records by reason, sending via the single-record path in batches, toolbar text "N records of <page>"; functional tests in `QueueControllerTest` and `QueueSenderTest`
-- [ ] 6.4 Labels (English and German) and the module chapter of the documentation, including records on ordinary pages
+- [x] 6.1 `PublishList`: records section per mapped table for the selected page or folder, default language, user restrictions, paging by 50, filter by target and state; functional tests in `ModuleRecordsTest` for a folder, records on an ordinary page, an unmapped table, paging and the filter
+- [x] 6.2 Record rows: state per target, usage count with the page list on demand, actions per mode with the page action buttons; functional tests; the extension has no JavaScript tests, so the scripts get a syntax check and the usage dialog a browser check (8.2)
+- [x] 6.3 Jobs of chosen records: `selection` kind for records, enqueue from "Publish the listed records" with the dialog counting left-out records by reason, sending via the single-record path in batches, toolbar text "N records of <page>"; functional tests in `QueueRecordsTest`
+- [x] 6.4 Labels and the module chapter of the documentation, including records on ordinary pages; the extension has no German interface labels yet, so German follows with their translation as a separate task
 
 ## 7. Page tree indicator for records
 

@@ -51,10 +51,13 @@ final readonly class JobList
             $failures = $job->count(EntryState::Failed) > 0 ? $this->queue->failures($job->uid) : [];
             $list[] = [
                 'uid' => $job->uid,
-                'title' => $job->selection
+                'title' => $job->records
+                    ? $this->label($language, 'queue.job.records.' . $job->action->value, [$job->total, self::title($job->page), $target])
+                    : ($job->selection
                     ? $this->label($language, 'queue.job.chosen.' . $job->action->value, [$job->total, self::title($job->page), $target])
-                    : $this->label($language, 'queue.job.' . $job->action->value, [self::title($job->page), $target]),
+                    : $this->label($language, 'queue.job.' . $job->action->value, [self::title($job->page), $target])),
                 'depth' => match (true) {
+                    $job->records => $this->label($language, 'queue.depth.records'),
                     $job->selection => $this->label($language, 'queue.depth.chosen'),
                     $job->depth === 0 => $this->label($language, 'queue.depth.all'),
                     default => $this->label($language, 'queue.depth.levels', [$job->depth]),
@@ -69,7 +72,10 @@ final readonly class JobList
                 'pending' => !$job->isFinished(),
                 'cancellable' => !$job->isFinished() && ($user->isAdmin() || $job->user === $userUid),
                 'failures' => array_map(
-                    static fn(JobEntry $entry): array => ['page' => self::title($entry->page), 'reason' => $entry->reason],
+                    static fn(JobEntry $entry): array => [
+                        'page' => $entry->isRecord() ? self::recordTitle($entry->sourceTable, $entry->sourceUid) : self::title($entry->page),
+                        'reason' => $entry->reason,
+                    ],
                     array_slice($failures, 0, self::SHOWN_FAILURES),
                 ),
                 'moreFailures' => count($failures) > self::SHOWN_FAILURES
@@ -86,6 +92,14 @@ final readonly class JobList
         $page = BackendUtility::getRecord('pages', $pageUid, 'title', '', false);
 
         return is_array($page) && is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $pageUid;
+    }
+
+    private static function recordTitle(string $table, int $uid): string
+    {
+        $record = BackendUtility::getRecord($table, $uid, '*', '', false);
+        $title = is_array($record) ? BackendUtility::getRecordTitle($table, $record) : '';
+
+        return $title !== '' ? $title : $table . ':' . $uid;
     }
 
     /**

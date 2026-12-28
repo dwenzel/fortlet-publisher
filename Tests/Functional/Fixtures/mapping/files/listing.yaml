@@ -1,0 +1,26 @@
+# Example mapping with records of both publishing modes; the type names are made up.
+pages:
+  default:
+    type: page
+    slots:
+      main: { column: 0 }
+content:
+  types:
+    fortlet_contact:
+      type: contact-list
+      data:
+        headline: header
+      slots:
+        people: { relation: tx_test_contacts, independent: true }
+records:
+  tx_fortlettest_contact:
+    type: person
+    publish: own
+    data:
+      name: name
+      email: email
+  tx_fortlettest_panel:
+    type: panel
+    publish: withPages
+    data:
+      title: title

@@ -12,6 +12,7 @@ use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\FileDigests;
 use Dwenzel\FortletPublisher\Mapping\PageChainReader;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\ItemMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
@@ -98,6 +99,7 @@ final class ScheduledItemsTest extends FunctionalTestCase
                 $this->get(Context::class),
                 $this->get(ReferencedItems::class),
                 $this->get(UnusedItems::class),
+                $this->get(ItemMapper::class),
             ),
             $this->get(ReferencedItems::class),
             $this->get(GoneItems::class),

@@ -19,6 +19,7 @@ final readonly class ListQuery
      * @param int $page the page selected in the page tree, in the default language
      * @param int $depth levels below the page; 0 for all levels
      * @param list<ListState> $states the filter; empty for none
+     * @param array<string, int> $recordPages the page of the records of each table, from 1
      */
     public function __construct(
         public int $page,
@@ -26,6 +27,7 @@ final readonly class ListQuery
         public int $language = 0,
         public string $target = '',
         public array $states = [],
+        public array $recordPages = [],
     ) {}
 
     /**
@@ -40,6 +42,13 @@ final readonly class ListQuery
         $states = $parameters['states'] ?? [];
         $states = is_array($states) ? $states : explode(',', is_string($states) ? $states : '');
         $target = $parameters['target'] ?? '';
+        $recordPages = [];
+        foreach (is_array($parameters['recordPage'] ?? null) ? $parameters['recordPage'] : [] as $table => $number) {
+            $number = filter_var($number, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+            if (is_string($table) && is_int($number)) {
+                $recordPages[$table] = $number;
+            }
+        }
 
         return new self(
             $page,
@@ -47,6 +56,7 @@ final readonly class ListQuery
             is_int($language) ? $language : 0,
             is_string($target) ? $target : '',
             ListState::fromValues(array_values(array_filter($states, 'is_string'))),
+            $recordPages,
         );
     }
 

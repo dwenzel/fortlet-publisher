@@ -9,6 +9,7 @@ use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
+use Dwenzel\FortletPublisher\Mapping\ItemMapper;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use Dwenzel\FortletPublisher\Publication\Publication;
@@ -49,6 +50,7 @@ final readonly class QueueSender
         private Context $context,
         private ReferencedItems $referencedItems,
         private UnusedItems $unusedItems,
+        private ItemMapper $itemMapper,
     ) {}
 
     /**
@@ -235,6 +237,17 @@ final readonly class QueueSender
      */
     private function recordUnit(Target $target, JobEntry $entry, RunReport $report): ?array
     {
+        if ($entry->action === QueueAction::Publish) {
+            try {
+                $item = $this->itemMapper->map($entry->sourceTable, $entry->sourceUid, $target);
+            } catch (NotPublishable $e) {
+                $this->settle($entry, EntryState::Failed, $report, $e->getMessage());
+
+                return null;
+            }
+
+            return [$entry, [ReferencedItems::entry($item)], true];
+        }
         $source = new RecordReference($entry->sourceTable, $entry->sourceUid);
         $recorded = $this->publications->find($source, $target->identifier);
         if ($recorded === null || !$recorded->isPublished()) {

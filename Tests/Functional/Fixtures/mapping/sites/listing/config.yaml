@@ -1,0 +1,14 @@
+rootPageId: 670
+base: 'https://listing.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 8f2d4b6a-1c3e-4a5b-9d7f-0e1a2b3c4d5e
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/listing.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview

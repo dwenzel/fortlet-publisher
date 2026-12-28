@@ -93,6 +93,11 @@
                                     <f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.action.remove" />
                                 </button>
                             </f:if>
+                            <f:if condition="{listedRecords} && {target.identifier} == {query.target}">
+                                <button type="button" class="btn btn-default" data-fortlet-module-action="records" data-page="{page.uid}" data-target="{target.identifier}" data-states="{query.states -> f:join(separator: ',')}">
+                                    {listedRecordsLabel}
+                                </button>
+                            </f:if>
                             <f:if condition="{query.filtered} && {target.identifier} == {query.target}">
                                 <button type="button" class="btn btn-primary" data-fortlet-module-action="listed" data-page="{page.uid}" data-target="{target.identifier}" data-depth="{query.depth}" data-language="{query.language}" data-states="{query.states -> f:join(separator: ',')}">
                                     {listedLabel}
@@ -177,6 +182,92 @@
             </div>
         </f:else>
     </f:if>
+    <f:for each="{recordSections}" as="section">
+        <section class="mt-5" data-fortlet-module-records="{section.table}">
+            <h2 class="h3">{section.title} <span class="badge badge-default ms-2">{section.mode}</span></h2>
+            <f:if condition="{section.rows}">
+                <f:then>
+                    <div class="table-fit">
+                        <table class="table table-striped table-hover mb-0">
+                            <thead>
+                                <tr>
+                                    <th class="col-title-flexible"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.column.record" /></th>
+                                    <th><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.status" /></th>
+                                    <th><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.column.usage" arguments="{0: actionTarget}" /></th>
+                                    <th><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.published" /></th>
+                                    <th class="col-control"><span class="visually-hidden"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.column.actions" arguments="{0: actionTarget}" /></span></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <f:for each="{section.rows}" as="row">
+                                    <tr data-uid="{row.uid}" data-fortlet-module-record="{section.table}">
+                                        <td class="col-title-flexible nowrap">{row.icon -> f:format.raw()} {row.title}</td>
+                                        <td class="nowrap"><f:for each="{row.states}" as="state"><span class="{state.tone} me-1" title="{state.text}"><core:icon identifier="{state.icon}" size="small" /><span class="visually-hidden">{state.text}</span></span></f:for></td>
+                                        <td class="nowrap">
+                                            <f:if condition="{row.used}">
+                                                <f:then>
+                                                    <button type="button" class="btn btn-link p-0" data-fortlet-usage data-table="{section.table}" data-uid="{row.uid}" data-target="{query.target}">{row.usage}</button>
+                                                </f:then>
+                                                <f:else>{row.usage}</f:else>
+                                            </f:if>
+                                        </td>
+                                        <td class="nowrap">{row.publishedAt}</td>
+                                        <td class="col-control nowrap">
+                                            <f:if condition="{row.publish} || {row.remove} || {row.update}">
+                                                <div class="btn-group" role="group">
+                                                    <f:if condition="{row.publish}">
+                                                        <f:if condition="{row.refusal}">
+                                                            <f:then>
+                                                                <button type="button" class="btn btn-default opacity-50" aria-disabled="true" title="{row.refusal}" aria-label="{row.refusal}" data-fortlet-record-refused>
+                                                                    <core:icon identifier="actions-cloud-upload" size="small" />
+                                                                </button>
+                                                            </f:then>
+                                                            <f:else>
+                                                                <f:variable name="text"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.publish" arguments="{0: actionTarget}" /></f:variable>
+                                                                <button type="button" class="btn btn-default" data-fortlet-record-action="publish" data-table="{section.table}" data-uid="{row.uid}" data-target="{query.target}" title="{text}" aria-label="{text}">
+                                                                    <core:icon identifier="actions-cloud-upload" size="small" />
+                                                                </button>
+                                                            </f:else>
+                                                        </f:if>
+                                                    </f:if>
+                                                    <f:if condition="{row.update}">
+                                                        <f:variable name="text"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.update" arguments="{0: actionTarget}" /></f:variable>
+                                                        <button type="button" class="btn btn-default" data-fortlet-record-action="update" data-table="{section.table}" data-uid="{row.uid}" data-target="{query.target}" title="{text}" aria-label="{text}">
+                                                            <core:icon identifier="actions-refresh" size="small" />
+                                                        </button>
+                                                    </f:if>
+                                                    <f:if condition="{row.remove}">
+                                                        <f:variable name="text"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.remove" arguments="{0: actionTarget}" /></f:variable>
+                                                        <button type="button" class="btn btn-default" data-fortlet-record-action="remove" data-table="{section.table}" data-uid="{row.uid}" data-target="{query.target}" title="{text}" aria-label="{text}"
+                                                            data-confirm-title="{row.confirm.title}"
+                                                            data-confirm-text="{row.confirm.text}"
+                                                            data-confirm-ok="{row.confirm.ok}"
+                                                            data-confirm-cancel="{row.confirm.cancel}">
+                                                            <core:icon identifier="actions-cloud-slash" size="small" />
+                                                        </button>
+                                                    </f:if>
+                                                </div>
+                                            </f:if>
+                                        </td>
+                                    </tr>
+                                </f:for>
+                            </tbody>
+                        </table>
+                    </div>
+                    <f:if condition="{section.paging}">
+                        <nav class="d-flex align-items-center gap-2 mt-2" data-fortlet-records-paging>
+                            <f:if condition="{section.paging.previous}"><a class="btn btn-default btn-sm" href="{section.paging.previous}"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.previous" /></a></f:if>
+                            <span>{section.paging.text}</span>
+                            <f:if condition="{section.paging.next}"><a class="btn btn-default btn-sm" href="{section.paging.next}"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.next" /></a></f:if>
+                        </nav>
+                    </f:if>
+                </f:then>
+                <f:else>
+                    <div class="callout callout-info"><div class="callout-body"><f:translate key="LLL:EXT:fortlet_publisher/Resources/Private/Language/locallang.xlf:module.records.none" /></div></div>
+                </f:else>
+            </f:if>
+        </section>
+    </f:for>
 </f:section>
 
 </html>

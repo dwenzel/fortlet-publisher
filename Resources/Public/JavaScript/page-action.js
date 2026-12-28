@@ -48,7 +48,7 @@ export const sendPageAction = (page, target, action) => send(TYPO3.settings.ajax
  * @param {string} table table of the record
  * @param {number|string} uid uid of the record
  * @param {string} target identifier of the target
- * @param {string} action "publish" or "remove"
+ * @param {string} action "publish", "remove" or "update"
  * @returns {Promise<boolean>} whether the action succeeded
  */
 export const sendRecordAction = (table, uid, target, action) => send(TYPO3.settings.ajaxUrls.fortlet_publisher_record, { table, uid, target, action });

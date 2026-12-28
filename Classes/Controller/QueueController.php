@@ -9,6 +9,8 @@ use Dwenzel\FortletPublisher\Configuration\TargetRegistry;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Module\ListQuery;
 use Dwenzel\FortletPublisher\Module\PublishList;
+use Dwenzel\FortletPublisher\Module\RecordList;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Queue\EntryState;
 use Dwenzel\FortletPublisher\Queue\JobList;
@@ -31,8 +33,8 @@ use TYPO3\CMS\Core\Type\Bitmask\Permission;
 
 /**
  * The AJAX route for publishing jobs: count the pages a job would cover per depth, enqueue
- * a job, count and enqueue the pages the publishing module lists, cancel a job, and list the
- * jobs the user sees. Nothing is sent to a target here.
+ * a job, count and enqueue the pages or the records the publishing module lists, cancel a job,
+ * and list the jobs the user sees. Nothing is sent to a target here.
  */
 final readonly class QueueController
 {
@@ -53,6 +55,7 @@ final readonly class QueueController
         private LanguageServiceFactory $languageServiceFactory,
         private Context $context,
         private PublishList $publishList,
+        private RecordList $recordList,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -70,6 +73,7 @@ final readonly class QueueController
             'cancel' => $this->cancel($user, $language, $body),
             'count', 'enqueue' => $this->forPage($user, $language, $body),
             'countListed', 'enqueueListed' => $this->forListed($user, $language, $body),
+            'countRecords', 'enqueueRecords' => $this->forRecords($user, $language, $body),
             default => $this->refuse($language, 'badRequest', 400),
         };
     }
@@ -189,6 +193,80 @@ final readonly class QueueController
             true,
             $this->label($language, 'queue.enqueued.title'),
             $this->label($language, 'queue.enqueued.publish', [count($pages), $target->label]),
+        );
+    }
+
+    /**
+     * The records of `own` entries that the publishing module lists for the page or folder with
+     * the filter: counted for the dialog, with those that cannot be published by reason, or
+     * enqueued as one job of the others. They are read again from the filter, so the job covers
+     * the records in the chosen states at the time of the request.
+     *
+     * @param array<array-key, mixed> $body
+     */
+    private function forRecords(BackendUserAuthentication $user, LanguageService $language, array $body): ResponseInterface
+    {
+        $pageUid = filter_var($body['page'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $targetIdentifier = $body['target'] ?? null;
+        if (!is_int($pageUid) || !is_string($targetIdentifier)) {
+            return $this->refuse($language, 'badRequest', 400);
+        }
+        $page = BackendUtility::readPageAccess($pageUid, $user->getPagePermsClause(Permission::PAGE_SHOW));
+        if (!is_array($page)) {
+            return $this->refuse($language, 'pageAccess', 403);
+        }
+        $target = $this->target($pageUid, $targetIdentifier);
+        if ($target === null) {
+            return $this->refuse($language, 'unknownTarget', 400, [$targetIdentifier]);
+        }
+        if (!$this->permission->mayPublish($user, $target)) {
+            return $this->refuse($language, 'permission', 403, [$target->label]);
+        }
+        $listed = $this->recordList->listedOwn(ListQuery::fromParameters($pageUid, ['language' => 0] + $body), $user, $language);
+        $records = [];
+        $leftOut = [];
+        foreach ($listed as [$table, $row]) {
+            if ($row['refusal'] === null) {
+                $records[] = new RecordReference($table, $row['uid']);
+            } else {
+                $leftOut[$row['refusal']->reason] = ($leftOut[$row['refusal']->reason] ?? 0) + 1;
+            }
+        }
+        $title = is_scalar($page['title'] ?? null) ? (string)$page['title'] : '#' . $pageUid;
+
+        if (($body['action'] ?? null) === 'countRecords') {
+            return new JsonResponse([
+                'success' => true,
+                'labels' => [
+                    'title' => $this->label($language, 'queue.dialog.title.records', [$title, $target->label]),
+                    'depth' => $this->label($language, 'queue.dialog.records', [count($listed)]),
+                    'leftOut' => $this->label($language, 'queue.dialog.leftOut'),
+                    'queue' => $this->label($language, 'queue.dialog.queue'),
+                    'cancel' => $this->label($language, 'queue.dialog.cancel'),
+                ],
+                'depths' => [[
+                    'depth' => 0,
+                    'label' => $this->label($language, 'queue.dialog.records.queued'),
+                    'pages' => count($records),
+                    'summary' => $this->label($language, 'queue.dialog.records.count', [count($records)]),
+                    'leftOut' => array_map(
+                        fn(string $reason, int $number): array => ['label' => $this->label($language, 'queue.leftOut.' . $reason), 'count' => $number],
+                        array_keys($leftOut),
+                        array_values($leftOut),
+                    ),
+                ]],
+                'above' => null,
+            ]);
+        }
+        if ($records === []) {
+            return $this->refuse($language, 'nothingListedRecords', 400);
+        }
+        $this->queue->enqueueRecords($target->siteIdentifier, $target->identifier, $pageUid, QueueAction::Publish, self::userUid($user), $records, $this->now());
+
+        return $this->answer(
+            true,
+            $this->label($language, 'queue.enqueued.title'),
+            $this->label($language, 'queue.enqueued.records', [count($records), $target->label]),
         );
     }
 

@@ -180,6 +180,114 @@
 			<trans-unit id="usage.hidden" resname="usage.hidden">
 				<source>hidden in TYPO3, counts as not published</source>
 			</trans-unit>
+			<trans-unit id="module.records.publishListed" resname="module.records.publishListed">
+				<source>Publish the listed records (%s)</source>
+			</trans-unit>
+			<trans-unit id="module.records.column.record" resname="module.records.column.record">
+				<source>Record</source>
+			</trans-unit>
+			<trans-unit id="module.records.column.usage" resname="module.records.column.usage">
+				<source>Usage on %s</source>
+			</trans-unit>
+			<trans-unit id="module.records.unused" resname="module.records.unused">
+				<source>not used</source>
+			</trans-unit>
+			<trans-unit id="module.records.usage" resname="module.records.usage">
+				<source>used on %1$d page(s), %2$d published</source>
+			</trans-unit>
+			<trans-unit id="module.records.mode.own" resname="module.records.mode.own">
+				<source>published on its own</source>
+			</trans-unit>
+			<trans-unit id="module.records.mode.withPages" resname="module.records.mode.withPages">
+				<source>follows its pages</source>
+			</trans-unit>
+			<trans-unit id="module.records.publish" resname="module.records.publish">
+				<source>Publish to %s</source>
+			</trans-unit>
+			<trans-unit id="module.records.update" resname="module.records.update">
+				<source>Update on %s</source>
+			</trans-unit>
+			<trans-unit id="module.records.remove" resname="module.records.remove">
+				<source>Unpublish from %s</source>
+			</trans-unit>
+			<trans-unit id="module.records.remove.title" resname="module.records.remove.title">
+				<source>Unpublish "%1$s" from %2$s?</source>
+			</trans-unit>
+			<trans-unit id="module.records.remove.text" resname="module.records.remove.text">
+				<source>The item is removed from %1$s now. Pages that use it are shown there without it.</source>
+			</trans-unit>
+			<trans-unit id="module.records.paging" resname="module.records.paging">
+				<source>Page %1$d of %2$d, %3$s records</source>
+			</trans-unit>
+			<trans-unit id="module.records.previous" resname="module.records.previous">
+				<source>Previous</source>
+			</trans-unit>
+			<trans-unit id="module.records.next" resname="module.records.next">
+				<source>Next</source>
+			</trans-unit>
+			<trans-unit id="module.records.none" resname="module.records.none">
+				<source>No records.</source>
+			</trans-unit>
+			<trans-unit id="module.usage.title" resname="module.usage.title">
+				<source>Pages that use "%1$s"</source>
+			</trans-unit>
+			<trans-unit id="module.usage.summary" resname="module.usage.summary">
+				<source>Used on %1$d page(s), %2$d of them published on %3$s.</source>
+			</trans-unit>
+			<trans-unit id="module.usage.notShown" resname="module.usage.notShown">
+				<source>%d more page(s) that you may not see.</source>
+			</trans-unit>
+			<trans-unit id="module.usage.page" resname="module.usage.page">
+				<source>Page %1$d of %2$d</source>
+			</trans-unit>
+			<trans-unit id="module.usage.previous" resname="module.usage.previous">
+				<source>Previous</source>
+			</trans-unit>
+			<trans-unit id="module.usage.next" resname="module.usage.next">
+				<source>Next</source>
+			</trans-unit>
+			<trans-unit id="module.usage.close" resname="module.usage.close">
+				<source>Close</source>
+			</trans-unit>
+			<trans-unit id="module.usage.failed" resname="module.usage.failed">
+				<source>The pages that use the record could not be read.</source>
+			</trans-unit>
+			<trans-unit id="queue.job.records.publish" resname="queue.job.records.publish">
+				<source>Publish %1$d records of "%2$s" to %3$s</source>
+			</trans-unit>
+			<trans-unit id="queue.job.records.remove" resname="queue.job.records.remove">
+				<source>Remove %1$d records of "%2$s" from %3$s</source>
+			</trans-unit>
+			<trans-unit id="queue.depth.records" resname="queue.depth.records">
+				<source>chosen records</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.title.records" resname="queue.dialog.title.records">
+				<source>Publish the records of "%1$s" to %2$s</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.records" resname="queue.dialog.records">
+				<source>%d listed record(s)</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.records.queued" resname="queue.dialog.records.queued">
+				<source>the listed records</source>
+			</trans-unit>
+			<trans-unit id="queue.dialog.records.count" resname="queue.dialog.records.count">
+				<source>%d record(s)</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.record.hidden" resname="queue.leftOut.record.hidden">
+				<source>hidden</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.record.scheduled" resname="queue.leftOut.record.scheduled">
+				<source>outside their start and end time</source>
+			</trans-unit>
+			<trans-unit id="queue.leftOut.record.restricted" resname="queue.leftOut.record.restricted">
+				<source>restricted to user groups</source>
+			</trans-unit>
+			<trans-unit id="queue.enqueued.records" resname="queue.enqueued.records">
+				<source>%1$d record(s) queued for publication on %2$s. They are sent by the next scheduled run; the Fortlet item in the toolbar shows the progress.</source>
+			</trans-unit>
+			<trans-unit id="refused.nothingListedRecords" resname="refused.nothingListedRecords">
+				<source>The filter lists no records that can be published.</source>
+			</trans-unit>
 			<trans-unit id="usage.notice.title" resname="usage.notice.title">
 				<source>Used on published pages</source>
 			</trans-unit>
