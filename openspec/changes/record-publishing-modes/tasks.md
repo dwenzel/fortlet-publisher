@@ -8,10 +8,10 @@
 
 ## 2. Recorded references of published pages
 
-- [ ] 2.1 Add `tx_fortletpublisher_item_usage` (target, page_publication, item_table, item_uid) to `ext_tables.sql`; database update runs in the functional test setup
-- [ ] 2.2 Write the item usage when `Publisher` records a page publication, replace it on republication, delete it on removal, keep it when a page is not sent because unchanged; functional tests in `PublisherTest`
-- [ ] 2.3 Record per target that its references are complete (after the rebuild or the first publication after the update) and expose it to the removal logic; functional test
-- [ ] 2.4 Console command `fortlet:usage:rebuild [site] [target]` that maps published pages without sending and records their references, with a report; functional test with fixtures of published pages, and documentation of the command
+- [x] 2.1 Add `tx_fortletpublisher_item_usage` (target, page_publication, item_table, item_uid) to `ext_tables.sql`; database update runs in the functional test setup
+- [x] 2.2 Write the item usage when `Publisher` records a page publication, replace it on republication, delete it on removal, keep it when a page is not sent because unchanged; functional tests in `PublisherTest`
+- [x] 2.3 Record per target that its references are complete (after the rebuild or the first publication after the update) and expose it to the removal logic; functional test
+- [x] 2.4 Console command `fortlet:usage:rebuild [site] [target]` that maps published pages without sending and records their references, with a report; functional test with fixtures of published pages, and documentation of the command
 
 ## 3. Removal of unused withPages items
 

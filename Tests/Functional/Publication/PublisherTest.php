@@ -19,6 +19,9 @@ use Dwenzel\FortletPublisher\Publication\PublicationState;
 use Dwenzel\FortletPublisher\Publication\PublicationStatusService;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Publication\SourcedEntry;
+use Dwenzel\FortletPublisher\Client\BatchEntry;
+use Dwenzel\FortletPublisher\Mapping\FileUsage;
 use Dwenzel\FortletPublisher\Upload\FileUploader;
 use PHPUnit\Framework\Attributes\Test;
 use TYPO3\CMS\Core\Context\Context;
@@ -293,5 +296,116 @@ final class PublisherTest extends FunctionalTestCase
         self::assertSame(PublicationKind::Item, $found->kind);
         self::assertNull($this->repository()->findByFortletId(self::ITEM_ID, 'production'));
         self::assertNull($this->repository()->findByFortletId(self::PAGE_ID, 'preview'));
+    }
+
+    /**
+     * @return list<string> the items the page's publication on the target refers to, as "table:uid"
+     * @phpstan-impure
+     */
+    private function referencedItems(string $target): array
+    {
+        $publication = $this->repository()->find($this->page, $target);
+        if ($publication === null) {
+            return [];
+        }
+        $items = array_map(
+            static fn(RecordReference $item): string => $item->table . ':' . $item->uid,
+            $this->repository()->itemsReferencedBy($target, [$publication->uid]),
+        );
+        sort($items);
+
+        return $items;
+    }
+
+    #[Test]
+    public function itemsOfAPageAreRecordedAndReplaced(): void
+    {
+        $ada = new RecordReference('tx_people', 1);
+        $grace = new RecordReference('tx_people', 2);
+        $publisher = $this->publisher();
+
+        $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'Team'], new FileUsage(), [$ada, $grace, $ada]);
+        self::assertSame(['tx_people:1', 'tx_people:2'], $this->referencedItems('preview'));
+        self::assertSame([], $this->referencedItems('production'));
+
+        $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'Team 2'], new FileUsage(), [$ada]);
+        self::assertSame(['tx_people:1'], $this->referencedItems('preview'));
+    }
+
+    #[Test]
+    public function itemsStayWhenThePageIsUnchangedOrFails(): void
+    {
+        $ada = new RecordReference('tx_people', 1);
+        $publisher = $this->publisher();
+        $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'Team'], new FileUsage(), [$ada]);
+
+        $publisher->confirmPage($this->preview, $this->page, new FileUsage(), [$ada]);
+        self::assertSame(['tx_people:1'], $this->referencedItems('preview'));
+
+        $this->outcomes = [Outcome::rejected(400, 'Invalid page')];
+        $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => ''], new FileUsage(), []);
+        self::assertSame(['tx_people:1'], $this->referencedItems('preview'));
+    }
+
+    #[Test]
+    public function itemsOfARemovedPageAreForgotten(): void
+    {
+        $publisher = $this->publisher();
+        $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'Team'], new FileUsage(), [new RecordReference('tx_people', 1)]);
+
+        $publisher->removePage($this->preview, $this->page, self::PAGE_ID);
+
+        self::assertSame(0, $this->get(ConnectionPool::class)->getConnectionForTable(PublicationRepository::ITEM_USAGE_TABLE)->count('uid', PublicationRepository::ITEM_USAGE_TABLE, []));
+    }
+
+    #[Test]
+    public function itemsOfPagesInABatchAreRecorded(): void
+    {
+        $this->publisher()->batch($this->preview, [
+            new SourcedEntry(new RecordReference('tx_people', 1), BatchEntry::publishItem(self::ITEM_ID, ['name' => 'Ada'])),
+            new SourcedEntry($this->page, BatchEntry::publishPage(self::PAGE_ID, ['title' => 'Team']), new FileUsage(), [new RecordReference('tx_people', 1)]),
+        ]);
+
+        self::assertSame(['tx_people:1'], $this->referencedItems('preview'));
+    }
+
+    #[Test]
+    public function itemsAreRecordedForATargetOnceEveryPublishedPageHasThem(): void
+    {
+        $publisher = $this->publisher();
+        self::assertTrue($this->repository()->itemsRecorded('main', 'preview'));
+
+        // published before the items were recorded
+        $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'Team']);
+        $publisher->publishPage($this->preview, new RecordReference('pages', 43), self::ITEM_ID, ['title' => 'Contact'], new FileUsage(), []);
+        self::assertFalse($this->repository()->itemsRecorded('main', 'preview'));
+        self::assertTrue($this->repository()->itemsRecorded('main', 'production'));
+
+        self::assertTrue($this->repository()->recordItems($this->page, 'preview', [new RecordReference('tx_people', 1)]));
+        self::assertTrue($this->repository()->itemsRecorded('main', 'preview'));
+        self::assertSame(['tx_people:1'], $this->referencedItems('preview'));
+        self::assertFalse($this->repository()->recordItems(new RecordReference('pages', 99), 'preview', []));
+    }
+
+    #[Test]
+    public function unusedItemsAreThoseNoRecordedPageRefersTo(): void
+    {
+        $ada = new RecordReference('tx_people', 1);
+        $grace = new RecordReference('tx_people', 2);
+        $summit = new RecordReference('tx_events', 1);
+        $publisher = $this->publisher();
+        $publisher->publishItem($this->preview, $ada, 'a0000000-0000-5000-8000-000000000001', ['name' => 'Ada']);
+        $publisher->publishItem($this->preview, $grace, 'a0000000-0000-5000-8000-000000000002', ['name' => 'Grace']);
+        $publisher->publishItem($this->preview, $summit, 'a0000000-0000-5000-8000-000000000003', ['name' => 'Summit']);
+        $publisher->publishItem($this->production, $ada, 'a0000000-0000-5000-8000-000000000001', ['name' => 'Ada']);
+        $publisher->publishPage($this->preview, $this->page, self::PAGE_ID, ['title' => 'Team'], new FileUsage(), [$ada]);
+
+        $names = static fn(array $publications): array => array_map(static fn($publication): string => $publication->source->table . ':' . $publication->source->uid, $publications);
+        self::assertSame(['tx_people:2'], $names($this->repository()->findUnusedItems('main', 'preview', ['tx_people'])));
+        self::assertSame(['tx_people:2', 'tx_events:1'], $names($this->repository()->findUnusedItems('main', 'preview', ['tx_people', 'tx_events'])));
+        self::assertSame([], $names($this->repository()->findUnusedItems('main', 'preview', ['tx_people'], [$ada])));
+        self::assertSame(['tx_people:2'], $names($this->repository()->findUnusedItems('main', 'preview', ['tx_people'], [$ada, $grace])));
+        self::assertSame(['tx_people:1'], $names($this->repository()->findUnusedItems('main', 'production', ['tx_people'])));
+        self::assertSame([], $this->repository()->findUnusedItems('main', 'preview', []));
     }
 }

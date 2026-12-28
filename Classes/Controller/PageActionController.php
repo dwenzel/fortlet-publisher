@@ -178,14 +178,14 @@ final readonly class PageActionController
         }
         $due = $this->referencedItems->due($target, $document);
         if ($due->entries === []) {
-            $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document, $document->files);
+            $outcome = $this->publisher->publishPage($target, $document->source, $document->fortletId, $document->document, $document->files, $document->itemSources());
 
             return $this->outcome($language, 'publish', $outcome, $title, $target, $this->leftOut($language, $document->leftOut));
         }
         // the items first, in one request with the page; the target applies them before the page
         $result = $this->publisher->batch($target, [
             ...$due->entries,
-            new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files),
+            new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files, $document->itemSources()),
         ]);
         $outcome = $result->requestFailure ?? $result->outcomes[count($due->entries)] ?? Outcome::failed(null, 'No result for the page');
         $failed = [];
@@ -251,7 +251,7 @@ final readonly class PageActionController
         $pages = [];
         foreach ($documents as $document) {
             $pages[count($entries)] = $document->source->uid;
-            $entries[] = new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files);
+            $entries[] = new SourcedEntry($document->source, BatchEntry::publishPage($document->fortletId, $document->document), $document->files, $document->itemSources());
         }
         $result = $this->publisher->batch($target, $entries);
         $failed = [];

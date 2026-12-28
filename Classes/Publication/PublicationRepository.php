@@ -24,6 +24,7 @@ final readonly class PublicationRepository
 {
     public const TABLE = 'tx_fortletpublisher_publication';
     public const USAGE_TABLE = 'tx_fortletpublisher_file_usage';
+    public const ITEM_USAGE_TABLE = 'tx_fortletpublisher_item_usage';
     public const MAX_VIOLATIONS = 20;
     public const MAX_VIOLATION_LENGTH = 500;
 
@@ -33,7 +34,10 @@ final readonly class PublicationRepository
 
     /**
      * Records a successful publication; replaces the previous one and clears a recorded failure
-     * and a wait.
+     * and a wait. For a page, $items are the independent items its data refers to; they replace
+     * the recorded ones. Null leaves the recorded items as they are.
+     *
+     * @param ?list<RecordReference> $items
      */
     public function recordSuccess(
         RecordReference $source,
@@ -43,8 +47,9 @@ final readonly class PublicationRepository
         string $checksum,
         \DateTimeImmutable $at,
         FileUsage $files = new FileUsage(),
+        ?array $items = null,
     ): void {
-        $this->write($source, $target, [
+        $this->write($source, $target, ($items === null ? [] : ['items_recorded' => 1]) + [
             'fortlet_id' => $fortletId,
             'kind' => $kind->value,
             'published_at' => $at->getTimestamp(),
@@ -56,20 +61,72 @@ final readonly class PublicationRepository
             'waits_until' => 0,
             'confirmed_at' => 0,
         ]);
-        $this->replaceUsage($this->uidOf($source, $target->identifier), $files);
+        $uid = $this->uidOf($source, $target->identifier);
+        $this->replaceUsage($uid, $files);
+        if ($items !== null) {
+            $this->replaceItemUsage($uid, $target->identifier, $items);
+        }
     }
 
     /**
-     * A queued job found the published data unchanged: the target holds it as it is now.
+     * A queued job found the published data unchanged: the target holds it as it is now. The
+     * page's $items are recorded as for a publication; the data is the same, so are they.
+     *
+     * @param ?list<RecordReference> $items
      */
-    public function recordConfirmation(RecordReference $source, Target $target, FileUsage $files, \DateTimeImmutable $at): void
+    public function recordConfirmation(RecordReference $source, Target $target, FileUsage $files, \DateTimeImmutable $at, ?array $items = null): void
     {
         $uid = $this->uidOf($source, $target->identifier);
         if ($uid === 0) {
             return;
         }
-        $this->connection()->update(self::TABLE, ['confirmed_at' => $at->getTimestamp()], ['uid' => $uid]);
+        $this->connection()->update(self::TABLE, ['confirmed_at' => $at->getTimestamp()] + ($items === null ? [] : ['items_recorded' => 1]), ['uid' => $uid]);
         $this->replaceUsage($uid, $files);
+        if ($items !== null) {
+            $this->replaceItemUsage($uid, $target->identifier, $items);
+        }
+    }
+
+    /**
+     * Records the independent items a published page refers to, without changing its publication;
+     * for publications made before the items were recorded.
+     *
+     * @param list<RecordReference> $items
+     */
+    public function recordItems(RecordReference $page, string $targetIdentifier, array $items): bool
+    {
+        $uid = $this->uidOf($page, $targetIdentifier);
+        if ($uid === 0) {
+            return false;
+        }
+        $this->connection()->update(self::TABLE, ['items_recorded' => 1], ['uid' => $uid]);
+        $this->replaceItemUsage($uid, $targetIdentifier, $items);
+
+        return true;
+    }
+
+    /**
+     * @param list<RecordReference> $items
+     */
+    private function replaceItemUsage(int $publication, string $targetIdentifier, array $items): void
+    {
+        if ($publication === 0) {
+            return;
+        }
+        $connection = $this->connectionPool->getConnectionForTable(self::ITEM_USAGE_TABLE);
+        $connection->delete(self::ITEM_USAGE_TABLE, ['page_publication' => $publication]);
+        $rows = [];
+        foreach ($items as $item) {
+            $rows[$item->table . ':' . $item->uid] = [$targetIdentifier, $publication, $item->table, $item->uid];
+        }
+        if ($rows !== []) {
+            $connection->bulkInsert(
+                self::ITEM_USAGE_TABLE,
+                array_values($rows),
+                ['target', 'page_publication', 'item_table', 'item_uid'],
+                [Connection::PARAM_STR, Connection::PARAM_INT, Connection::PARAM_STR, Connection::PARAM_INT],
+            );
+        }
     }
 
     /**
@@ -267,6 +324,7 @@ final readonly class PublicationRepository
         $uid = $this->uidOf($source, $target->identifier);
         if ($uid > 0) {
             $this->connectionPool->getConnectionForTable(self::USAGE_TABLE)->delete(self::USAGE_TABLE, ['publication' => $uid]);
+            $this->connectionPool->getConnectionForTable(self::ITEM_USAGE_TABLE)->delete(self::ITEM_USAGE_TABLE, ['page_publication' => $uid]);
         }
         $this->connection()->delete(self::TABLE, [
             'source_table' => $source->table,
@@ -310,6 +368,120 @@ final readonly class PublicationRepository
             'site' => $site,
             'target' => $targetIdentifier,
         ], [], ['uid' => 'ASC'])->fetchAllAssociative();
+
+        return array_map($this->map(...), $rows);
+    }
+
+    /**
+     * Whether the independent items of every page published on the target are recorded; false
+     * while pages published before they were recorded are left.
+     */
+    public function itemsRecorded(string $site, string $targetIdentifier): bool
+    {
+        $queryBuilder = $this->connection()->createQueryBuilder();
+        $expr = $queryBuilder->expr();
+        $count = $queryBuilder
+            ->count('uid')
+            ->from(self::TABLE)
+            ->where(
+                $expr->eq('site', $queryBuilder->createNamedParameter($site)),
+                $expr->eq('target', $queryBuilder->createNamedParameter($targetIdentifier)),
+                $expr->eq('kind', $queryBuilder->createNamedParameter(PublicationKind::Page->value)),
+                $expr->gt('published_at', $queryBuilder->createNamedParameter(0, Connection::PARAM_INT)),
+                $expr->eq('items_recorded', $queryBuilder->createNamedParameter(0, Connection::PARAM_INT)),
+            )
+            ->executeQuery()
+            ->fetchOne();
+
+        return !is_numeric($count) || (int)$count === 0;
+    }
+
+    /**
+     * The independent items that the given page publications refer to on the target.
+     *
+     * @param list<int> $pagePublications uids of page publications
+     * @return list<RecordReference>
+     */
+    public function itemsReferencedBy(string $targetIdentifier, array $pagePublications): array
+    {
+        if ($pagePublications === []) {
+            return [];
+        }
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable(self::ITEM_USAGE_TABLE);
+        $rows = $queryBuilder
+            ->select('item_table', 'item_uid')
+            ->from(self::ITEM_USAGE_TABLE)
+            ->where(
+                $queryBuilder->expr()->eq('target', $queryBuilder->createNamedParameter($targetIdentifier)),
+                $queryBuilder->expr()->in(
+                    'page_publication',
+                    $queryBuilder->createNamedParameter(array_values(array_unique($pagePublications)), ArrayParameterType::INTEGER),
+                ),
+            )
+            ->groupBy('item_table', 'item_uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
+
+        return array_map(
+            static fn(array $row): RecordReference => new RecordReference((string)self::scalar($row['item_table'] ?? ''), (int)self::scalar($row['item_uid'] ?? 0)),
+            $rows,
+        );
+    }
+
+    /**
+     * The published items of the tables on the target that no recorded page there refers to;
+     * with $among, only those of these records.
+     *
+     * @param list<string> $tables
+     * @param ?list<RecordReference> $among
+     * @return list<Publication>
+     */
+    public function findUnusedItems(string $site, string $targetIdentifier, array $tables, ?array $among = null): array
+    {
+        if ($tables === [] || $among === []) {
+            return [];
+        }
+        $queryBuilder = $this->connection()->createQueryBuilder();
+        $expr = $queryBuilder->expr();
+        $constraints = [
+            $expr->eq('p.site', $queryBuilder->createNamedParameter($site)),
+            $expr->eq('p.target', $queryBuilder->createNamedParameter($targetIdentifier)),
+            $expr->eq('p.kind', $queryBuilder->createNamedParameter(PublicationKind::Item->value)),
+            $expr->gt('p.published_at', $queryBuilder->createNamedParameter(0, Connection::PARAM_INT)),
+            $expr->in('p.source_table', $queryBuilder->createNamedParameter(array_values(array_unique($tables)), ArrayParameterType::STRING)),
+            $expr->isNull('u.uid'),
+        ];
+        if ($among !== null) {
+            $byTable = [];
+            foreach ($among as $record) {
+                $byTable[$record->table][] = $record->uid;
+            }
+            $either = [];
+            foreach ($byTable as $table => $uids) {
+                $either[] = $expr->and(
+                    $expr->eq('p.source_table', $queryBuilder->createNamedParameter($table)),
+                    $expr->in('p.source_uid', $queryBuilder->createNamedParameter(array_values(array_unique($uids)), ArrayParameterType::INTEGER)),
+                );
+            }
+            $constraints[] = $expr->or(...$either);
+        }
+        $rows = $queryBuilder
+            ->select('p.*')
+            ->from(self::TABLE, 'p')
+            ->leftJoin(
+                'p',
+                self::ITEM_USAGE_TABLE,
+                'u',
+                (string)$expr->and(
+                    $expr->eq('u.target', $queryBuilder->quoteIdentifier('p.target')),
+                    $expr->eq('u.item_table', $queryBuilder->quoteIdentifier('p.source_table')),
+                    $expr->eq('u.item_uid', $queryBuilder->quoteIdentifier('p.source_uid')),
+                ),
+            )
+            ->where(...$constraints)
+            ->orderBy('p.uid')
+            ->executeQuery()
+            ->fetchAllAssociative();
 
         return array_map($this->map(...), $rows);
     }

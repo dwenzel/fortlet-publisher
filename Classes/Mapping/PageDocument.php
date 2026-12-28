@@ -28,4 +28,14 @@ final readonly class PageDocument
         public array $items = [],
         public array $selectionTypes = [],
     ) {}
+
+    /**
+     * The records of the independent items the document refers to.
+     *
+     * @return list<RecordReference>
+     */
+    public function itemSources(): array
+    {
+        return array_map(static fn(ItemDocument $item): RecordReference => $item->source, $this->items);
+    }
 }
