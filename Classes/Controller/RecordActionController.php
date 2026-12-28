@@ -14,6 +14,7 @@ use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\Tca;
 use Dwenzel\FortletPublisher\Mapping\TypeCheck;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
+use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Psr\Http\Message\ResponseInterface;
@@ -27,9 +28,10 @@ use TYPO3\CMS\Core\Type\Bitmask\Permission;
 
 /**
  * Publishes or removes the independent item of one record on one target, without the pages
- * that refer to it.
+ * that refer to it. A record whose entry follows its pages (`publish: withPages`) is only
+ * updated: sent again while its item is on the target.
  *
- * POST fields: table, uid, target (identifier), action (publish|remove).
+ * POST fields: table, uid, target (identifier), action (publish|remove|update).
  * Answers JSON {success, title, message, violations}. Refused requests
  * (400/403) never reach the target.
  */
@@ -37,7 +39,7 @@ final readonly class RecordActionController
 {
     use AnswersActions;
 
-    private const ACTIONS = ['publish', 'remove'];
+    private const ACTIONS = ['publish', 'remove', 'update'];
 
     public function __construct(
         private TargetRegistry $targetRegistry,
@@ -48,6 +50,7 @@ final readonly class RecordActionController
         private LanguageServiceFactory $languageServiceFactory,
         private TargetClient $client,
         private TypeCheck $typeCheck,
+        private PublicationRepository $publications,
     ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -95,42 +98,50 @@ final readonly class RecordActionController
             return $this->refuse($language, 'unmappedTable', 400, [$table]);
         }
 
+        $followsPages = $this->itemMapper->followsPages($site, $table);
+        if ($followsPages && $action !== 'update') {
+            return $this->refuse($language, 'followsPages', 400, [$table]);
+        }
+        if ($action === 'update' && !(bool)$this->publications->find(new RecordReference($table, $uid), $target->identifier)?->isPublished()) {
+            return $this->refuse($language, 'notOnTarget', 400, [$target->label]);
+        }
+
         $title = BackendUtility::getRecordTitle($table, $record);
         $title = $title !== '' ? $title : $table . ':' . $uid;
 
-        return $action === 'publish'
-            ? $this->publish($language, $table, $uid, $title, $target)
-            : $this->remove($language, $site, $table, $uid, $title, $target);
+        return $action === 'remove'
+            ? $this->remove($language, $site, $table, $uid, $title, $target)
+            : $this->publish($language, $table, $uid, $title, $target, $action === 'update' ? 'record.update' : 'record.publish');
     }
 
-    private function publish(LanguageService $language, string $table, int $uid, string $title, Target $target): ResponseInterface
+    private function publish(LanguageService $language, string $table, int $uid, string $title, Target $target, string $labels): ResponseInterface
     {
         try {
             $item = $this->itemMapper->map($table, $uid, $target);
         } catch (NotPublishable $e) {
             return $this->answer(
                 false,
-                $this->label($language, 'action.record.publish.failure.title'),
-                $this->label($language, 'action.record.publish.failure', [$title, $target->label])
+                $this->label($language, 'action.' . $labels . '.failure.title'),
+                $this->label($language, 'action.' . $labels . '.failure', [$title, $target->label])
                     . ' ' . $this->label($language, $e->labelKey(), $e->arguments, false),
             );
         }
         $types = $this->client->types($target);
         if ($types instanceof Outcome) {
-            return $this->outcome($language, 'record.publish', $types, $title, $target);
+            return $this->outcome($language, $labels, $types, $title, $target);
         }
         $problems = $this->typeCheck->problems([], $types, [$item->document], $item->selectionTypes);
         if ($problems !== []) {
             return $this->answer(
                 false,
-                $this->label($language, 'action.record.publish.failure.title'),
-                $this->label($language, 'action.record.publish.failure', [$title, $target->label])
+                $this->label($language, 'action.' . $labels . '.failure.title'),
+                $this->label($language, 'action.' . $labels . '.failure', [$title, $target->label])
                     . ' ' . $this->label($language, 'check.missing', [$target->label, $this->missing($language, $problems)]),
             );
         }
         $outcome = $this->publisher->publishItem($target, $item->source, $item->fortletId, $item->document, $item->files);
 
-        return $this->outcome($language, 'record.publish', $outcome, $title, $target);
+        return $this->outcome($language, $labels, $outcome, $title, $target);
     }
 
     private function remove(LanguageService $language, Site $site, string $table, int $uid, string $title, Target $target): ResponseInterface

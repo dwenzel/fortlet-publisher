@@ -22,8 +22,8 @@
 
 ## 4. Single record actions per mode
 
-- [ ] 4.1 `RecordPublishButtons` and `RecordContextMenuProvider`: publish and remove for `own`, only "Update" for `withPages` when on the target and edited; `RecordActionController` refuses publish and remove for `withPages` records; functional tests for buttons, menu and controller
-- [ ] 4.2 Labels (English and German) for "Update on <target>"; documentation of the edit form entries
+- [x] 4.1 `RecordPublishButtons` and `RecordContextMenuProvider`: publish and remove for `own`, only "Update" for `withPages` when on the target and edited; `RecordActionController` refuses publish and remove for `withPages` records; functional tests for buttons, menu and controller
+- [x] 4.2 Labels (English and German) for "Update on <target>"; documentation of the edit form entries
 
 ## 5. Record usage in the backend
 

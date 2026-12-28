@@ -77,6 +77,7 @@ final class RecordActionControllerTest extends FunctionalTestCase
             $this->get(LanguageServiceFactory::class),
             $this->client,
             new TypeCheck(),
+            $this->get(PublicationRepository::class),
         );
         $response = $controller->handle(
             (new ServerRequest('https://www.example.org/typo3/ajax/fortlet-publisher/record', 'POST'))->withParsedBody($body),
@@ -202,5 +203,32 @@ final class RecordActionControllerTest extends FunctionalTestCase
 
         self::assertSame(403, $status, 'records on the root level have no page to check access with and belong to no site');
         self::assertSame([], $this->client->requests);
+    }
+
+    #[Test]
+    public function aRecordThatFollowsItsPagesIsOnlyUpdated(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/follow.csv');
+        $ada = ['table' => 'tx_fortlettest_contact', 'uid' => '21', 'target' => 'preview'];
+
+        foreach (['publish', 'remove'] as $action) {
+            [$status, $json] = $this->request(self::ADMIN, $ada + ['action' => $action]);
+            self::assertSame(400, $status, $action);
+            self::assertStringContainsString('follow the pages that use them', $json['message']);
+        }
+        [$status, $json] = $this->request(self::ADMIN, $ada + ['action' => 'update']);
+        self::assertSame(400, $status);
+        self::assertSame('The record is not on Preview; there is nothing to update.', $json['message']);
+        self::assertSame([], $this->requests());
+
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('follow')->get('preview');
+        self::assertNotNull($target);
+        $this->get(PublicationRepository::class)->recordSuccess(new RecordReference('tx_fortlettest_contact', 21), $target, 'id', PublicationKind::Item, 'sent', new \DateTimeImmutable('-1 day'));
+        [$status, $json] = $this->request(self::ADMIN, $ada + ['action' => 'update']);
+
+        self::assertSame(200, $status);
+        self::assertTrue($json['success'], $json['message']);
+        self::assertSame('"Ada" is updated on Preview.', $json['message']);
+        self::assertSame(['publishItem'], array_column($this->requests(), 0));
     }
 }

@@ -11,6 +11,7 @@
 
 - The publisher records, per target, which independent items each published page refers to (new command `fortlet:usage:rebuild` for pages published before).
 - Items of `withPages` entries are removed by the job that published or removed the last page referring to them, after its pages; they count as entries of the job. Scheduled runs remove those that jobs left, and say when the references of a target need to be rebuilt.
+- Records of `withPages` entries offer only "Update on <target>" in the edit form and the context menu, while their item is on the target and was edited since; publishing and removing them alone is refused.
 
 ## 0.2.0 – 2026-12-27
 

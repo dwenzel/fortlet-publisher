@@ -55,6 +55,18 @@ final readonly class ItemMapper
     }
 
     /**
+     * Whether the site's mapping file maps the records of the table with `publish: withPages`.
+     */
+    public function followsPages(Site $site, string $table): bool
+    {
+        try {
+            return $this->mappings->forSite($site)?->forTable($table)?->followsPages() ?? false;
+        } catch (InvalidMappingFile) {
+            return false;
+        }
+    }
+
+    /**
      * Whether the site's mapping file maps the records of the table; false for sites without
      * or with an invalid mapping file.
      */

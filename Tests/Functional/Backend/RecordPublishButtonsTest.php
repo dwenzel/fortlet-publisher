@@ -193,4 +193,48 @@ final class RecordPublishButtonsTest extends FunctionalTestCase
         self::assertInstanceOf(DropDownButton::class, $left[90][0]);
         self::assertSame('Publish', $left[90][0]->getLabel());
     }
+
+    /**
+     * Ada of the site whose contacts follow their pages, published a day ago; edited since when asked.
+     */
+    private function publishedFollowingContact(bool $edited): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/follow.csv');
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('follow')->get('preview');
+        self::assertNotNull($target);
+        $this->get(PublicationRepository::class)->recordSuccess(new RecordReference('tx_fortlettest_contact', 21), $target, 'id', PublicationKind::Item, 'sent', new \DateTimeImmutable('-1 day'));
+        $this->getConnectionPool()->getConnectionForTable('tx_fortlettest_contact')
+            ->update('tx_fortlettest_contact', ['tstamp' => $edited ? time() : time() - 2 * 86400], ['uid' => 21]);
+    }
+
+    #[Test]
+    public function aRecordThatFollowsItsPagesOffersOnlyAnUpdateWhenEdited(): void
+    {
+        $this->publishedFollowingContact(true);
+
+        self::assertSame(['Update' => [['Update on Preview', 'update', 'preview']]], $this->buttons(self::ADMIN, 'tx_fortlettest_contact', 21));
+        $provider = $this->provider(self::ADMIN, 'tx_fortlettest_contact', 21);
+        self::assertTrue($provider->canHandle());
+        $submenu = $provider->addItems([])['fortlet'] ?? null;
+        self::assertIsArray($submenu);
+        self::assertIsArray($submenu['childItems'] ?? null);
+        /** @var array<string, array<string, mixed>> $children */
+        $children = $submenu['childItems'];
+        self::assertSame(['fortletUpdateRecord_preview'], array_keys($children));
+        self::assertSame('Update on Preview', $children['fortletUpdateRecord_preview']['label'] ?? null);
+        $attributes = $children['fortletUpdateRecord_preview']['additionalAttributes'] ?? null;
+        self::assertIsArray($attributes);
+        self::assertSame('update', $attributes['data-action'] ?? null);
+    }
+
+    #[Test]
+    public function aRecordThatFollowsItsPagesOffersNothingWhenUnchangedOrNotOnTheTarget(): void
+    {
+        $this->publishedFollowingContact(false);
+
+        self::assertSame([], $this->buttons(self::ADMIN, 'tx_fortlettest_contact', 21), 'unchanged');
+        self::assertSame([], $this->buttons(self::ADMIN, 'tx_fortlettest_contact', 22), 'on no target');
+        self::assertFalse($this->provider(self::ADMIN, 'tx_fortlettest_contact', 21)->canHandle());
+        self::assertFalse($this->provider(self::ADMIN, 'tx_fortlettest_contact', 22)->canHandle());
+    }
 }

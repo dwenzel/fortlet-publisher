@@ -147,6 +147,36 @@
 			<trans-unit id="action.record.remove.failure" resname="action.record.remove.failure">
 				<source>"%1$s" could not be removed from %2$s.</source>
 			</trans-unit>
+			<trans-unit id="action.record.update.success.title" resname="action.record.update.success.title">
+				<source>Updated</source>
+			</trans-unit>
+			<trans-unit id="action.record.update.success" resname="action.record.update.success">
+				<source>"%1$s" is updated on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="action.record.update.failure.title" resname="action.record.update.failure.title">
+				<source>Updating failed</source>
+			</trans-unit>
+			<trans-unit id="action.record.update.failure" resname="action.record.update.failure">
+				<source>"%1$s" could not be updated on %2$s.</source>
+			</trans-unit>
+			<trans-unit id="refused.followsPages" resname="refused.followsPages">
+				<source>The records of %s follow the pages that use them. They are published with those pages and removed when no published page uses them; they can only be updated.</source>
+			</trans-unit>
+			<trans-unit id="refused.notOnTarget" resname="refused.notOnTarget">
+				<source>The record is not on %s; there is nothing to update.</source>
+			</trans-unit>
+			<trans-unit id="contextMenu.update" resname="contextMenu.update">
+				<source>Update on %s</source>
+			</trans-unit>
+			<trans-unit id="button.update" resname="button.update">
+				<source>Update</source>
+			</trans-unit>
+			<trans-unit id="button.record.update.title" resname="button.record.update.title">
+				<source>Send this record again to a Fortlet target that holds it</source>
+			</trans-unit>
+			<trans-unit id="button.record.update.target" resname="button.record.update.target">
+				<source>Update on %s</source>
+			</trans-unit>
 			<trans-unit id="refused.pagesAbove" resname="refused.pagesAbove">
 				<source>The pages above cannot be published, so they cannot be included.</source>
 			</trans-unit>
