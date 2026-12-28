@@ -27,11 +27,11 @@
 
 ## 5. Record usage in the backend
 
-- [ ] 5.1 Usage query service: counts per record and target from `sys_refindex` (direct and one level of included elements) joined with page publications, grouped per table for a set of uids; functional tests with fixtures for direct use, inclusion, hidden and deleted pages, translations
-- [ ] 5.2 Paged page list of one record (published first, then title) as an AJAX route with permission checks; functional test of the route
-- [ ] 5.3 Edit form notice (FormDataProvider) naming up to five published pages per target with a link to the full list; functional test of the provider
-- [ ] 5.4 DataHandler hook: warning flash message after hiding or deleting a used record, naming pages and the removal at the next run; no message for unused records; functional tests for hide, delete, unused
-- [ ] 5.5 Documentation of usage counts, the reference index dependency and the warning
+- [x] 5.1 Usage query service: counts per record and target from `sys_refindex` (direct and one level of included elements) joined with page publications, grouped per table for a set of uids; functional tests with fixtures for direct use, inclusion, hidden and deleted pages, translations
+- [x] 5.2 Paged page list of one record (published first, then title) as an AJAX route with permission checks; functional test of the route
+- [x] 5.3 Edit form notice (FormDataProvider) naming up to five published pages per target with a link to the full list; functional test of the provider
+- [x] 5.4 DataHandler hook: warning flash message after hiding or deleting a used record, naming pages and the removal at the next run; no message for unused records; functional tests for hide, delete, unused
+- [x] 5.5 Documentation of usage counts, the reference index dependency and the warning
 
 ## 6. Records in the Publish module
 

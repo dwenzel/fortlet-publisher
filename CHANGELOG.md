@@ -13,6 +13,10 @@
 - Items of `withPages` entries are removed by the job that published or removed the last page referring to them, after its pages; they count as entries of the job. Scheduled runs remove those that jobs left, and say when the references of a target need to be rebuilt.
 - Records of `withPages` entries offer only "Update on <target>" in the edit form and the context menu, while their item is on the target and was edited since; publishing and removing them alone is refused.
 
+### Backend
+
+- Usage of records: the edit form of a record of a mapped table names the published pages that use it, per target; hiding or deleting a record that published pages use shows a warning naming them. The numbers come from TYPO3's reference index (direct relations and one level of included elements).
+
 ## 0.2.0 – 2026-12-27
 
 A backend module "Publish" for whole branches and selections of pages, translations that targets can group for language menus, the target's objections kept with failed pages, and new converters for values that follow TYPO3 conventions.

@@ -177,6 +177,27 @@
 			<trans-unit id="button.record.update.target" resname="button.record.update.target">
 				<source>Update on %s</source>
 			</trans-unit>
+			<trans-unit id="usage.hidden" resname="usage.hidden">
+				<source>hidden in TYPO3, counts as not published</source>
+			</trans-unit>
+			<trans-unit id="usage.notice.title" resname="usage.notice.title">
+				<source>Used on published pages</source>
+			</trans-unit>
+			<trans-unit id="usage.notice" resname="usage.notice">
+				<source>Used on %1$d published page(s) on %2$s: %3$s.</source>
+			</trans-unit>
+			<trans-unit id="usage.notice.list" resname="usage.notice.list">
+				<source>The Publish module lists all pages that use it, from the page or folder that holds it.</source>
+			</trans-unit>
+			<trans-unit id="usage.more" resname="usage.more">
+				<source>%1$s and %2$d more</source>
+			</trans-unit>
+			<trans-unit id="usage.warning.title" resname="usage.warning.title">
+				<source>Used on published pages</source>
+			</trans-unit>
+			<trans-unit id="usage.warning" resname="usage.warning">
+				<source>"%1$s" is used on published pages on %2$s: %3$s. It will be removed from %2$s at the next scheduled run, and these pages will be shown without it.</source>
+			</trans-unit>
 			<trans-unit id="refused.pagesAbove" resname="refused.pagesAbove">
 				<source>The pages above cannot be published, so they cannot be included.</source>
 			</trans-unit>
