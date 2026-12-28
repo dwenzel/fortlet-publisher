@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Breaking changes / upgrade
+
+- **Publishing mode of records:** each entry under `records` can choose `publish: withPages` (the item follows the pages that refer to it and is removed when none does) or `publish: own` (editors publish and remove it, as before). Without the option, an entry keeps the previous behaviour (`own`); `fortlet:mapping:check` names such entries in a note. Switching an entry to `withPages` removes its unused items from the targets at the next job or scheduled run.
+
 ## 0.2.0 – 2026-12-27
 
 A backend module "Publish" for whole branches and selections of pages, translations that targets can group for language menus, the target's objections kept with failed pages, and new converters for values that follow TYPO3 conventions.

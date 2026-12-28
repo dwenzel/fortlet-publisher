@@ -50,7 +50,7 @@ use Dwenzel\FortletPublisher\Shared\SharedSourceRegistry;
  *       slots:
  *         people: { relation: records, independent: true }
  * records:
- *   tx_people: { type: person, data: { name: name, email: email } }
+ *   tx_people: { type: person, publish: withPages, data: { name: name, email: email } }
  * shared:
  *   lang: { as: labels, files: ['EXT:site/Resources/Private/Language/locallang.xlf'] }
  * ```
@@ -179,13 +179,22 @@ final class MappingParser
     private function recordMapping(mixed $value, string $location): TypeMapping
     {
         $mapping = $this->map($value, $location);
-        $this->unknownKeys($mapping, ['type', 'data', 'slots'], $location);
+        $this->unknownKeys($mapping, ['type', 'publish', 'data', 'slots'], $location);
+        $publish = null;
+        if (array_key_exists('publish', $mapping)) {
+            $publish = is_string($mapping['publish']) ? RecordPublishing::tryFrom($mapping['publish']) : null;
+            if ($publish === null) {
+                $this->problem($location . '.publish', 'withPages or own is expected');
+            }
+        }
 
         return new TypeMapping(
             $location,
             $this->typeName($mapping['type'] ?? null, $location . '.type'),
             $this->properties($mapping['data'] ?? [], $location . '.data'),
             $this->slots($mapping['slots'] ?? [], $location . '.slots', 'record'),
+            null,
+            $publish,
         );
     }
 

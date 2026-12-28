@@ -48,7 +48,7 @@ final class MappingRegistryTest extends FunctionalTestCase
         } catch (InvalidMappingFile $e) {
             self::assertSame('EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/broken.yaml', $e->mappingFile);
             self::assertSame('pages.default.type', $e->firstProblem()->location);
-            self::assertCount(2, $e->problems);
+            self::assertCount(3, $e->problems);
             self::assertFalse($e->notFound);
         }
     }

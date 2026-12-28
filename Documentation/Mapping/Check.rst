@@ -20,6 +20,11 @@ Entries of :ref:`pages.single <single-pages>` that name no page of the site, or
 the same page as an earlier entry, are reported as warnings. They do not change
 the exit code.
 
+Entries of `records` without the option :ref:`publish <publishing-mode>` are
+named in a note: their records are published in the mode `own`. The note does
+not change the exit code either. A value other than `withPages` or `own` is a
+problem.
+
 The command ends with a non-zero exit code when it finds a problem, so it can be
 used in a deployment.
 

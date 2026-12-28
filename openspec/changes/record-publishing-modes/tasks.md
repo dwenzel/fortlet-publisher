@@ -2,9 +2,9 @@
 
 ## 1. Publishing mode in the mapping
 
-- [ ] 1.1 Parse `publish: withPages | own` on `records` entries (default `own`) into `TypeMapping`; unit tests in `MappingParserTest` for both values, the default and an invalid value
-- [ ] 1.2 Extend `fortlet:mapping:check`: report invalid values, give a notice for entries without `publish`; functional test in `CheckMappingCommandTest`
-- [ ] 1.3 Document the option, its default and the trade-off in the mapping reference (Documentation), and add an entry to the upgrade notes
+- [x] 1.1 Parse `publish: withPages | own` on `records` entries (default `own`) into `TypeMapping`; unit tests in `MappingParserTest` for both values, the default and an invalid value
+- [x] 1.2 Extend `fortlet:mapping:check`: report invalid values, give a notice for entries without `publish`; functional test in `CheckMappingCommandTest`
+- [x] 1.3 Document the option, its default and the trade-off in the mapping reference (Documentation), and add an entry to the upgrade notes
 
 ## 2. Recorded references of published pages
 

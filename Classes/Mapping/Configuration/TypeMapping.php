@@ -8,7 +8,8 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
  * The Fortlet type, data and slots of a page type or a content type.
  *
  * A content type with an include field has no type of its own: it is
- * replaced by the content elements it refers to.
+ * replaced by the content elements it refers to. A `records` entry can declare
+ * its publishing mode ($publish; null when it does not).
  */
 final readonly class TypeMapping
 {
@@ -22,5 +23,19 @@ final readonly class TypeMapping
         public array $data = [],
         public array $slots = [],
         public ?string $include = null,
+        public ?RecordPublishing $publish = null,
     ) {}
+
+    /**
+     * The publishing mode of a `records` entry; `own` when the entry does not declare one.
+     */
+    public function publishing(): RecordPublishing
+    {
+        return $this->publish ?? RecordPublishing::Own;
+    }
+
+    public function followsPages(): bool
+    {
+        return $this->publishing() === RecordPublishing::WithPages;
+    }
 }
