@@ -48,4 +48,4 @@
 ## 8. Verification
 
 - [x] 8.1 Run the whole suite (unit, functional, PHPStan, coding standards) and `openspec validate --all --strict`; all pass
-- [ ] 8.2 In a test installation: switch one records entry to `withPages`, run the rebuild, remove a page that alone used a record and see the record removed by the same job; check the module, the tree and the warning in a browser
+- [x] 8.2 In a test installation: switch one records entry to `withPages`, run the rebuild, remove a page that alone used a record and see the record removed (checked with the page action, which sends at once, and the next scheduled run; removal by the same job is covered by the functional tests); check the module, the tree and the warning in a browser

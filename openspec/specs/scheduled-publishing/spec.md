@@ -103,6 +103,14 @@ A run SHALL remove from a target every independent item whose record was deleted
 - **THEN** "Grace" is removed from `preview`
 
 #### Scenario: Contact no page refers to
-- **GIVEN** the contact "Ada" is published on `preview`, visible, and no page refers to her any more
+- **GIVEN** the contact "Ada" of an `own` entry is published on `preview`, visible, and no page refers to her any more
 - **WHEN** the command runs
 - **THEN** nothing is sent for "Ada"
+
+### Requirement: Runs remove unused items of pages
+A run SHALL remove from a target every item of a `withPages` entry that no published page there refers to, when the references of that target are recorded. It SHALL send and report these removals as it does for items of records that are gone.
+
+#### Scenario: Unused contact that follows its pages
+- **GIVEN** the contact "Ada" of a `withPages` entry is published on `preview`, visible, the references of `preview` are recorded, and no published page there refers to her
+- **WHEN** the command runs
+- **THEN** "Ada" is removed from `preview`, and the report counts her among the removed items
