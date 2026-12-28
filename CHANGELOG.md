@@ -15,6 +15,7 @@
 
 ### Backend
 
+- Page tree: a page or folder that holds records published on their own that are not published, edited since or failed on a target shows this in its status bar, merged with the page's own state.
 - Records in the Publish module: the records of mapped tables on the selected page or folder are listed below the pages, with their state, usage and the actions of their publishing mode; "Publish the listed records" queues one job of the records that are published on their own. Record jobs show in the toolbar as "Publish N records of <page>".
 - Usage of records: the edit form of a record of a mapped table names the published pages that use it, per target; hiding or deleting a record that published pages use shows a warning naming them. The numbers come from TYPO3's reference index (direct relations and one level of included elements).
 

@@ -42,10 +42,10 @@
 
 ## 7. Page tree indicator for records
 
-- [ ] 7.1 `PageTreeStatus`: grouped query per mapped `own` table over the pages of a tree batch, merged with the page's own indicator by severity, text with counts per target; functional tests for a folder with new and edited records, a folder of `withPages` records, and merged severities
-- [ ] 7.2 Documentation of the indicator
+- [x] 7.1 `PageTreeStatus`: grouped query per mapped `own` table over the pages of a tree batch, merged with the page's own indicator by severity, text with counts per target; functional tests for a folder with new and edited records, a folder of `withPages` records, and merged severities
+- [x] 7.2 Documentation of the indicator
 
 ## 8. Verification
 
-- [ ] 8.1 Run the whole suite (unit, functional, PHPStan, coding standards) and `openspec validate --all --strict`; all pass
+- [x] 8.1 Run the whole suite (unit, functional, PHPStan, coding standards) and `openspec validate --all --strict`; all pass
 - [ ] 8.2 In a test installation: switch one records entry to `withPages`, run the rebuild, remove a page that alone used a record and see the record removed by the same job; check the module, the tree and the warning in a browser

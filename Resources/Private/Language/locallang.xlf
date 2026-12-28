@@ -288,6 +288,15 @@
 			<trans-unit id="refused.nothingListedRecords" resname="refused.nothingListedRecords">
 				<source>The filter lists no records that can be published.</source>
 			</trans-unit>
+			<trans-unit id="status.records.failed" resname="status.records.failed">
+				<source>%d record(s) failed</source>
+			</trans-unit>
+			<trans-unit id="status.records.edited" resname="status.records.edited">
+				<source>%d record(s) edited since publication</source>
+			</trans-unit>
+			<trans-unit id="status.records.notPublished" resname="status.records.notPublished">
+				<source>%d record(s) not published</source>
+			</trans-unit>
 			<trans-unit id="usage.notice.title" resname="usage.notice.title">
 				<source>Used on published pages</source>
 			</trans-unit>
