@@ -7,3 +7,7 @@ content:
       type: text
       data:
         intro: { field: bodytext, as: markdown }
+records:
+  tx_person:
+    type: person
+    publish: always

@@ -6,13 +6,18 @@ namespace Dwenzel\FortletPublisher\Queue;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
 /**
- * Jobs in tx_fortletpublisher_job and their entries, one per page, in tx_fortletpublisher_job_entry.
+ * Jobs in tx_fortletpublisher_job and their entries, one per page or record, in tx_fortletpublisher_job_entry.
  */
 final readonly class QueueRepository
 {
+    /** values of a job's `selection`: chosen pages below its page, or chosen records of it */
+    public const SELECTION_PAGES = 1;
+    public const SELECTION_RECORDS = 2;
+
     /** Reason of entries queued because the parent of a page on the target changed */
     public const REASON_MOVED = 'moved';
 
@@ -62,7 +67,7 @@ final readonly class QueueRepository
             'created_at' => $time,
             'total' => count($pages),
             'finished_at' => $pages === [] ? $time : 0,
-            'selection' => $selection ? 1 : 0,
+            'selection' => $selection ? self::SELECTION_PAGES : 0,
         ]);
         $job = (int)$jobs->lastInsertId();
 
@@ -80,6 +85,89 @@ final readonly class QueueRepository
         }
 
         return $job;
+    }
+
+    /**
+     * Records a job publishing chosen records of a page or folder, with one queued entry per
+     * record. Queued entries of the same records on the same target, of earlier jobs, are
+     * cancelled.
+     *
+     * @param list<RecordReference> $records
+     * @return int the job's uid
+     */
+    public function enqueueRecords(string $site, string $target, int $page, QueueAction $action, int $user, array $records, \DateTimeImmutable $at): int
+    {
+        $time = $at->getTimestamp();
+        $this->cancelQueuedRecords($site, $target, $records, $time);
+        $jobs = $this->connectionPool->getConnectionForTable(self::JOBS);
+        $jobs->insert(self::JOBS, [
+            'site' => $site,
+            'target' => $target,
+            'page' => $page,
+            'depth' => 0,
+            'action' => $action->value,
+            'be_user' => $user,
+            'created_at' => $time,
+            'total' => 0,
+            'finished_at' => $records === [] ? $time : 0,
+            'selection' => self::SELECTION_RECORDS,
+        ]);
+        $job = (int)$jobs->lastInsertId();
+        $this->appendRecords($job, $site, $target, $action, $records, $at);
+
+        return $job;
+    }
+
+    /**
+     * Adds queued entries for records to a job, for example removals of items its pages no
+     * longer use, and counts them in its total.
+     *
+     * @param list<RecordReference> $records
+     * @return list<JobEntry> the added entries
+     */
+    public function appendRecords(int $job, string $site, string $target, QueueAction $action, array $records, \DateTimeImmutable $at, string $reason = ''): array
+    {
+        if ($records === []) {
+            return [];
+        }
+        $time = $at->getTimestamp();
+        $entries = $this->connectionPool->getConnectionForTable(self::ENTRIES);
+        $uids = [];
+        foreach ($records as $record) {
+            $entries->insert(self::ENTRIES, [
+                'job' => $job,
+                'site' => $site,
+                'target' => $target,
+                'page' => 0,
+                'source_table' => $record->table,
+                'source_uid' => $record->uid,
+                'level' => 0,
+                'action' => $action->value,
+                'state' => EntryState::Queued->value,
+                'reason' => $reason,
+                'changed_at' => $time,
+            ]);
+            $uids[] = (int)$entries->lastInsertId();
+        }
+        $queryBuilder = $this->connectionPool->getConnectionForTable(self::JOBS)->createQueryBuilder();
+        $queryBuilder
+            ->update(self::JOBS)
+            ->set('total', $queryBuilder->quoteIdentifier('total') . ' + ' . count($records), false)
+            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($job, ParameterType::INTEGER)))
+            ->executeStatement();
+        $rows = [];
+        foreach (array_chunk($uids, self::CHUNK) as $chunk) {
+            $queryBuilder = $entries->createQueryBuilder();
+            array_push($rows, ...$queryBuilder
+                ->select('*')
+                ->from(self::ENTRIES)
+                ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)))
+                ->orderBy('uid')
+                ->executeQuery()
+                ->fetchAllAssociative());
+        }
+
+        return array_map($this->entry(...), $rows);
     }
 
     /**
@@ -210,6 +298,36 @@ final readonly class QueueRepository
                 ->fetchAllAssociative();
             foreach ($rows as $row) {
                 $pending[(int)self::scalar($row['page'])][(string)self::scalar($row['target'])] = QueueAction::from((string)self::scalar($row['action']));
+            }
+        }
+
+        return $pending;
+    }
+
+    /**
+     * The pending action per target of records of one table.
+     *
+     * @param list<int> $uids
+     * @return array<int, array<string, QueueAction>> action by target identifier, by record uid
+     */
+    public function pendingForRecords(string $table, array $uids): array
+    {
+        $pending = [];
+        $connection = $this->connectionPool->getConnectionForTable(self::ENTRIES);
+        foreach (array_chunk(array_values(array_unique($uids)), self::CHUNK) as $chunk) {
+            $queryBuilder = $connection->createQueryBuilder();
+            $rows = $queryBuilder
+                ->select('source_uid', 'target', 'action')
+                ->from(self::ENTRIES)
+                ->where(
+                    $queryBuilder->expr()->eq('state', $queryBuilder->createNamedParameter(EntryState::Queued->value)),
+                    $queryBuilder->expr()->eq('source_table', $queryBuilder->createNamedParameter($table)),
+                    $queryBuilder->expr()->in('source_uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                )
+                ->executeQuery()
+                ->fetchAllAssociative();
+            foreach ($rows as $row) {
+                $pending[(int)self::scalar($row['source_uid'])][(string)self::scalar($row['target'])] = QueueAction::from((string)self::scalar($row['action']));
             }
         }
 
@@ -354,6 +472,36 @@ final readonly class QueueRepository
     }
 
     /**
+     * @param list<RecordReference> $records
+     */
+    private function cancelQueuedRecords(string $site, string $target, array $records, int $time): void
+    {
+        $byTable = [];
+        foreach ($records as $record) {
+            $byTable[$record->table][] = $record->uid;
+        }
+        $connection = $this->connectionPool->getConnectionForTable(self::ENTRIES);
+        foreach ($byTable as $table => $uids) {
+            foreach (array_chunk($uids, self::CHUNK) as $chunk) {
+                $queryBuilder = $connection->createQueryBuilder();
+                $expr = $queryBuilder->expr();
+                $queryBuilder
+                    ->update(self::ENTRIES)
+                    ->set('state', EntryState::Cancelled->value)
+                    ->set('changed_at', $time, true, ParameterType::INTEGER)
+                    ->where(
+                        $expr->eq('site', $queryBuilder->createNamedParameter($site)),
+                        $expr->eq('target', $queryBuilder->createNamedParameter($target)),
+                        $expr->eq('state', $queryBuilder->createNamedParameter(EntryState::Queued->value)),
+                        $expr->eq('source_table', $queryBuilder->createNamedParameter($table)),
+                        $expr->in('source_uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)),
+                    )
+                    ->executeStatement();
+            }
+        }
+    }
+
+    /**
      * @param list<int> $jobUids
      * @return array<int, array<value-of<EntryState>, int>> number of entries per state, by job
      */
@@ -401,7 +549,8 @@ final readonly class QueueRepository
             self::time($row['cancelled_at'] ?? 0),
             (int)self::scalar($row['total'] ?? 0),
             $counts,
-            (int)self::scalar($row['selection'] ?? 0) === 1,
+            (int)self::scalar($row['selection'] ?? 0) === self::SELECTION_PAGES,
+            (int)self::scalar($row['selection'] ?? 0) === self::SELECTION_RECORDS,
         );
     }
 
@@ -421,6 +570,8 @@ final readonly class QueueRepository
             EntryState::tryFrom((string)self::scalar($row['state'] ?? '')) ?? EntryState::Queued,
             (string)self::scalar($row['reason'] ?? ''),
             self::time($row['changed_at'] ?? 0),
+            (string)self::scalar($row['source_table'] ?? ''),
+            (int)self::scalar($row['source_uid'] ?? 0),
         );
     }
 

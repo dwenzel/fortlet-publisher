@@ -11,6 +11,7 @@ use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Exception\SiteNotFoundException;
 use TYPO3\CMS\Core\Localization\LanguageService;
+use TYPO3\CMS\Core\Site\Entity\Site;
 use TYPO3\CMS\Core\Site\SiteFinder;
 
 /**
@@ -27,6 +28,7 @@ final readonly class PageStatuses
         private QueueRepository $queue,
         private TargetRegistry $targetRegistry,
         private SiteFinder $siteFinder,
+        private RecordStateResolver $recordStates,
     ) {}
 
     /**
@@ -42,7 +44,7 @@ final readonly class PageStatuses
         $pending = $this->queue->pendingFor($uids);
         $statuses = [];
         foreach (array_unique([...array_keys($states), ...array_keys($pending)]) as $uid) {
-            $forPage = $this->forPage($uid, $states[$uid] ?? [], $pending[$uid] ?? [], $user, $language);
+            $forPage = $this->forPage(fn(): Site => $this->siteFinder->getSiteByPageId($uid), $states[$uid] ?? [], $pending[$uid] ?? [], $user, $language);
             if ($forPage !== []) {
                 $statuses[$uid] = $forPage;
             }
@@ -52,11 +54,34 @@ final readonly class PageStatuses
     }
 
     /**
+     * Statuses of the items of records of one table of a site, by record uid and target
+     * identifier, only for records and targets with a publication record or a queued entry.
+     *
+     * @param list<int> $uids
+     * @return array<int, array<string, PageStatus>>
+     */
+    public function forRecords(string $table, array $uids, Site $site, BackendUserAuthentication $user, LanguageService $language): array
+    {
+        $states = $this->recordStates->forRecords($table, $uids);
+        $pending = $this->queue->pendingForRecords($table, $uids);
+        $statuses = [];
+        foreach (array_unique([...array_keys($states), ...array_keys($pending)]) as $uid) {
+            $forRecord = $this->forPage(static fn(): Site => $site, $states[$uid] ?? [], $pending[$uid] ?? [], $user, $language);
+            if ($forRecord !== []) {
+                $statuses[$uid] = $forRecord;
+            }
+        }
+
+        return $statuses;
+    }
+
+    /**
+     * @param \Closure(): Site $site the site of the page or record, read only when needed
      * @param list<PageTargetState> $states
      * @param array<string, QueueAction> $pending
      * @return array<string, PageStatus>
      */
-    private function forPage(int $uid, array $states, array $pending, BackendUserAuthentication $user, LanguageService $language): array
+    private function forPage(\Closure $site, array $states, array $pending, BackendUserAuthentication $user, LanguageService $language): array
     {
         $statuses = [];
         foreach ($states as $state) {
@@ -81,7 +106,7 @@ final readonly class PageStatuses
             return $statuses;
         }
         try {
-            $siteTargets = $this->targetRegistry->forSite($this->siteFinder->getSiteByPageId($uid));
+            $siteTargets = $this->targetRegistry->forSite($site());
         } catch (SiteNotFoundException) {
             return $statuses;
         }

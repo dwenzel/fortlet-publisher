@@ -10,6 +10,7 @@ use Dwenzel\FortletPublisher\Mapping\ItemMapper;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Permission\PublishPermission;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
+use Dwenzel\FortletPublisher\Status\PageTargetState;
 use Dwenzel\FortletPublisher\Status\RecordStateResolver;
 use Dwenzel\FortletPublisher\Status\StateLabels;
 use Dwenzel\FortletPublisher\Status\TargetState;
@@ -25,7 +26,9 @@ use TYPO3\CMS\Core\Utility\GeneralUtility;
 
 /**
  * Builds the Publish and Unpublish buttons for the header bar of the edit form of a record
- * whose table the mapping file of the record's site maps to independent items.
+ * whose table the mapping file of the record's site maps to independent items. A record whose
+ * entry follows its pages (`publish: withPages`) gets only an Update button, for the targets
+ * that hold its item and where it was edited since.
  */
 final readonly class RecordPublishButtons
 {
@@ -90,6 +93,47 @@ final readonly class RecordPublishButtons
     }
 
     /**
+     * Whether the record's item follows the pages that refer to it.
+     */
+    public function followsPages(string $table, int $uid): bool
+    {
+        try {
+            return $this->itemMapper->followsPages($this->itemMapper->siteOf($table, $uid), $table);
+        } catch (NotPublishable) {
+            return false;
+        }
+    }
+
+    /**
+     * Of the targets, those that hold the record's item and where it was edited since.
+     *
+     * @param list<Target> $targets
+     * @return list<Target>
+     */
+    public function updatableTargets(string $table, int $uid, array $targets): array
+    {
+        $states = $this->states($table, $uid);
+
+        return array_values(array_filter(
+            $targets,
+            static fn(Target $target): bool => ($states[$target->identifier] ?? null)?->state === TargetState::Edited,
+        ));
+    }
+
+    /**
+     * @return array<string, PageTargetState> by target identifier
+     */
+    private function states(string $table, int $uid): array
+    {
+        $states = [];
+        foreach ($this->resolver->forRecords($table, [$uid])[$uid] ?? [] as $state) {
+            $states[$state->publication->target] = $state;
+        }
+
+        return $states;
+    }
+
+    /**
      * @return list<DropDownButton>
      */
     public function buttons(string $table, int $uid, BackendUserAuthentication $user, LanguageService $language): array
@@ -98,10 +142,19 @@ final readonly class RecordPublishButtons
         if ($targets === []) {
             return [];
         }
-        $states = [];
-        foreach ($this->resolver->forRecords($table, [$uid])[$uid] ?? [] as $state) {
-            $states[$state->publication->target] = $state;
+        if ($this->followsPages($table, $uid)) {
+            $updatable = $this->updatableTargets($table, $uid, $targets);
+            if ($updatable === []) {
+                return [];
+            }
+            $update = $this->button($language, 'update', 'actions-cloud-upload');
+            foreach ($updatable as $target) {
+                $update->addItem($this->item($language, $table, $uid, $target, 'update', sprintf($language->sL(StateLabels::LANGUAGE_FILE . ':button.record.update.target'), $target->label)));
+            }
+
+            return [$update];
         }
+        $states = $this->states($table, $uid);
 
         $publish = $this->button($language, 'publish', 'actions-cloud-upload');
         foreach ($targets as $target) {

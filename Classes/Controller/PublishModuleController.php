@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Controller;
 
 use Dwenzel\FortletPublisher\Configuration\Target;
+use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Module\ListQuery;
 use Dwenzel\FortletPublisher\Module\ListResult;
 use Dwenzel\FortletPublisher\Module\ListState;
 use Dwenzel\FortletPublisher\Module\PublishList;
+use Dwenzel\FortletPublisher\Module\RecordList;
 use Dwenzel\FortletPublisher\Module\RowKind;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\Subtree;
 use Dwenzel\FortletPublisher\Status\PageStatus;
 use Dwenzel\FortletPublisher\Status\StateLabels;
 use Dwenzel\FortletPublisher\Status\TargetState;
+use Dwenzel\FortletPublisher\Usage\Usage;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use TYPO3\CMS\Backend\Module\ModuleData;
@@ -53,6 +56,7 @@ final readonly class PublishModuleController
         private IconFactory $iconFactory,
         private StateLabels $stateLabels,
         private Typo3Version $typo3Version,
+        private RecordList $recordList,
     ) {}
 
     public function handleRequest(ServerRequestInterface $request): ResponseInterface
@@ -87,16 +91,20 @@ final readonly class PublishModuleController
         if (!isset($languages[(int)$parameters['language']])) {
             $parameters['language'] = 0;
         }
-        $query = ListQuery::fromParameters($defaultUid, $parameters);
+        $query = ListQuery::fromParameters($defaultUid, $parameters + ['recordPage' => $request->getQueryParams()['recordPage'] ?? []]);
         $targets = $this->publishList->targets($defaultUid, $query->language, $user);
         if ($targets === []) {
             return $this->message($view, $language, 'module.noTarget');
         }
         if (!in_array($query->target, array_map(static fn(Target $target): string => $target->identifier, $targets), true)) {
             // the filter always has a target: the first the user may publish to, unless chosen
-            $query = new ListQuery($defaultUid, $query->depth, $query->language, $targets[0]->identifier, $query->states);
+            $query = new ListQuery($defaultUid, $query->depth, $query->language, $targets[0]->identifier, $query->states, $query->recordPages);
         }
         $result = $this->publishList->list($query, $user, $language);
+        $sections = $this->recordList->sections($query, $user, $language);
+        $recordSections = $this->recordSections($sections, $result, $query, $user, $language);
+        // what "Publish the listed records" covers: the records of `own` entries the filter lists
+        $listedRecords = array_sum(array_map(static fn(array $section): int => $section['followsPages'] ? 0 : $section['total'], $sections));
 
         $this->pageRenderer->loadJavaScriptModule('@dwenzel/fortlet-publisher/publish-module.js');
         $this->pageRenderer->loadJavaScriptModule('@typo3/backend/context-menu.js');
@@ -152,6 +160,9 @@ final readonly class PublishModuleController
             'cut' => $result->isCut() ? $this->label($language, 'module.limit', [$this->number(count($result->rows), $language), $this->number($result->total, $language)]) : '',
             'actionTarget' => $this->targetLabel($result, $query->target),
             ...$this->form(),
+            'recordSections' => $recordSections,
+            'listedRecords' => $listedRecords,
+            'listedRecordsLabel' => $this->label($language, 'module.records.publishListed', [$this->number($listedRecords, $language)]),
             'queued' => array_sum(array_map(static fn(array $counts): int => $counts[ListState::Queued->value] ?? 0, $result->counts)),
         ]);
 
@@ -268,6 +279,79 @@ final readonly class PublishModuleController
         }
 
         return $rows;
+    }
+
+    /**
+     * The record sections for the template: per table its title, publishing mode, rows and
+     * paging; per row the record icon with its context menu, the state on the filter's target,
+     * the usage and the actions of its mode.
+     *
+     * @param list<array{table: string, title: string, followsPages: bool, rows: list<array{uid: int, title: string, record: array<string, mixed>, statuses: array<string, ?PageStatus>, refusal: ?NotPublishable}>, usage: array<int, Usage>, total: int, page: int, pageCount: int}> $sections
+     * @return list<array<string, mixed>>
+     */
+    private function recordSections(array $sections, ListResult $result, ListQuery $query, BackendUserAuthentication $user, LanguageService $language): array
+    {
+        $actionTarget = $this->targetLabel($result, $query->target);
+        $shown = [];
+        foreach ($sections as $section) {
+            $table = $section['table'];
+            $rows = [];
+            foreach ($section['rows'] as $row) {
+                $status = $row['statuses'][$query->target] ?? null;
+                $state = $status?->state() ?? TargetState::NotPublished;
+                $publishedAt = $status?->publishedAt();
+                $usage = $section['usage'][$row['uid']] ?? new Usage();
+                $count = $usage->count();
+                $iconText = BackendUtility::getRecordIconAltText($row['record'], $table, false);
+                $icon = '<span title="' . htmlspecialchars($iconText) . '" aria-label="' . htmlspecialchars($iconText) . '" role="img">'
+                    . $this->iconFactory->getIconForRecord($table, $row['record'], IconSize::SMALL)->render() . '</span>';
+                if ($user->check('tables_modify', $table)) {
+                    $icon = BackendUtility::wrapClickMenuOnIcon($icon, $table, $row['uid']);
+                }
+                $refusal = $row['refusal'];
+                $own = !$section['followsPages'];
+                $rows[] = [
+                    'uid' => $row['uid'],
+                    'title' => $row['title'] !== '' ? $row['title'] : '[' . $row['uid'] . ']',
+                    'icon' => $icon,
+                    'states' => $this->stateIcons($status, $language),
+                    'publishedAt' => $publishedAt === null ? '' : BackendUtility::datetime($publishedAt->getTimestamp()),
+                    'usage' => $count === 0
+                        ? $this->label($language, 'module.records.unused')
+                        : $this->label($language, 'module.records.usage', [$count, $usage->publishedOn($query->target)]),
+                    'used' => $count > 0,
+                    'publish' => $own && $state !== TargetState::Published,
+                    'refusal' => $refusal === null ? '' : vsprintf($language->sL($refusal->labelKey()), $refusal->arguments),
+                    'remove' => $own && $status?->detail?->canBeRemoved() === true,
+                    'update' => !$own && $state === TargetState::Edited,
+                    'confirm' => [
+                        'title' => $this->label($language, 'module.records.remove.title', [$row['title'], $actionTarget]),
+                        'text' => $this->label($language, 'module.records.remove.text', [$actionTarget]),
+                        'ok' => $this->label($language, 'module.unpublish.confirm'),
+                        'cancel' => $this->label($language, 'module.unpublish.cancel'),
+                    ],
+                ];
+            }
+            $pageUri = fn(int $number): string => (string)$this->uriBuilder->buildUriFromRoute(self::MODULE, [
+                'id' => $query->page,
+                'recordPage' => [$table => $number] + $query->recordPages,
+            ]);
+            $shown[] = [
+                'table' => $table,
+                'title' => $section['title'],
+                'own' => !$section['followsPages'],
+                'mode' => $this->label($language, 'module.records.mode.' . ($section['followsPages'] ? 'withPages' : 'own')),
+                'rows' => $rows,
+                'total' => $section['total'],
+                'paging' => $section['pageCount'] > 1 ? [
+                    'text' => $this->label($language, 'module.records.paging', [$section['page'], $section['pageCount'], $this->number($section['total'], $language)]),
+                    'previous' => $section['page'] > 1 ? $pageUri($section['page'] - 1) : '',
+                    'next' => $section['page'] < $section['pageCount'] ? $pageUri($section['page'] + 1) : '',
+                ] : null,
+            ];
+        }
+
+        return $shown;
     }
 
     /**

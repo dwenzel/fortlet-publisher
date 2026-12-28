@@ -20,8 +20,11 @@ final class RunReport
     public int $removed = 0;
     public int $republished = 0;
 
-    /** Independent items removed because their records are gone */
+    /** Independent items removed because their records are gone, or no page uses them */
     public int $removedItems = 0;
+
+    /** Whether items that follow their pages could not be checked: the references of some published pages are not recorded */
+    public bool $itemsNotRecorded = false;
 
     /** Queued entries handled by the run, failed ones included */
     public int $queueSent = 0;

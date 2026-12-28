@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace Dwenzel\FortletPublisher\PageTree;
 
+use Dwenzel\FortletPublisher\Configuration\Target;
 use Dwenzel\FortletPublisher\Status\PageStatus;
 use Dwenzel\FortletPublisher\Status\PageStatuses;
 use Dwenzel\FortletPublisher\Status\StateLabels;
+use Dwenzel\FortletPublisher\Status\TargetState;
 use TYPO3\CMS\Backend\Dto\Tree\Status\StatusInformation;
 use TYPO3\CMS\Core\Authentication\BackendUserAuthentication;
 use TYPO3\CMS\Core\Localization\LanguageService;
@@ -15,7 +17,10 @@ use TYPO3\CMS\Core\Type\ContextualFeedbackSeverity;
 
 /**
  * Adds the publication status per target to page tree items: a thin bar at the right edge
- * of the row, coloured by the most important state, whose text lists every target.
+ * of the row, coloured by the most important state, whose text lists every target. The
+ * records of `own` entries that the page holds and that need attention are counted in the
+ * same bar, after the page's own state; failed records count as failed, records not
+ * published or edited since as edited.
  */
 final readonly class PageTreeStatus
 {
@@ -24,6 +29,7 @@ final readonly class PageTreeStatus
     public function __construct(
         private PageStatuses $statuses,
         private LanguageServiceFactory $languageServiceFactory,
+        private RecordAttention $records,
     ) {}
 
     /**
@@ -44,7 +50,8 @@ final readonly class PageTreeStatus
         }
         $language = $this->languageServiceFactory->createFromUserPreferences($user);
         $statuses = $this->statuses->forPages($uids, $user, $language);
-        if ($statuses === []) {
+        $records = $this->records->forPages($uids, $user);
+        if ($statuses === [] && $records === []) {
             return $items;
         }
 
@@ -54,12 +61,13 @@ final readonly class PageTreeStatus
                 continue;
             }
             $entries = $statuses[$uid] ?? [];
-            if ($entries === []) {
+            $attention = $records[$uid] ?? [];
+            if ($entries === [] && $attention === []) {
                 continue;
             }
             $status = $item['statusInformation'] ?? [];
             $status = is_array($status) ? $status : [];
-            $status[] = $this->status($entries, $language);
+            $status[] = $this->status($entries, $attention, $language);
             $item['statusInformation'] = $status;
             $items[$key] = $item;
         }
@@ -68,15 +76,32 @@ final readonly class PageTreeStatus
     }
 
     /**
-     * @param non-empty-array<string, PageStatus> $entries
+     * @param array<string, PageStatus> $entries the page's status by target
+     * @param array<string, array{target: Target, counts: array<value-of<TargetState>, int>}> $attention records that need attention, by target
      */
-    private function status(array $entries, LanguageService $language): StatusInformation
+    private function status(array $entries, array $attention, LanguageService $language): StatusInformation
     {
-        $parts = array_map(static fn(PageStatus $entry): string => $entry->targetLabel . ': ' . $entry->text, $entries);
+        $parts = [];
+        $ranks = [PageStatus::NONE];
+        foreach ($entries as $identifier => $entry) {
+            $parts[$identifier] = [$entry->targetLabel, [$entry->text]];
+            $ranks[] = $entry->rank;
+        }
+        foreach ($attention as $identifier => ['target' => $target, 'counts' => $counts]) {
+            $parts[$identifier] ??= [$target->label, []];
+            foreach (RecordAttention::STATES as $state) {
+                $number = $counts[$state->value] ?? 0;
+                if ($number > 0) {
+                    $parts[$identifier][1][] = sprintf($language->sL(StateLabels::LANGUAGE_FILE . ':status.records.' . $state->value), $number);
+                    $ranks[] = $state === TargetState::Failed ? PageStatus::FAILED : PageStatus::EDITED;
+                }
+            }
+        }
+        $texts = array_map(static fn(array $part): string => $part[0] . ': ' . implode(', ', $part[1]), $parts);
 
         return new StatusInformation(
-            label: $language->sL(StateLabels::LANGUAGE_FILE . ':status.prefix') . ': ' . implode('; ', $parts),
-            severity: match (max(array_map(static fn(PageStatus $entry): int => $entry->rank, $entries))) {
+            label: $language->sL(StateLabels::LANGUAGE_FILE . ':status.prefix') . ': ' . implode('; ', $texts),
+            severity: match (max($ranks)) {
                 PageStatus::FAILED => ContextualFeedbackSeverity::ERROR,
                 PageStatus::EDITED => ContextualFeedbackSeverity::WARNING,
                 PageStatus::QUEUED => ContextualFeedbackSeverity::NOTICE,

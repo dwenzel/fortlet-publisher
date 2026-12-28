@@ -96,8 +96,9 @@ final class CheckMappingCommandTest extends FunctionalTestCase
         [$status, $output] = $this->check(['site' => 'broken']);
 
         self::assertSame(Command::FAILURE, $status);
-        self::assertStringContainsString('has 2 problem(s)', $output);
+        self::assertStringContainsString('has 3 problem(s)', $output);
         self::assertStringContainsString('pages.default.type:', $output);
+        self::assertStringContainsString('records.tx_person.publish: withPages or own is expected', $output);
         self::assertStringContainsString('content.types.text.data.intro.as:', $output);
     }
 
@@ -203,6 +204,17 @@ final class CheckMappingCommandTest extends FunctionalTestCase
         [$status, $output] = $this->check(['site' => 'items', 'target' => 'preview']);
         self::assertSame(Command::FAILURE, $status);
         self::assertStringContainsString('records.tx_fortlettest_contact.type: the target defines no item type "person"', $output);
+    }
+
+    #[Test]
+    public function recordsEntriesWithoutPublishingModeAreNamedWithoutFailing(): void
+    {
+        [$status, $output] = $this->check(['site' => 'items']);
+
+        self::assertSame(Command::SUCCESS, $status, $output);
+        self::assertStringContainsString('records.tt_content: no publish mode is chosen', $output);
+        self::assertStringContainsString('mode "own" by default', $output);
+        self::assertStringNotContainsString('records.tx_fortlettest_contact: no publish mode', $output);
     }
 
     #[Test]

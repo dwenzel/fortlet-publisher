@@ -106,6 +106,10 @@ final class CheckMappingCommand extends Command
             }
         }
         $sharedWarnings = [...$sharedWarnings, ...$this->singlePageWarnings($mapping, $site)];
+        $notices = $this->publishingNotices($mapping);
+        if ($notices !== []) {
+            $io->note($notices);
+        }
         if ($sharedWarnings !== []) {
             $io->warning($sharedWarnings);
         }
@@ -165,6 +169,27 @@ final class CheckMappingCommand extends Command
         }
 
         return $warnings;
+    }
+
+    /**
+     * Entries of `records` that do not choose their publishing mode. They are published in the
+     * mode `own`, and the mapping file stays valid.
+     *
+     * @return list<string>
+     */
+    private function publishingNotices(MappingConfiguration $mapping): array
+    {
+        $notices = [];
+        foreach ($mapping->records as $records) {
+            if ($records->publish === null) {
+                $notices[] = sprintf(
+                    '%s: no publish mode is chosen; its records are published in the mode "own" by default. Choose withPages or own.',
+                    $records->location,
+                );
+            }
+        }
+
+        return $notices;
     }
 
     private function isDefaultPageOfSite(int $uid, Site $site): bool

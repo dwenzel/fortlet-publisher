@@ -138,6 +138,74 @@ pages.
 While pages of the list are queued, the module reloads the list when the job has
 been sent.
 
+..  _module-records:
+
+Records of a page or folder
+===========================
+
+When the selected page or folder holds records that the site's mapping publishes
+as items (see :ref:`independent-items`), the module lists them below the pages,
+one table per kind of record. This works for ordinary pages as well as for
+folders. Records of tables that the mapping does not name are not listed.
+
+The heading of each table names the kind of record and its publishing mode
+(see :ref:`publishing-mode`): :guilabel:`published on its own` or
+:guilabel:`follows its pages`.
+
+*   Only records in the default language are listed, ordered by their label,
+    50 per page of the list. :guilabel:`Previous` and :guilabel:`Next` below the
+    table show the others.
+*   :guilabel:`Depth below the page` does not apply: the module lists only the
+    records of the selected page or folder, not those of its subpages.
+*   The filter applies as it does to pages. With a filter, a table without
+    matching records is left out.
+*   Records of tables you may not read are not listed.
+
+Each row has the record's icon, which opens its context menu when you may edit
+the record, its label, its state on the target of the filter, with the same
+icons as pages, and the date and time of its last publication there.
+
+:guilabel:`Usage on …` says on how many pages the record is used and how many of
+them are published on the target, for example "used on 12 page(s), 9
+published". Clicking it lists these pages, published ones first, with their
+path and state; each title opens the page in this module. Pages you may not see
+are only counted. How usage is determined is described in :ref:`record-usage`.
+
+The last column has the actions for the record, on the target of the filter:
+
+..  list-table::
+    :header-rows: 1
+    :widths: 30 70
+
+    *   -   Publishing mode
+        -   Actions
+    *   -   published on its own
+        -   :guilabel:`Publish to …` when the record is not on the target, was
+            edited since, or failed; :guilabel:`Unpublish from …` when it is on
+            the target. A record that cannot be published, for example because
+            it is hidden, has the button deactivated, and pointing at it gives
+            the reason.
+    *   -   follows its pages
+        -   :guilabel:`Update on …` only, and only when the record is on the
+            target and was edited since. Otherwise the row has no action: such
+            records are published and removed with the pages that use them.
+
+The actions work at once, as the entries in the record's edit form do (see
+:ref:`publish-records`). :guilabel:`Unpublish from …` asks first.
+
+Publish the listed records
+--------------------------
+
+When the list contains records that are published on their own, the card of the
+filter's target has :guilabel:`Publish the listed records`, with the number of
+these records the filter lists on all pages of the list. Records that follow
+their pages are not included.
+
+The dialog says how many of them cannot be published and why, for example
+because they are hidden. :guilabel:`Queue` adds one job with the others. The
+records are read again when you confirm. The toolbar item shows the job as
+"Publish 38 records of …".
+
 Who may use the module
 ======================
 

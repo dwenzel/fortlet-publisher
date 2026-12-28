@@ -1,0 +1,17 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","sys_language_uid","is_siteroot","deleted","perms_everybody"
+,650,0,"Follow","/",1,0,0,1,0,1
+,651,650,"Team","/team",1,0,0,0,0,1
+,652,650,"Contact","/contact",1,0,0,0,0,1
+,653,651,"Board","/team/board",1,0,0,0,0,1
+,659,650,"People","/people",254,0,0,0,0,1
+"tt_content"
+,"uid","pid","colPos","sorting","CType","header","hidden","tx_test_contacts","records","sys_language_uid","deleted"
+,6510,651,0,100,"fortlet_contact","Our team",0,"21,22","",0,0
+,6520,652,0,100,"fortlet_contact","Contact",0,"21","",0,0
+,6530,653,0,100,"fortlet_contact","Board",0,"23","",0,0
+"tx_fortlettest_contact"
+,"uid","pid","name","email","hidden","deleted"
+,21,659,"Ada","ada@example.org",0,0
+,22,659,"Grace","grace@example.org",0,0
+,23,659,"Barbara","barbara@example.org",0,0

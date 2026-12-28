@@ -9,6 +9,7 @@ use Dwenzel\FortletPublisher\Mapping\Configuration\MappingConfiguration;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingParser;
 use Dwenzel\FortletPublisher\Mapping\Configuration\MappingProblem;
 use Dwenzel\FortletPublisher\Mapping\Configuration\PropertyMapping;
+use Dwenzel\FortletPublisher\Mapping\Configuration\RecordPublishing;
 use Dwenzel\FortletPublisher\Mapping\Converter\SelectionConverter;
 use Dwenzel\FortletPublisher\Mapping\Selection\SelectionMapping;
 use Dwenzel\FortletPublisher\Mapping\Configuration\SharedDocumentMapping;
@@ -780,13 +781,36 @@ final class MappingParserTest extends TestCase
     }
 
     #[Test]
+    public function readsThePublishingModeOfRecords(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            records:
+              tx_person: { type: person, publish: withPages }
+              tx_event: { type: event, publish: own }
+              tx_place: { type: place }
+            YAML);
+
+        $person = $mapping->forTable('tx_person');
+        $event = $mapping->forTable('tx_event');
+        $place = $mapping->forTable('tx_place');
+        self::assertNotNull($person);
+        self::assertNotNull($event);
+        self::assertNotNull($place);
+        self::assertSame([RecordPublishing::WithPages, true], [$person->publish, $person->followsPages()]);
+        self::assertSame([RecordPublishing::Own, false], [$event->publish, $event->followsPages()]);
+        self::assertNull($place->publish);
+        self::assertSame([RecordPublishing::Own, false], [$place->publishing(), $place->followsPages()]);
+    }
+
+    #[Test]
     public function recordsProblemsAreReported(): void
     {
         self::assertSame([
             'content.types.contacts.slots.people.type: unknown key; allowed: relation, independent',
             'content.types.contacts.slots.boss.independent: only a slot fed from a relation can refer to independent items',
             'content.types.contacts.slots.other.independent: true or false is expected',
-            'records.tx_person.color: unknown key; allowed: type, data, slots',
+            'records.tx_person.color: unknown key; allowed: type, publish, data, slots',
+            'records.tx_person.publish: withPages or own is expected',
             'records.tx_person.slots.friends.independent: the slots of independent items cannot refer to independent items',
             'records.tx_person.slots.phones.slots.owner.independent: the slots of independent items cannot refer to independent items',
             'records.tx_person.slots.notes: a slot of related records is fed from a relation',
@@ -805,6 +829,7 @@ final class MappingParserTest extends TestCase
               tx_person:
                 type: person
                 color: red
+                publish: always
                 slots:
                   friends: { relation: friends, independent: true }
                   phones:

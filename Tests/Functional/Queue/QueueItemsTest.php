@@ -11,10 +11,12 @@ use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\FileDigests;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Mapping\ItemMapper;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
+use Dwenzel\FortletPublisher\Publication\UnusedItems;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
@@ -73,6 +75,8 @@ final class QueueItemsTest extends FunctionalTestCase
             new CanonicalJson(),
             $this->get(Context::class),
             $this->get(ReferencedItems::class),
+            $this->get(UnusedItems::class),
+            $this->get(ItemMapper::class),
         );
         $report = new RunReport($this->target());
         $sender->send($this->target(), $report, $batchSize);

@@ -49,8 +49,33 @@ data each concerns, for example
 `last attempt failed (rejected): Invalid page [/parent: parent page is not stored]`.
 The objections are kept until the page is published successfully.
 
-Pages without a bar were never published. The :guilabel:`Publish` button shows
-the same states in words.
+Pages without a bar were never published, and hold no records that need
+attention. The :guilabel:`Publish` button shows the same states in words.
+
+..  _state-records:
+
+Records on a page or folder
+===========================
+
+A page or folder also gets the bar when it holds records that are published on
+their own (see :ref:`publishing-mode`) and that need attention on a target you
+may publish to:
+
+*   records that are not published there, unless they cannot be, for example
+    because they are hidden;
+*   records edited since their publication there;
+*   records whose last attempt failed there.
+
+Records that follow their pages are not counted: they are published and removed
+with the pages that use them.
+
+The page and its records share one bar. Its colour follows the most important
+state of both: a failed record counts as an error, a record not published or
+edited since as a warning. The text gives the page's own state first and then
+the records per state, for example
+`Preview: published, 1 record(s) failed` or
+`Preview: 1 record(s) edited since publication, 3 record(s) not published`.
+The :ref:`Publish module <module-records>` lists these records.
 
 ..  _edited:
 

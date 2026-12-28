@@ -50,7 +50,8 @@ let opening = false;
  * @param {string} kind "publish" or "remove"
  * @param {object} options `depth`: the depth to preselect; `listed`: the publishing module's
  *   filter (`depth`, `language`, `states`), to queue exactly the pages it lists instead of the
- *   page with its subpages
+ *   page with its subpages; `records`: the filter's `states`, to queue the records of `own`
+ *   entries the module lists for the page or folder
  */
 export const openQueueDialog = async (page, target, kind, options = {}) => {
   // Counting a large tree takes a moment; a second click must not open a second dialog.
@@ -59,9 +60,12 @@ export const openQueueDialog = async (page, target, kind, options = {}) => {
   }
   opening = true;
   const listed = options.listed ?? null;
-  const request = listed
-    ? { action: 'countListed', page, target, depth: listed.depth, language: listed.language, states: listed.states }
-    : { action: 'count', page, target, kind };
+  const records = options.records ?? null;
+  const request = records
+    ? { action: 'countRecords', page, target, states: records.states }
+    : listed
+      ? { action: 'countListed', page, target, depth: listed.depth, language: listed.language, states: listed.states }
+      : { action: 'count', page, target, kind };
   let counted;
   try {
     counted = await post(request);
@@ -89,8 +93,8 @@ export const openQueueDialog = async (page, target, kind, options = {}) => {
     entry.selected = entry.value === preselected;
     select.append(entry);
   });
-  if (listed) {
-    // one choice only: the listed pages
+  if (listed || records) {
+    // one choice only: the listed pages or records
     select.disabled = true;
   }
   field.append(label, select);
@@ -150,9 +154,11 @@ export const openQueueDialog = async (page, target, kind, options = {}) => {
         name: 'queue',
         trigger: async (event, modal) => {
           modal.hideModal();
-          const body = listed
-            ? { action: 'enqueueListed', page, target, depth: listed.depth, language: listed.language, states: listed.states }
-            : { action: 'enqueue', page, target, kind, depth: select.value };
+          const body = records
+            ? { action: 'enqueueRecords', page, target, states: records.states }
+            : listed
+              ? { action: 'enqueueListed', page, target, depth: listed.depth, language: listed.language, states: listed.states }
+              : { action: 'enqueue', page, target, kind, depth: select.value };
           if (includeAbove && includeAbove.checked) {
             body.above = '1';
           }

@@ -19,6 +19,7 @@ CREATE TABLE tx_fortletpublisher_publication (
 	failure_violations text,
 	waits_until int(11) unsigned DEFAULT '0' NOT NULL,
 	confirmed_at int(11) unsigned DEFAULT '0' NOT NULL,
+	items_recorded smallint(5) unsigned DEFAULT '0' NOT NULL,
 
 	PRIMARY KEY (uid),
 	UNIQUE KEY source_target (source_table, source_uid, target),
@@ -43,6 +44,23 @@ CREATE TABLE tx_fortletpublisher_file_usage (
 	KEY publication (publication),
 	KEY file (file),
 	KEY reference_field (ref_table(64), ref_uid, ref_field(64))
+);
+
+#
+# The independent items a published page refers to on a target: one row per page publication
+# and item. Pages whose publication has items_recorded = 0 were published before the items were
+# recorded.
+#
+CREATE TABLE tx_fortletpublisher_item_usage (
+	uid int(11) unsigned NOT NULL auto_increment,
+	target varchar(64) DEFAULT '' NOT NULL,
+	page_publication int(11) unsigned DEFAULT '0' NOT NULL,
+	item_table varchar(64) DEFAULT '' NOT NULL,
+	item_uid int(11) unsigned DEFAULT '0' NOT NULL,
+
+	PRIMARY KEY (uid),
+	KEY item (target, item_table, item_uid),
+	KEY page_publication (page_publication)
 );
 
 CREATE TABLE tx_fortletpublisher_job (
@@ -70,6 +88,8 @@ CREATE TABLE tx_fortletpublisher_job_entry (
 	site varchar(255) DEFAULT '' NOT NULL,
 	target varchar(64) DEFAULT '' NOT NULL,
 	page int(11) unsigned DEFAULT '0' NOT NULL,
+	source_table varchar(64) DEFAULT '' NOT NULL,
+	source_uid int(11) unsigned DEFAULT '0' NOT NULL,
 	level int(11) DEFAULT '0' NOT NULL,
 	action varchar(16) DEFAULT '' NOT NULL,
 	state varchar(16) DEFAULT '' NOT NULL,

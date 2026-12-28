@@ -25,6 +25,7 @@ content:
 records:
   tx_fortlettest_contact:
     type: person
+    publish: own
     data:
       name: name
       email: email

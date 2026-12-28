@@ -1,0 +1,16 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,654,650,"Hidden","/hidden",1,1,0,0,0,0,1
+,655,650,"Gone","/gone",1,0,0,0,0,1,1
+,656,650,"Archive","/archive",1,0,0,0,0,0,1
+,657,650,"Mannschaft","/mannschaft",1,0,1,651,0,0,1
+"tt_content"
+,"uid","pid","colPos","sorting","CType","header","hidden","tx_test_contacts","records","sys_language_uid","deleted"
+,6511,651,0,100,"fortlet_contact","Unser Team",0,"21","",1,0
+,6521,652,0,200,"fortlet_contact","Hidden element",1,"22","",0,0
+,6540,654,0,100,"fortlet_contact","On a hidden page",0,"21","",0,0
+,6550,655,0,100,"fortlet_contact","On a deleted page",0,"21","",0,0
+,6560,656,0,100,"shortcut","",0,"","tt_content_6530",0,0
+"tx_fortlettest_contact"
+,"uid","pid","name","email","hidden","deleted"
+,24,659,"Unused","",0,0
