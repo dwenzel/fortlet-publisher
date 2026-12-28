@@ -36,6 +36,10 @@ included.
 A page has at most one queued action per target. Queueing it again replaces the
 earlier one.
 
+After its pages, a job removes the records that follow their pages (see
+:ref:`publishing-mode`) and that no page published on the target uses any more,
+for example the contacts of a removed branch. They count as entries of the job.
+
 To publish only the pages of a branch that were edited or failed, use the
 :ref:`Publish module <publish-module>`.
 

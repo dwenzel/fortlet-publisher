@@ -107,6 +107,9 @@ final class PublishScheduledCommand extends Command
             if ($report->requestFailed) {
                 $failures[] = sprintf('%s: a batch request failed; the next run sends its entries again.', $where);
             }
+            if ($report->itemsNotRecorded) {
+                $skipped[] = sprintf('%s: the references of the published pages need to be rebuilt (fortlet:usage:rebuild); until then, unused items are not removed.', $where);
+            }
         }
         if ($rows !== []) {
             $io->table(['Site', 'Target', 'Published', 'Removed', 'Republished', 'Removed items', 'Queue sent', 'Queue failed', 'Failed'], $rows);

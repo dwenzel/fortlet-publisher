@@ -1,0 +1,23 @@
+# Example mapping whose contacts follow their pages; the type names are made up.
+pages:
+  default:
+    type: page
+    slots:
+      main: { column: 0 }
+content:
+  types:
+    fortlet_contact:
+      type: contact-list
+      data:
+        headline: header
+      slots:
+        people: { relation: tx_test_contacts, independent: true }
+    shortcut:
+      include: records
+records:
+  tx_fortlettest_contact:
+    type: person
+    publish: withPages
+    data:
+      name: name
+      email: email

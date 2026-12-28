@@ -88,6 +88,8 @@ CREATE TABLE tx_fortletpublisher_job_entry (
 	site varchar(255) DEFAULT '' NOT NULL,
 	target varchar(64) DEFAULT '' NOT NULL,
 	page int(11) unsigned DEFAULT '0' NOT NULL,
+	source_table varchar(64) DEFAULT '' NOT NULL,
+	source_uid int(11) unsigned DEFAULT '0' NOT NULL,
 	level int(11) DEFAULT '0' NOT NULL,
 	action varchar(16) DEFAULT '' NOT NULL,
 	state varchar(16) DEFAULT '' NOT NULL,

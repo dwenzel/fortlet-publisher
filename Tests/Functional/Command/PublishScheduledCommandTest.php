@@ -18,6 +18,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
+use Dwenzel\FortletPublisher\Publication\UnusedItems;
 use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
@@ -124,10 +125,12 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
                 new CanonicalJson(),
                 $this->get(Context::class),
                 $this->get(ReferencedItems::class),
+                $this->get(UnusedItems::class),
             ),
             $this->get(ReferencedItems::class),
             $this->get(GoneItems::class),
             $this->get(TranslationPlaces::class),
+            $this->get(UnusedItems::class),
         );
         $tester = new CommandTester(new PublishScheduledCommand($this->get(SiteFinder::class), $this->get(TargetRegistry::class), $run));
         $status = $tester->execute($arguments);
@@ -232,5 +235,21 @@ final class PublishScheduledCommandTest extends FunctionalTestCase
         self::assertStringContainsString('Removed items', $display);
         self::assertStringContainsString('items Preview 0 0 0 1 0 0 0', $display);
         self::assertSame([['batch:removeItem', 'gone']], array_map(static fn(array $request): array => [$request[0], $request[2]], $this->client->requests));
+    }
+
+    #[Test]
+    public function reportsTargetsWhoseReferencesNeedToBeRebuilt(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/follow.csv');
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('follow')->get('preview');
+        self::assertNotNull($target);
+        // a page published before the references were recorded
+        $this->get(PublicationRepository::class)->recordSuccess(new RecordReference('pages', 651), $target, 'team', PublicationKind::Page, 'sent', new \DateTimeImmutable('@' . (self::FIRST_RUN - 60)));
+
+        [$status, $display] = $this->command(['site' => 'follow', 'target' => 'preview']);
+
+        self::assertSame(Command::SUCCESS, $status);
+        $display = str_replace(' ! ', ' ', $display);
+        self::assertStringContainsString('follow / Preview: the references of the published pages need to be rebuilt (fortlet:usage:rebuild)', $display);
     }
 }

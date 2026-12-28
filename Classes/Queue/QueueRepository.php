@@ -6,10 +6,11 @@ namespace Dwenzel\FortletPublisher\Queue;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
+use Dwenzel\FortletPublisher\Publication\RecordReference;
 use TYPO3\CMS\Core\Database\ConnectionPool;
 
 /**
- * Jobs in tx_fortletpublisher_job and their entries, one per page, in tx_fortletpublisher_job_entry.
+ * Jobs in tx_fortletpublisher_job and their entries, one per page or record, in tx_fortletpublisher_job_entry.
  */
 final readonly class QueueRepository
 {
@@ -80,6 +81,58 @@ final readonly class QueueRepository
         }
 
         return $job;
+    }
+
+    /**
+     * Adds queued entries for records to a job, for example removals of items its pages no
+     * longer use, and counts them in its total.
+     *
+     * @param list<RecordReference> $records
+     * @return list<JobEntry> the added entries
+     */
+    public function appendRecords(int $job, string $site, string $target, QueueAction $action, array $records, \DateTimeImmutable $at, string $reason = ''): array
+    {
+        if ($records === []) {
+            return [];
+        }
+        $time = $at->getTimestamp();
+        $entries = $this->connectionPool->getConnectionForTable(self::ENTRIES);
+        $uids = [];
+        foreach ($records as $record) {
+            $entries->insert(self::ENTRIES, [
+                'job' => $job,
+                'site' => $site,
+                'target' => $target,
+                'page' => 0,
+                'source_table' => $record->table,
+                'source_uid' => $record->uid,
+                'level' => 0,
+                'action' => $action->value,
+                'state' => EntryState::Queued->value,
+                'reason' => $reason,
+                'changed_at' => $time,
+            ]);
+            $uids[] = (int)$entries->lastInsertId();
+        }
+        $queryBuilder = $this->connectionPool->getConnectionForTable(self::JOBS)->createQueryBuilder();
+        $queryBuilder
+            ->update(self::JOBS)
+            ->set('total', $queryBuilder->quoteIdentifier('total') . ' + ' . count($records), false)
+            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($job, ParameterType::INTEGER)))
+            ->executeStatement();
+        $rows = [];
+        foreach (array_chunk($uids, self::CHUNK) as $chunk) {
+            $queryBuilder = $entries->createQueryBuilder();
+            array_push($rows, ...$queryBuilder
+                ->select('*')
+                ->from(self::ENTRIES)
+                ->where($queryBuilder->expr()->in('uid', $queryBuilder->createNamedParameter($chunk, ArrayParameterType::INTEGER)))
+                ->orderBy('uid')
+                ->executeQuery()
+                ->fetchAllAssociative());
+        }
+
+        return array_map($this->entry(...), $rows);
     }
 
     /**
@@ -421,6 +474,8 @@ final readonly class QueueRepository
             EntryState::tryFrom((string)self::scalar($row['state'] ?? '')) ?? EntryState::Queued,
             (string)self::scalar($row['reason'] ?? ''),
             self::time($row['changed_at'] ?? 0),
+            (string)self::scalar($row['source_table'] ?? ''),
+            (int)self::scalar($row['source_uid'] ?? 0),
         );
     }
 

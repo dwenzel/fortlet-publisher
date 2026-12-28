@@ -15,10 +15,10 @@
 
 ## 3. Removal of unused withPages items
 
-- [ ] 3.1 Add `source_table` and `source_uid` to `tx_fortletpublisher_job_entry`; existing queue tests still pass, with page entries keeping `source_table` empty
-- [ ] 3.2 In `QueueSender`, collect the items named by the old references of the job's pages and, after the last page entry per target, append and send removal entries for `withPages` items no usage row names; functional tests for "last page removed", "reference dropped", "referred again later in the same job" and "own item stays"
-- [ ] 3.3 Extend `GoneItems` with unused `withPages` items on targets whose references are complete, and report targets whose references are not; functional tests in `ScheduledRunTest`, including the report line
-- [ ] 3.4 Update the documentation of scheduled runs and of independent items
+- [x] 3.1 Add `source_table` and `source_uid` to `tx_fortletpublisher_job_entry`; existing queue tests still pass, with page entries keeping `source_table` empty
+- [x] 3.2 In `QueueSender`, collect the items named by the old references of the job's pages and, after the last page entry per target, append and send removal entries for `withPages` items no usage row names; functional tests for "last page removed", "reference dropped", "referred again later in the same job" and "own item stays"
+- [x] 3.3 Extend `GoneItems` with unused `withPages` items on targets whose references are complete, and report targets whose references are not; functional tests in `ScheduledRunTest`, including the report line
+- [x] 3.4 Update the documentation of scheduled runs and of independent items
 
 ## 4. Single record actions per mode
 

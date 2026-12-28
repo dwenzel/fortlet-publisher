@@ -18,6 +18,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
+use Dwenzel\FortletPublisher\Publication\UnusedItems;
 use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
 use Dwenzel\FortletPublisher\Queue\QueueAction;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
@@ -115,10 +116,12 @@ final class ScheduledRunTest extends FunctionalTestCase
                 new CanonicalJson(),
                 $this->get(Context::class),
                 $this->get(ReferencedItems::class),
+                $this->get(UnusedItems::class),
             ),
             $this->get(ReferencedItems::class),
             $this->get(GoneItems::class),
             $this->get(TranslationPlaces::class),
+            $this->get(UnusedItems::class),
         );
 
         return $run->run($this->site(), $this->target());

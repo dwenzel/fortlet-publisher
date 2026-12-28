@@ -1,0 +1,14 @@
+rootPageId: 650
+base: 'https://follow.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+fortletIdNamespace: 5e0c7a1d-3b94-4f2e-9d61-8a2f4c6b1e37
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/follow.yaml'
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview

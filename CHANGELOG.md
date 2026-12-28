@@ -5,11 +5,12 @@
 ### Breaking changes / upgrade
 
 - **Publishing mode of records:** each entry under `records` can choose `publish: withPages` (the item follows the pages that refer to it and is removed when none does) or `publish: own` (editors publish and remove it, as before). Without the option, an entry keeps the previous behaviour (`own`); `fortlet:mapping:check` names such entries in a note. Switching an entry to `withPages` removes its unused items from the targets at the next job or scheduled run.
-- **Database schema update needed:** the new table `tx_fortletpublisher_item_usage` and the field `items_recorded` on publication records. Then run `vendor/bin/typo3 fortlet:usage:rebuild` once, so that the references of pages published before the update are recorded; until then, no unused item is removed.
+- **Database schema update needed:** the new table `tx_fortletpublisher_item_usage`, the field `items_recorded` on publication records, and the fields `source_table` and `source_uid` on job entries. Then run `vendor/bin/typo3 fortlet:usage:rebuild` once, so that the references of pages published before the update are recorded; until then, no unused item is removed.
 
 ### Publishing
 
 - The publisher records, per target, which independent items each published page refers to (new command `fortlet:usage:rebuild` for pages published before).
+- Items of `withPages` entries are removed by the job that published or removed the last page referring to them, after its pages; they count as entries of the job. Scheduled runs remove those that jobs left, and say when the references of a target need to be rebuilt.
 
 ## 0.2.0 – 2026-12-27
 

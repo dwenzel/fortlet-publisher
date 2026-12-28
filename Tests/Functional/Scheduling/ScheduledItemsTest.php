@@ -17,6 +17,7 @@ use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
+use Dwenzel\FortletPublisher\Publication\UnusedItems;
 use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
 use Dwenzel\FortletPublisher\Queue\QueueRepository;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
@@ -59,9 +60,9 @@ final class ScheduledItemsTest extends FunctionalTestCase
         $this->client = new FakeTargetClient();
     }
 
-    private function target(): Target
+    private function target(string $site = 'items'): Target
     {
-        $target = $this->get(TargetRegistry::class)->forSiteIdentifier('items')->get('preview');
+        $target = $this->get(TargetRegistry::class)->forSiteIdentifier($site)->get('preview');
         self::assertNotNull($target);
 
         return $target;
@@ -72,7 +73,7 @@ final class ScheduledItemsTest extends FunctionalTestCase
         return $this->get(FortletIdGenerator::class)->forUid(self::NAMESPACE, $table, $uid);
     }
 
-    private function scheduledRun(): RunReport
+    private function scheduledRun(string $site = 'items'): RunReport
     {
         $publisher = new Publisher($this->client, $this->get(PublicationRepository::class), new CanonicalJson(), $this->get(Context::class), new FileUploader($this->client, $this->get(FileDigests::class)));
         $run = new ScheduledRun(
@@ -96,13 +97,15 @@ final class ScheduledItemsTest extends FunctionalTestCase
                 new CanonicalJson(),
                 $this->get(Context::class),
                 $this->get(ReferencedItems::class),
+                $this->get(UnusedItems::class),
             ),
             $this->get(ReferencedItems::class),
             $this->get(GoneItems::class),
             $this->get(TranslationPlaces::class),
+            $this->get(UnusedItems::class),
         );
 
-        return $run->run($this->get(SiteFinder::class)->getSiteByIdentifier('items'), $this->target());
+        return $run->run($this->get(SiteFinder::class)->getSiteByIdentifier($site), $this->target($site));
     }
 
     private function waiting(int $uid): void
@@ -192,5 +195,58 @@ final class ScheduledItemsTest extends FunctionalTestCase
         self::assertSame(0, $report->removedItems);
         self::assertSame([['item ' . $this->id('tx_fortlettest_contact', 99), 'failed: down']], $report->failures);
         self::assertTrue((bool)$repository->find(new RecordReference('tx_fortlettest_contact', 99), 'preview')?->isPublished());
+    }
+
+    private function publishedItem(string $site, int $contact): void
+    {
+        $this->get(PublicationRepository::class)->recordSuccess(
+            new RecordReference('tx_fortlettest_contact', $contact),
+            $this->target($site),
+            sprintf('c0000000-0000-5000-8000-%012d', $contact),
+            PublicationKind::Item,
+            'checksum',
+            new \DateTimeImmutable('-1 day'),
+        );
+    }
+
+    #[Test]
+    public function anItemThatFollowsPagesAndThatNoPageUsesIsRemoved(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/follow.csv');
+        $this->publishedItem('follow', 23);
+
+        $report = $this->scheduledRun('follow');
+
+        self::assertSame([['batch:removeItem', 'c0000000-0000-5000-8000-000000000023']], $this->requests());
+        self::assertSame(1, $report->removedItems);
+        self::assertFalse($report->itemsNotRecorded);
+        self::assertNull($this->get(PublicationRepository::class)->find(new RecordReference('tx_fortlettest_contact', 23), 'preview'));
+    }
+
+    #[Test]
+    public function unusedItemsStayWhileReferencesAreNotRecorded(): void
+    {
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/follow.csv');
+        $this->publishedItem('follow', 23);
+        // a page published before the references were recorded
+        $this->get(PublicationRepository::class)->recordSuccess(new RecordReference('pages', 653), $this->target('follow'), 'c0000000-0000-5000-8000-000000000653', PublicationKind::Page, 'checksum', new \DateTimeImmutable('-1 day'));
+
+        $report = $this->scheduledRun('follow');
+
+        self::assertSame([], $this->requests());
+        self::assertTrue($report->itemsNotRecorded);
+        self::assertNotNull($this->get(PublicationRepository::class)->find(new RecordReference('tx_fortlettest_contact', 23), 'preview'));
+    }
+
+    #[Test]
+    public function anOwnItemThatNoPageUsesStays(): void
+    {
+        $this->publishedItem('items', 11);
+
+        $report = $this->scheduledRun();
+
+        self::assertSame([], $this->requests());
+        self::assertSame(0, $report->removedItems);
+        self::assertFalse($report->itemsNotRecorded);
     }
 }

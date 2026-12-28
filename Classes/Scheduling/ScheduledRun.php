@@ -20,6 +20,7 @@ use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Publication\SourcedEntry;
 use Dwenzel\FortletPublisher\Publication\TranslationPlaces;
+use Dwenzel\FortletPublisher\Publication\UnusedItems;
 use Dwenzel\FortletPublisher\Queue\QueueSender;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Configuration\ExtensionConfiguration;
@@ -34,7 +35,8 @@ use TYPO3\CMS\Core\Site\Entity\Site;
  * Acts on the start and end times reached on one target since the previous run, then sends the
  * queued entries of that target. For the reached times it publishes
  * waiting pages, removes pages that ended (deepest first), republishes pages whose content
- * changed with time, in batches. The time of the previous run is kept per site and target and
+ * changed with time, in batches. Last, it removes the items of `withPages` records that no page
+ * published there refers to any more, which jobs could not remove. The time of the previous run is kept per site and target and
  * is not advanced when a batch request failed as a whole, so that the next run tries again.
  */
 final readonly class ScheduledRun
@@ -60,6 +62,7 @@ final readonly class ScheduledRun
         private ReferencedItems $referencedItems,
         private GoneItems $goneItems,
         private TranslationPlaces $translationPlaces,
+        private UnusedItems $unusedItems,
     ) {}
 
     public function run(Site $site, Target $target): RunReport
@@ -94,6 +97,9 @@ final readonly class ScheduledRun
             }
             if (!$report->requestFailed) {
                 $this->queueSender->send($target, $report, $this->batchSize());
+            }
+            if (!$report->requestFailed) {
+                $this->removeUnusedItems($site, $target, $report);
             }
             if (!$report->requestFailed) {
                 $this->registry->set(self::REGISTRY_NAMESPACE, $key, $now);
@@ -179,6 +185,42 @@ final readonly class ScheduledRun
                     // rejected by the target: the editor has to act; a failed request is tried again
                     $this->repository->endWait($sourced->source, $target->identifier);
                 }
+            }
+        }
+    }
+
+    /**
+     * Removes the items of `withPages` records that no page published on the target refers to;
+     * reports when the references of the target are not all recorded.
+     */
+    private function removeUnusedItems(Site $site, Target $target, RunReport $report): void
+    {
+        if ($this->unusedItems->followingTables($site) === []) {
+            return;
+        }
+        if (!$this->unusedItems->canSelect($site->getIdentifier(), $target->identifier)) {
+            $report->itemsNotRecorded = true;
+
+            return;
+        }
+        $entries = array_map(
+            static fn(Publication $publication): SourcedEntry => new SourcedEntry($publication->source, BatchEntry::removeItem($publication->fortletId)),
+            $this->unusedItems->select($site->getIdentifier(), $target->identifier),
+        );
+        foreach (array_chunk($entries, $this->batchSize()) as $chunk) {
+            $result = $this->publisher->batch($target, $chunk);
+            foreach ($chunk as $index => $sourced) {
+                $outcome = $result->outcomes[$index] ?? $result->requestFailure;
+                if ($outcome !== null && $outcome->isSuccess()) {
+                    $report->count(RunReport::REMOVED_ITEMS);
+                } else {
+                    $report->fail('item ' . $sourced->entry->id, $outcome !== null ? $outcome->reason() : 'no result');
+                }
+            }
+            if ($result->requestFailure !== null) {
+                $report->requestFailed = true;
+
+                return;
             }
         }
     }

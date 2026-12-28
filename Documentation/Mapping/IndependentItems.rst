@@ -91,6 +91,21 @@ refers to that are missing on the target, that changed since their last
 publication there, or whose last attempt failed. An item that is rejected is
 reported but does not fail the page.
 
-Items can also be published on their own, see :ref:`publish-records`. The
-:ref:`scheduled command <scheduled-command>` removes the items of records that
-no longer exist or are no longer visible.
+Items of `own` entries can also be published on their own, see
+:ref:`publish-records`. The :ref:`scheduled command <scheduled-command>` removes
+the items of records that no longer exist or are no longer visible.
+
+..  _items-removed:
+
+When items are removed
+======================
+
+The publisher records, per target, which items each published page refers to.
+For entries with `publish: withPages`, a job that publishes or removes pages
+removes, after its pages, the items those pages referred to before and that no
+published page on the target refers to any more. An item that a later page of
+the same job refers to again stays. The scheduled command removes the unused
+items that jobs left, see :ref:`scheduled-run`.
+
+Items of `own` entries are never removed because they are unused. Removing an
+item removes it from the pages that refer to it on the target.

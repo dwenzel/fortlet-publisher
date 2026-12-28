@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Queue;
 
 /**
- * One page of a job.
+ * One page of a job, or one record whose independent item the job publishes or removes
+ * ($sourceTable is set; $page is 0).
  */
 final readonly class JobEntry
 {
@@ -23,5 +24,12 @@ final readonly class JobEntry
         public EntryState $state,
         public string $reason,
         public ?\DateTimeImmutable $changedAt,
+        public string $sourceTable = '',
+        public int $sourceUid = 0,
     ) {}
+
+    public function isRecord(): bool
+    {
+        return $this->sourceTable !== '';
+    }
 }

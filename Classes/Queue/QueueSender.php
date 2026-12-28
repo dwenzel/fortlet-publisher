@@ -11,12 +11,14 @@ use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Json\CanonicalJson;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
+use Dwenzel\FortletPublisher\Publication\Publication;
 use Dwenzel\FortletPublisher\Publication\PublicationKind;
 use Dwenzel\FortletPublisher\Publication\PublicationRepository;
 use Dwenzel\FortletPublisher\Publication\Publisher;
 use Dwenzel\FortletPublisher\Publication\RecordReference;
 use Dwenzel\FortletPublisher\Publication\ReferencedItems;
 use Dwenzel\FortletPublisher\Publication\SourcedEntry;
+use Dwenzel\FortletPublisher\Publication\UnusedItems;
 use Dwenzel\FortletPublisher\Scheduling\RunReport;
 use TYPO3\CMS\Backend\Utility\BackendUtility;
 use TYPO3\CMS\Core\Context\Context;
@@ -26,6 +28,10 @@ use TYPO3\CMS\Core\Context\Context;
  * above first, a removal job with the pages below first. Pages are mapped when they are sent,
  * batch by batch. A batch request that fails as a whole leaves its entries and all later ones
  * queued for the next run.
+ *
+ * After the pages of a job, the job removes the items of `withPages` records that its pages
+ * referred to before and that no page published on the target refers to any more. They are
+ * added to the job as entries of their records and sent after its pages.
  */
 final readonly class QueueSender
 {
@@ -42,6 +48,7 @@ final readonly class QueueSender
         private CanonicalJson $json,
         private Context $context,
         private ReferencedItems $referencedItems,
+        private UnusedItems $unusedItems,
     ) {}
 
     /**
@@ -55,12 +62,14 @@ final readonly class QueueSender
         }
         // independent items planned in this run, with whether the target did not hold them
         $planned = [];
-        foreach ($byJob as $entries) {
-            if ($entries[0]->action === QueueAction::Remove) {
+        foreach ($byJob as $job => $entries) {
+            $pages = array_values(array_filter($entries, static fn(JobEntry $entry): bool => !$entry->isRecord()));
+            $records = array_values(array_filter($entries, static fn(JobEntry $entry): bool => $entry->isRecord()));
+            if ($pages !== [] && $pages[0]->action === QueueAction::Remove) {
                 // pages below before the pages above them
-                usort($entries, static fn(JobEntry $a, JobEntry $b): int => $b->level <=> $a->level);
+                usort($pages, static fn(JobEntry $a, JobEntry $b): int => $b->level <=> $a->level);
             }
-            if (!$this->sendJob($target, $entries, $report, $batchSize, $planned)) {
+            if (!$this->sendJob($target, $job, $pages, $records, $report, $batchSize, $planned)) {
                 break;
             }
         }
@@ -69,22 +78,55 @@ final readonly class QueueSender
     }
 
     /**
+     * Sends the job's pages, then its records, with the removals of items its pages no longer use.
+     *
+     * @param list<JobEntry> $pages page entries in the order to send
+     * @param list<JobEntry> $records record entries
+     * @param positive-int $batchSize
+     * @param array<string, bool> $planned
+     * @return bool false if a batch request failed as a whole
+     */
+    private function sendJob(Target $target, int $job, array $pages, array $records, RunReport $report, int $batchSize, array &$planned): bool
+    {
+        // items the job's pages referred to before they were sent, by "table:uid"
+        $referred = [];
+        if (!$this->sendEntries($target, $pages, $report, $batchSize, $planned, $referred)) {
+            return false;
+        }
+        if ($referred !== []) {
+            $unused = array_map(
+                static fn(Publication $publication): RecordReference => $publication->source,
+                $this->unusedItems->select($target->siteIdentifier, $target->identifier, array_values($referred)),
+            );
+            $records = [...$records, ...$this->queue->appendRecords($job, $target->siteIdentifier, $target->identifier, QueueAction::Remove, $unused, $this->now())];
+        }
+
+        return $this->sendEntries($target, $records, $report, $batchSize, $planned, $referred);
+    }
+
+    /**
      * A page with the items it refers to stays in one batch request; the batch size counts both.
      *
      * @param list<JobEntry> $entries in the order to send
      * @param positive-int $batchSize
      * @param array<string, bool> $planned
+     * @param array<string, RecordReference> $referred collects the items the pages referred to before
      * @return bool false if a batch request failed as a whole
      */
-    private function sendJob(Target $target, array $entries, RunReport $report, int $batchSize, array &$planned): bool
+    private function sendEntries(Target $target, array $entries, RunReport $report, int $batchSize, array &$planned, array &$referred): bool
     {
         /** @var list<array{JobEntry, non-empty-list<SourcedEntry>, bool}> $batch */
         $batch = [];
         $size = 0;
         foreach ($entries as $entry) {
-            $unit = $entry->action === QueueAction::Publish
-                ? $this->publication($target, $entry, $report, $planned)
-                : $this->removal($target, $entry, $report);
+            if ($entry->isRecord()) {
+                $unit = $this->recordUnit($target, $entry, $report);
+            } else {
+                $this->collectReferred($target, $entry, $referred);
+                $unit = $entry->action === QueueAction::Publish
+                    ? $this->publication($target, $entry, $report, $planned)
+                    : $this->removal($target, $entry, $report);
+            }
             if ($unit === null) {
                 continue;
             }
@@ -171,6 +213,40 @@ final readonly class QueueSender
     }
 
     /**
+     * The items the page's publication on the target refers to, as recorded before it is sent.
+     *
+     * @param array<string, RecordReference> $referred
+     */
+    private function collectReferred(Target $target, JobEntry $entry, array &$referred): void
+    {
+        $recorded = $this->publications->find(new RecordReference('pages', $entry->page), $target->identifier);
+        if ($recorded === null || !$recorded->isPublished()) {
+            return;
+        }
+        foreach ($this->publications->itemsReferencedBy($target->identifier, [$recorded->uid]) as $item) {
+            $referred[$item->table . ':' . $item->uid] = $item;
+        }
+    }
+
+    /**
+     * The batch entry for a record of the job, or null if the entry is settled without a request.
+     *
+     * @return array{JobEntry, non-empty-list<SourcedEntry>, bool}|null
+     */
+    private function recordUnit(Target $target, JobEntry $entry, RunReport $report): ?array
+    {
+        $source = new RecordReference($entry->sourceTable, $entry->sourceUid);
+        $recorded = $this->publications->find($source, $target->identifier);
+        if ($recorded === null || !$recorded->isPublished()) {
+            $this->settle($entry, EntryState::Sent, $report);
+
+            return null;
+        }
+
+        return [$entry, [new SourcedEntry($source, BatchEntry::removeItem($recorded->fortletId))], true];
+    }
+
+    /**
      * An entry with its page counts as sent if the page succeeded; an entry with items only if
      * all of them did.
      *
@@ -245,7 +321,7 @@ final readonly class QueueSender
         $report->queueSent++;
         if ($state === EntryState::Failed) {
             $report->queueFailed++;
-            $report->fail($this->title($entry->page), $reason);
+            $report->fail($entry->isRecord() ? $this->recordTitle($entry->sourceTable, $entry->sourceUid) : $this->title($entry->page), $reason);
         }
     }
 
@@ -270,6 +346,14 @@ final readonly class QueueSender
         $title = is_array($page) && is_scalar($page['title'] ?? null) ? (string)$page['title'] : '';
 
         return sprintf('"%s" (%d)', $title, $uid);
+    }
+
+    private function recordTitle(string $table, int $uid): string
+    {
+        $record = BackendUtility::getRecord($table, $uid, '*', '', false);
+        $title = is_array($record) ? BackendUtility::getRecordTitle($table, $record) : '';
+
+        return sprintf('"%s" (%s:%d)', $title, $table, $uid);
     }
 
     private function now(): \DateTimeImmutable

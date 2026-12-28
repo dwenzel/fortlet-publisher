@@ -54,7 +54,14 @@ previous run and
     longer mapped. A site whose mapping file is missing or invalid has no items
     removed;
 #.  sends the queued jobs, publications from the top down and removals from the
-    deepest level up.
+    deepest level up;
+#.  removes the items of `records` entries with :ref:`publish: withPages
+    <publishing-mode>` that no page published on the target refers to any
+    more. Jobs remove most of them right after their pages; the run removes
+    those a job could not, for example after a failed request or when pages
+    ended at their end time. While the references of some published pages are
+    not recorded, it removes none and says so in its report, see
+    :ref:`usage-rebuild`.
 
 The first run on a target only notes its time. It does not act on the past.
 
