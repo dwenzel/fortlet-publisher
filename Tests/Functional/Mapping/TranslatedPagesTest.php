@@ -38,6 +38,7 @@ final class TranslatedPagesTest extends FunctionalTestCase
     {
         parent::setUp();
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/translations.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/translated-shortcuts.csv');
     }
 
     private function target(string $identifier = 'preview'): Target
@@ -461,5 +462,30 @@ final class TranslatedPagesTest extends FunctionalTestCase
     {
         self::assertSame([['page' => $this->id(9111)]], $this->footer(9021), 'strict: "Karriere" has no English version');
         self::assertSame([['page' => $this->id(911)], ['page' => $this->id(912)]], $this->footer(9022), 'fallback to the default language');
+    }
+
+    #[Test]
+    public function translatedShortcutRedirectsToTheTranslationOfTheSelectedPage(): void
+    {
+        $document = $this->document(9201);
+
+        self::assertSame(['page' => $this->id(9011)], $document['redirect']);
+        self::assertSame($this->id(920), $document['translationOf']);
+        self::assertArrayNotHasKey('type', $document, 'a redirect page has no type, also with a mapping file');
+        self::assertArrayNotHasKey('slots', $document);
+    }
+
+    #[Test]
+    public function translatedShortcutWithoutTranslatedTargetIsNotPublishable(): void
+    {
+        self::assertSame('shortcutTargetNotTranslated', $this->refusal(9202));
+    }
+
+    #[Test]
+    public function translatedShortcutToTheFirstSubpageKeepsFirstChildAndIsTheParentBelowIt(): void
+    {
+        self::assertSame(['firstChild' => true], $this->document(9211)['redirect']);
+        self::assertSame($this->id(9211), $this->document(9221)['parent']);
+        self::assertSame('offer', $this->document(9221)['slug']);
     }
 }

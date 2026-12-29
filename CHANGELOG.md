@@ -5,6 +5,7 @@
 ### Breaking changes / upgrade
 
 - **Publishing mode of records:** each entry under `records` can choose `publish: withPages` (the item follows the pages that refer to it and is removed when none does) or `publish: own` (editors publish and remove it, as before). Without the option, an entry keeps the previous behaviour (`own`); `fortlet:mapping:check` names such entries in a note. Switching an entry to `withPages` removes its unused items from the targets at the next job or scheduled run.
+- **Shortcuts are published as redirect pages:** shortcut pages and the pages below them can now be published. A shortcut is sent with `redirect` (the selected page or the parent by its Fortlet id, or `firstChild` for the first and random subpage) and without type, data or slots. This needs a Fortlet server with redirect pages; a server without them refuses shortcuts. Shortcuts need no entry in the mapping file.
 - **Database schema update needed:** the new table `tx_fortletpublisher_item_usage`, the field `items_recorded` on publication records, and the fields `source_table` and `source_uid` on job entries. Then run `vendor/bin/typo3 fortlet:usage:rebuild` once, so that the references of pages published before the update are recorded; until then, no unused item is removed.
 
 ### Publishing
@@ -15,6 +16,7 @@
 
 ### Backend
 
+- Shortcuts have rows with state and actions in the Publish module, are part of jobs with subpages and get the publish buttons; new refusal reasons for shortcuts whose selected page does not exist, belongs to another site or has no translation.
 - Page tree: a page or folder that holds records published on their own that are not published, edited since or failed on a target shows this in its status bar, merged with the page's own state.
 - Records in the Publish module: the records of mapped tables on the selected page or folder are listed below the pages, with their state, usage and the actions of their publishing mode; "Publish the listed records" queues one job of the records that are published on their own. Record jobs show in the toolbar as "Publish N records of <page>".
 - Usage of records: the edit form of a record of a mapped table names the published pages that use it, per target; hiding or deleting a record that published pages use shows a warning naming them. The numbers come from TYPO3's reference index (direct relations and one level of included elements).

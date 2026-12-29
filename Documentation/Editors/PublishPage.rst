@@ -69,12 +69,36 @@ A page can be published when
 *   it is within its start and end time, and so are the pages above it. A page
     whose start time lies ahead can be chosen as well, see
     :ref:`start-end-times`;
-*   it is not a link, shortcut, mount point, backend section, spacer, folder or
-    recycler;
+*   it is not a link, mount point, backend section, spacer, folder or recycler;
 *   its parent page is on the target. The root page of the site comes first.
 
 Folders and spacers do not appear in the URLs of the pages below them. Such a
 page is published below the nearest page above that is not a folder or spacer.
+
+..  _shortcut-pages:
+
+Shortcuts
+---------
+
+A shortcut is published as a redirect page. Its address on the target forwards
+to the page it leads to, as in TYPO3, and the pages below it are published at
+their usual addresses. The content of a shortcut page is not published; TYPO3
+does not show it either. The shortcut mode decides where it leads:
+
+*   :guilabel:`Selected page`: that page, also after it moves. Without a
+    selected page, as :guilabel:`First subpage`.
+*   :guilabel:`First subpage` and :guilabel:`Random subpage`: the first subpage
+    that is on the target, in menu order. A target cannot choose at random. A
+    change below the shortcut needs no new publication of the shortcut.
+*   :guilabel:`Parent of the current page`: the page above.
+
+The address answers 404 while the page it leads to is not on the target. A
+shortcut cannot be published when its selected page does not exist or belongs
+to another site, and a translated shortcut cannot be published when the
+selected page has no translation in its language.
+
+Redirect pages need a Fortlet server that supports them. A server without that
+support refuses the shortcut, and the publication is shown as failed.
 
 A page that still has subpages on the target cannot be removed alone. Remove it
 :ref:`with its subpages <publish-subpages>`.

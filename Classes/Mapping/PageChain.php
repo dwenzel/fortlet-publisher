@@ -15,8 +15,11 @@ final readonly class PageChain
     /** Spacer and folder */
     public const SKIPPED_TYPES = [199, 254];
 
-    /** Link, shortcut, backend section, mount point, spacer, folder and recycler */
-    public const NOT_PUBLISHED_TYPES = [3, 4, 6, 7, 199, 254, 255];
+    /** Link, backend section, mount point, spacer, folder and recycler; shortcuts are sent as redirect pages */
+    public const NOT_PUBLISHED_TYPES = [3, 6, 7, 199, 254, 255];
+
+    /** Shortcut */
+    public const SHORTCUT = 4;
 
     /**
      * @param non-empty-list<ChainPage> $pages the page first, the root page last

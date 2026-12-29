@@ -110,7 +110,7 @@ final class PublishListTest extends FunctionalTestCase
         );
         $listed = array_column($tree, 'listed', 'uid');
         self::assertFalse($listed[503], 'the folder is not listed');
-        self::assertFalse($listed[511], 'the shortcut is not listed');
+        self::assertFalse($listed[511], 'the link page is not listed');
         self::assertTrue($listed[508], 'the page in the folder is');
         self::assertSame('Archive', $tree[6]['title']);
         self::assertTrue($tree[6]['hidden']);
@@ -246,7 +246,7 @@ final class PublishListTest extends FunctionalTestCase
         self::assertSame(RowKind::Structure, $kinds[503]);
         self::assertSame(RowKind::Structure, $kinds[511]);
         self::assertSame(RowKind::Page, $kinds[508]);
-        self::assertSame(13, $allLevels->counts['preview']['notPublished'], 'the folder and the shortcut are not counted');
+        self::assertSame(13, $allLevels->counts['preview']['notPublished'], 'the folder and the link page are not counted');
         self::assertSame([], array_column($allLevels->rows, 'statuses', 'uid')[503]);
     }
 
@@ -290,5 +290,20 @@ final class PublishListTest extends FunctionalTestCase
         self::assertSame(['edited', 'failed'], $query->stateValues());
         self::assertTrue($query->isFiltered());
         self::assertSame(0, ListQuery::fromParameters(500, ['depth' => '0'])->depth);
+    }
+
+    #[Test]
+    public function shortcutIsShownAsAPageWithItsStateAndCounted(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['doktype' => 4, 'shortcut_mode' => 1], ['uid' => 511]);
+        $user = $this->setUpBackendUser(self::ADMIN);
+
+        $allLevels = $this->get(PublishList::class)->list(new ListQuery(500, 0), $user, $this->language());
+
+        $kinds = array_column($allLevels->rows, 'kind', 'uid');
+        self::assertSame(RowKind::Page, $kinds[511]);
+        self::assertSame(RowKind::Page, $kinds[512]);
+        self::assertArrayHasKey('preview', array_column($allLevels->rows, 'statuses', 'uid')[511]);
+        self::assertSame(14, $allLevels->counts['preview']['notPublished'], 'the shortcut is counted, one more than with the link page');
     }
 }

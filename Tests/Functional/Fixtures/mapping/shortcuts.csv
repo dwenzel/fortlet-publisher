@@ -1,0 +1,14 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","shortcut","shortcut_mode","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,330,1,"Press","/press",4,0,3,0,0,0,0,0,1
+,331,1,"Highlights","/highlights",4,0,0,2,0,0,0,0,1
+,332,2,"Back","/about/back",4,0,0,3,0,0,0,0,1
+,333,1,"Media","/media",4,0,330,0,0,0,0,0,1
+,334,1,"Gone link","/gone-link",4,0,8,0,0,0,0,0,1
+,335,1,"Partner","/partner",4,0,21,0,0,0,0,0,1
+,336,1,"Closed","/closed",4,1,0,1,0,0,0,0,1
+,337,336,"Closed child","/closed/child",1,0,0,0,0,0,0,0,1
+,338,1,"Partner link","/partner-link",3,0,0,0,0,0,0,0,1
+,339,338,"Terms","/partner-link/terms",1,0,0,0,0,0,0,0,1
+,340,1,"Careers","/careers",4,0,0,1,0,0,0,0,1
+,341,1,"Nowhere","/nowhere",4,0,99,0,0,0,0,0,1

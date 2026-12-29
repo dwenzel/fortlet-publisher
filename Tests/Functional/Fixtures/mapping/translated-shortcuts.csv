@@ -1,0 +1,9 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","shortcut","shortcut_mode","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody"
+,920,900,"Medien","/medien",4,0,901,0,0,0,0,0,1
+,9201,900,"Media","/media",4,0,901,0,1,920,0,0,1
+,9202,900,"Médias","/medias",4,0,901,0,2,920,0,0,1
+,921,900,"Stellen","/stellen",4,0,0,1,0,0,0,0,1
+,9211,900,"Jobs","/jobs",4,0,0,1,1,921,0,0,1
+,922,921,"Angebot","/stellen/angebot",1,0,0,0,0,0,0,0,1
+,9221,921,"Offer","/jobs/offer",1,0,0,0,1,922,0,0,1

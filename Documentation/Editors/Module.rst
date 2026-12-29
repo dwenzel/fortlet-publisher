@@ -25,8 +25,10 @@ module, when you may edit the page. The title is plain text.
 Some rows are dimmed. They are there so that the tree stays readable, have no
 actions and are not counted:
 
-*   Folders, spacers, shortcuts and links: they are never published, but the
-    pages below them are. A folder with nothing listed below it is left out.
+*   Folders, spacers and links: they are never published, but the pages below
+    them are. A folder with nothing listed below it is left out. Shortcuts are
+    published as redirect pages and have rows of their own (see
+    :ref:`shortcut-pages`).
 *   In a language other than the default, pages without a translation in that
     language, when translated pages lie below them.
 *   With a filter, the pages above the listed pages that do not match the

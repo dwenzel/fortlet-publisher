@@ -33,6 +33,7 @@ final class StructurePageMapperTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/pages.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/ancestors.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/time-windows.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/shortcuts.csv');
         // 15 April 2026, 12:00 UTC
         $this->get(Context::class)->setAspect('date', new DateTimeAspect(new \DateTimeImmutable('@' . self::NOW)));
     }
@@ -100,7 +101,12 @@ final class StructurePageMapperTest extends FunctionalTestCase
     {
         return [
             'folder' => [4, 'pageType'],
-            'shortcut' => [9, 'pageType'],
+            'link page' => [338, 'pageType'],
+            'shortcut to a deleted page' => [334, 'shortcutTargetMissing'],
+            'shortcut to an unknown page' => [341, 'shortcutTargetMissing'],
+            'shortcut to another site' => [335, 'shortcutToOtherSite'],
+            'hidden shortcut' => [336, 'hidden'],
+            'page below a hidden shortcut' => [337, 'hiddenAncestor'],
             'hidden page' => [5, 'hidden'],
             'slug with uppercase and umlaut' => [6, 'slug'],
             'translation without start page of its language' => [7, 'languageStartPageMissing'],
@@ -110,7 +116,7 @@ final class StructurePageMapperTest extends FunctionalTestCase
             'page outside a site' => [30, 'noSite'],
             'page below a hidden page' => [19, 'hiddenAncestor'],
             'page two levels below a hidden page' => [22, 'hiddenAncestor'],
-            'page below a shortcut' => [18, 'ancestorType'],
+            'page below a link page' => [339, 'ancestorType'],
             'page before its start time' => [300, 'startsLater'],
             'page after its end time' => [301, 'ended'],
             'page below an ended page' => [304, 'ancestorEnded'],
@@ -196,7 +202,7 @@ final class StructurePageMapperTest extends FunctionalTestCase
     #[Test]
     public function reasonNamesThePageAbove(): void
     {
-        foreach ([[22, 'hiddenAncestor', 'Secret'], [18, 'ancestorType', 'Shortcut']] as [$uid, $reason, $title]) {
+        foreach ([[22, 'hiddenAncestor', 'Secret'], [339, 'ancestorType', 'Partner link']] as [$uid, $reason, $title]) {
             try {
                 $this->mapper()->map($uid);
                 self::fail('NotPublishable expected');
@@ -205,5 +211,57 @@ final class StructurePageMapperTest extends FunctionalTestCase
                 self::assertSame([$title], $e->arguments);
             }
         }
+    }
+
+    #[Test]
+    public function shortcutIsSentAsARedirectPage(): void
+    {
+        self::assertTrue($this->mapper()->isPublishable(330));
+        $document = $this->mapper()->map(330)->document;
+
+        self::assertSame(['id', 'name', 'slug', 'parent', 'metadata', 'redirect'], array_keys($document));
+        self::assertSame('press', $document['slug']);
+        self::assertSame($this->id(1), $document['parent']);
+        self::assertSame(['page' => $this->id(3)], $document['redirect']);
+    }
+
+    /**
+     * @return array<string, array{int, array<string, mixed>}>
+     */
+    public static function shortcutModes(): array
+    {
+        return [
+            'selected page' => [330, ['page' => 3]],
+            'selected page that is a shortcut' => [333, ['page' => 330]],
+            'parent page' => [332, ['page' => 2]],
+            'first subpage' => [340, ['firstChild' => true]],
+            'random subpage' => [331, ['firstChild' => true]],
+            'no page selected' => [9, ['firstChild' => true]],
+        ];
+    }
+
+    /**
+     * @param array<string, mixed> $expected with uids in place of Fortlet ids
+     */
+    #[Test]
+    #[DataProvider('shortcutModes')]
+    public function redirectFollowsTheShortcutMode(int $uid, array $expected): void
+    {
+        if (isset($expected['page']) && is_int($expected['page'])) {
+            $expected['page'] = $this->id($expected['page']);
+        }
+
+        self::assertSame($expected, $this->mapper()->map($uid)->document['redirect']);
+    }
+
+    #[Test]
+    public function pageBelowAShortcutHasTheShortcutAsParent(): void
+    {
+        self::assertTrue($this->mapper()->isPublishable(18));
+        $document = $this->mapper()->map(18)->document;
+
+        self::assertSame($this->id(9), $document['parent']);
+        self::assertSame('job-offer', $document['slug']);
+        self::assertArrayNotHasKey('redirect', $document);
     }
 }

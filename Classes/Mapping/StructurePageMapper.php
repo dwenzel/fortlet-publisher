@@ -22,11 +22,17 @@ use TYPO3\CMS\Core\Site\SiteFinder;
  * title and description, and the locale of the site's root page. A translation is placed in the
  * branch of its language: see TranslatedPageChain.
  *
- * No type, data or slots are sent; the target applies its default page type.
+ * No type, data or slots are sent; the target applies its default page type. A shortcut is sent
+ * as a redirect page: `redirect` names the page it leads to by its Fortlet id, or the first child
+ * the target holds, as its shortcut mode says.
  */
 final readonly class StructurePageMapper implements PageMapper
 {
     private const SLUG_SEGMENT = '/^[a-z0-9_-]+$/';
+
+    /** Shortcut modes of TYPO3: selected page (or first subpage without one), first subpage, random subpage, parent page */
+    private const MODE_SELECTED = 0;
+    private const MODE_PARENT = 3;
 
     public function __construct(
         private ConnectionPool $connectionPool,
@@ -90,6 +96,10 @@ final readonly class StructurePageMapper implements PageMapper
             $metadata['description'] = (string)$page['description'];
         }
         $document['metadata'] = $metadata;
+        $redirect = $this->redirect($page, $site, $namespace, $document['parent'] ?? null, 0);
+        if ($redirect !== null) {
+            $document['redirect'] = $redirect;
+        }
 
         // last, so that a page refused for its start time is publishable in every other respect
         $starttime = (int)$page['starttime'];
@@ -108,7 +118,7 @@ final readonly class StructurePageMapper implements PageMapper
      * A page translation, placed below the translation of the nearest page above that has a
      * publishable one, else below the start page of its language (the root page's translation).
      *
-     * @param array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string} $page
+     * @param array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string, shortcut: int|string, shortcut_mode: int|string} $page
      */
     private function translation(int $pageUid, array $page, ?Target $target): PageDocument
     {
@@ -157,6 +167,11 @@ final readonly class StructurePageMapper implements PageMapper
             $metadata['description'] = (string)$page['description'];
         }
         $document['metadata'] = $metadata;
+        // the default page decides the shortcut mode and the selected page
+        $redirect = $this->redirect($this->page($defaultUid), $site, $namespace, $document['parent'], $language, $siteLanguage->getTitle());
+        if ($redirect !== null) {
+            $document['redirect'] = $redirect;
+        }
 
         $starttime = (int)$page['starttime'];
         $endtime = (int)$page['endtime'];
@@ -187,14 +202,14 @@ final readonly class StructurePageMapper implements PageMapper
     }
 
     /**
-     * @return array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string}
+     * @return array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string, shortcut: int|string, shortcut_mode: int|string}
      */
     private function page(int $uid): array
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
         $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
         $row = $queryBuilder
-            ->select('pid', 'sys_language_uid', 'l10n_parent', 't3ver_wsid', 't3ver_oid', 'doktype', 'hidden', 'title', 'slug', 'description', 'starttime', 'endtime')
+            ->select('pid', 'sys_language_uid', 'l10n_parent', 't3ver_wsid', 't3ver_oid', 'doktype', 'hidden', 'title', 'slug', 'description', 'starttime', 'endtime', 'shortcut', 'shortcut_mode')
             ->from('pages')
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \Doctrine\DBAL\ParameterType::INTEGER)))
             ->executeQuery()
@@ -216,7 +231,87 @@ final readonly class StructurePageMapper implements PageMapper
             'description' => self::string($row['description'] ?? ''),
             'starttime' => self::intOrString($row['starttime'] ?? 0),
             'endtime' => self::intOrString($row['endtime'] ?? 0),
+            'shortcut' => self::intOrString($row['shortcut'] ?? 0),
+            'shortcut_mode' => self::intOrString($row['shortcut_mode'] ?? 0),
         ];
+    }
+
+    /**
+     * The redirect of a shortcut, null for other pages: the selected page by its Fortlet id (in the
+     * language of a translation), the parent on the target, or the first child the target holds.
+     * The target follows a selected page that is a shortcut itself.
+     *
+     * @param array{doktype: int|string, shortcut: int|string, shortcut_mode: int|string} $page the default page
+     * @return array{page: string}|array{firstChild: true}|null
+     * @throws NotPublishable
+     */
+    private function redirect(array $page, Site $site, string $namespace, ?string $parentId, int $language, string $languageTitle = ''): ?array
+    {
+        if ((int)$page['doktype'] !== PageChain::SHORTCUT) {
+            return null;
+        }
+        $mode = (int)$page['shortcut_mode'];
+        $selected = (int)$page['shortcut'];
+        if ($mode === self::MODE_PARENT) {
+            return ['page' => $parentId ?? throw NotPublishable::shortcutTargetMissing()];
+        }
+        if ($mode === self::MODE_SELECTED && $selected > 0) {
+            return ['page' => $this->idGenerator->forUid($namespace, 'pages', $this->selectedPage($selected, $site, $language, $languageTitle))];
+        }
+
+        // first subpage, random subpage (a target cannot choose at random), or no page selected
+        return ['firstChild' => true];
+    }
+
+    /**
+     * The uid of the selected page of a shortcut, or of its translation in the language.
+     *
+     * @throws NotPublishable if the page does not exist, belongs to another site or has no translation
+     */
+    private function selectedPage(int $uid, Site $site, int $language, string $languageTitle): int
+    {
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+        $exists = $queryBuilder
+            ->count('uid')
+            ->from('pages')
+            ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \Doctrine\DBAL\ParameterType::INTEGER)))
+            ->executeQuery()
+            ->fetchOne();
+        if (Tca::int($exists) === 0) {
+            throw NotPublishable::shortcutTargetMissing();
+        }
+        try {
+            $targetSite = $this->siteFinder->getSiteByPageId($uid);
+        } catch (SiteNotFoundException) {
+            throw NotPublishable::shortcutToOtherSite();
+        }
+        if ($targetSite->getIdentifier() !== $site->getIdentifier()) {
+            throw NotPublishable::shortcutToOtherSite();
+        }
+        if ($language === 0) {
+            return $uid;
+        }
+        $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
+        $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
+        $translation = $queryBuilder
+            ->select('uid')
+            ->from('pages')
+            ->where(
+                $queryBuilder->expr()->eq('l10n_parent', $queryBuilder->createNamedParameter($uid, \Doctrine\DBAL\ParameterType::INTEGER)),
+                $queryBuilder->expr()->eq('sys_language_uid', $queryBuilder->createNamedParameter($language, \Doctrine\DBAL\ParameterType::INTEGER)),
+                $queryBuilder->expr()->eq('hidden', 0),
+                $queryBuilder->expr()->eq('t3ver_wsid', 0),
+            )
+            ->setMaxResults(1)
+            ->executeQuery()
+            ->fetchOne();
+        $translationUid = Tca::int($translation);
+        if ($translationUid <= 0) {
+            throw NotPublishable::shortcutTargetNotTranslated($languageTitle);
+        }
+
+        return $translationUid;
     }
 
     private function site(int $pageUid): Site

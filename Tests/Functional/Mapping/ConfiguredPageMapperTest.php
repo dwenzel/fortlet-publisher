@@ -8,6 +8,7 @@ use Dwenzel\FortletPublisher\Identity\FortletIdGenerator;
 use Dwenzel\FortletPublisher\Mapping\NotPublishable;
 use Dwenzel\FortletPublisher\Mapping\PageMapper;
 use PHPUnit\Framework\Attributes\Test;
+use TYPO3\CMS\Core\Database\ConnectionPool;
 use TYPO3\TestingFramework\Core\Functional\FunctionalTestCase;
 
 final class ConfiguredPageMapperTest extends FunctionalTestCase
@@ -233,5 +234,31 @@ final class ConfiguredPageMapperTest extends FunctionalTestCase
             ['id' => $this->id('tt_content', 481), 'type' => 'shaped', 'name' => 'Right', 'data' => ['modifier' => 'right', 'contentText' => true]],
             ['id' => $this->id('tt_content', 482), 'type' => 'shaped', 'name' => 'Unknown', 'data' => ['modifier' => 'above', 'contentText' => false]],
         ], $items);
+    }
+
+    #[Test]
+    public function shortcutIsSentWithoutTypeDataSlotsOrItsContent(): void
+    {
+        $pool = $this->get(ConnectionPool::class);
+        $pool->getConnectionForTable('pages')->insert('pages', ['uid' => 49, 'pid' => 40, 'title' => 'Archive', 'slug' => '/archive', 'doktype' => 4, 'shortcut' => 41, 'shortcut_mode' => 0, 'abstract' => 'Old news', 'perms_everybody' => 1]);
+        $pool->getConnectionForTable('tt_content')->insert('tt_content', ['uid' => 491, 'pid' => 49, 'colPos' => 0, 'CType' => 'text', 'header' => 'Kept on the shortcut', 'bodytext' => 'Not shown']);
+
+        $page = $this->get(PageMapper::class)->map(49);
+
+        self::assertSame(['page' => $this->id('pages', 41)], $page->document['redirect']);
+        self::assertArrayNotHasKey('type', $page->document);
+        self::assertArrayNotHasKey('data', $page->document);
+        self::assertArrayNotHasKey('slots', $page->document);
+        self::assertSame([], $page->items);
+        self::assertSame([], $page->leftOut);
+    }
+
+    #[Test]
+    public function shortcutNeedsNoMappingForItsPageType(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->insert('pages', ['uid' => 79, 'pid' => 70, 'title' => 'Shortcut', 'slug' => '/shortcut', 'doktype' => 4, 'shortcut_mode' => 1, 'perms_everybody' => 1]);
+
+        self::assertNull($this->get(PageMapper::class)->refusal(79)?->reason);
+        self::assertSame(['firstChild' => true], $this->get(PageMapper::class)->map(79)->document['redirect']);
     }
 }

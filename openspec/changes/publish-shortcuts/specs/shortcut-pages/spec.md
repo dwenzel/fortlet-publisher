@@ -1,12 +1,12 @@
 ## ADDED Requirements
 
 ### Requirement: Shortcuts as redirect pages
-A shortcut page that is publishable SHALL be sent to a target as a redirect page: with its id, parent, slug, name, metadata and navigation as for other pages, without a type, data, slots or files, and with the Fortlet id of the page it leads to as the target of a temporary redirect, in the form the Fortlet contract defines for redirect pages (server change `redirect-pages`). The content of the shortcut page itself SHALL NOT be mapped or sent. No TYPO3 identifier SHALL appear in the document.
+A publishable shortcut page SHALL be sent to a target as a redirect page of the Fortlet contract (server change `redirect-pages`): with its id, parent, slug, name, metadata and navigation as for other pages, without `type`, `data` or `slots`, and with `redirect`. The publisher SHALL send no `status`, so the target answers with 307, as TYPO3 answers a shortcut. The content of the shortcut page SHALL NOT be mapped or sent.
 
-#### Scenario: Section that leads to its first subpage
-- **GIVEN** the shortcut "Careers" (`/careers`) that leads to its first subpage "Jobs" (`/careers/jobs`)
-- **WHEN** "Careers" is published
-- **THEN** the target receives a redirect page with slug `careers` whose redirect names the Fortlet id of "Jobs", and no type, data or slots
+#### Scenario: Shortcut to a selected page
+- **GIVEN** the shortcut "Press" (`/press`) with the selected page "Press area"
+- **WHEN** "Press" is published
+- **THEN** the target receives a page with slug `press` and `redirect: { page: <Fortlet id of "Press area"> }`, and no type, data or slots
 
 #### Scenario: Content on a shortcut page
 - **GIVEN** the shortcut "Careers" has content elements
@@ -18,41 +18,36 @@ A shortcut page that is publishable SHALL be sent to a target as a redirect page
 - **WHEN** a shortcut is published to it
 - **THEN** the target refuses the document, and the publication is recorded as failed with the target's reason
 
-### Requirement: The page a shortcut leads to
-The page a shortcut leads to SHALL be determined by its shortcut mode as in TYPO3: the selected page, or the first subpage when none is selected; the first subpage; or the parent page. The mode "random subpage" SHALL lead to the first subpage. A shortcut that leads to another shortcut SHALL be followed, up to the limit the menu lists use. The redirect SHALL name the page found, whether or not it is on the target.
+### Requirement: Redirect by shortcut mode
+The redirect SHALL follow the shortcut mode: "selected page" names the selected page's Fortlet id in `redirect.page`, as it is even when it is a shortcut, or acts as "first subpage" without a selected page; "first subpage" and "random subpage" set `redirect.firstChild` to `true`; "parent page" names the Fortlet id of the shortcut's parent on the target.
 
-#### Scenario: Selected page
-- **GIVEN** the shortcut "Press" with the selected page "Press area"
-- **WHEN** "Press" is published
-- **THEN** its redirect names the Fortlet id of "Press area"
-
-#### Scenario: Chain of shortcuts
-- **GIVEN** the shortcut "Media" leads to the shortcut "Press", which leads to "Press area"
-- **WHEN** "Media" is published
-- **THEN** its redirect names the Fortlet id of "Press area"
+#### Scenario: First subpage
+- **GIVEN** the shortcut "Careers" in the mode "first subpage"
+- **WHEN** "Careers" is published
+- **THEN** its redirect is `{ firstChild: true }`, and the target leads to the first child of "Careers" it holds, also after subpages are added, moved or removed, without publishing "Careers" again
 
 #### Scenario: Random subpage
-- **GIVEN** the shortcut "Highlights" in the mode "random subpage", with the subpages "A" and "B" in this order
+- **GIVEN** the shortcut "Highlights" in the mode "random subpage"
 - **WHEN** "Highlights" is published
-- **THEN** its redirect names the Fortlet id of "A"
+- **THEN** its redirect is `{ firstChild: true }`
 
-#### Scenario: Hidden first subpage
-- **GIVEN** the shortcut "Careers" in the mode "first subpage", whose first subpage "Draft" is hidden and second is "Jobs"
-- **WHEN** "Careers" is published
-- **THEN** its redirect names the Fortlet id of "Jobs"
+#### Scenario: Parent page
+- **GIVEN** the shortcut "Back" in the mode "parent page", below the page "Services"
+- **WHEN** "Back" is published
+- **THEN** its redirect names the Fortlet id of "Services"
 
-#### Scenario: Page it leads to is not on the target
-- **GIVEN** the shortcut "Careers" leads to "Jobs", which is not published to the target
-- **WHEN** "Careers" is published
-- **THEN** the redirect page is sent, and the target answers its address as its contract says for a redirect to a page it does not hold
+#### Scenario: Selected page is a shortcut
+- **GIVEN** the shortcut "Media" with the selected page "Press", itself a shortcut
+- **WHEN** "Media" is published
+- **THEN** its redirect names the Fortlet id of "Press"
 
 ### Requirement: Shortcuts that are not publishable
-A shortcut SHALL NOT be publishable when the page it leads to cannot be determined (no selected page and no visible subpage, a loop, or more steps than the limit), or when that page belongs to another site. The mapping SHALL report this with a reason an editor can understand, and nothing SHALL be sent. Otherwise a shortcut SHALL be publishable under the same conditions as other pages: not hidden, within its start and end time, and below pages that do not block it.
+A shortcut in the mode "selected page" SHALL NOT be publishable when its selected page does not exist, is deleted, or belongs to another site. The mapping SHALL report this with a reason an editor can understand, and nothing SHALL be sent. Otherwise a shortcut SHALL be publishable under the same conditions as other pages: not hidden, within its start and end time, and below pages that do not block it.
 
-#### Scenario: Shortcut without a target
-- **GIVEN** the shortcut "Archive" in the mode "first subpage" without visible subpages
-- **WHEN** "Archive" is mapped
-- **THEN** the mapping reports that the page the shortcut leads to cannot be determined, and nothing is sent
+#### Scenario: Selected page deleted
+- **GIVEN** the shortcut "Press" whose selected page was deleted
+- **WHEN** "Press" is mapped
+- **THEN** the mapping reports that the page the shortcut leads to does not exist, and nothing is sent
 
 #### Scenario: Shortcut to another site
 - **GIVEN** the shortcut "Partner" whose selected page belongs to another site
@@ -65,22 +60,14 @@ A shortcut SHALL NOT be publishable when the page it leads to cannot be determin
 - **THEN** the mapping reports that hidden pages are not published
 
 ### Requirement: Translated shortcuts
-A translation of a shortcut SHALL be sent as a redirect page in its language. Its redirect SHALL name the translation, in the same language, of the page the default shortcut leads to, as determined for the default language. If that page has no publishable translation in the language, the translation of the shortcut SHALL NOT be publishable, with the reason.
+A translation of a shortcut SHALL be sent as a redirect page in its language, with the mode of the default shortcut. A redirect that names a page SHALL name that page's translation in the language; if it has no publishable translation, the translated shortcut SHALL NOT be publishable, with the reason. A redirect to the first child SHALL stay `{ firstChild: true }`, so the target leads to the first child of the translation.
 
-#### Scenario: English shortcut
-- **GIVEN** the shortcut "Careers" leads to "Jobs", and both have English translations
-- **WHEN** the English "Careers" is published
-- **THEN** its redirect names the Fortlet id of the English "Jobs"
+#### Scenario: English shortcut to a selected page
+- **GIVEN** the shortcut "Press" with the selected page "Press area", both with English translations
+- **WHEN** the English "Press" is published
+- **THEN** its redirect names the Fortlet id of the English "Press area"
 
-#### Scenario: Page it leads to without translation
-- **GIVEN** the shortcut "Careers" has an English translation, and "Jobs" has none
-- **WHEN** the English "Careers" is mapped
+#### Scenario: Selected page without translation
+- **GIVEN** the shortcut "Press" has an English translation, and "Press area" has none
+- **WHEN** the English "Press" is mapped
 - **THEN** the mapping reports that the page the shortcut leads to has no translation in English, and nothing is sent
-
-### Requirement: Redirects that change
-When the page a published shortcut leads to changes (another page selected, the mode changed, or the first subpage changes because pages are added, moved, hidden or deleted), the shortcut SHALL be shown as edited and SHALL be queued for publishing again to each target it is published to.
-
-#### Scenario: New first subpage
-- **GIVEN** the published shortcut "Careers" leads to its first subpage "Jobs"
-- **WHEN** the editor moves "Working here" before "Jobs"
-- **THEN** "Careers" is shown as edited and queued, and the next run sends it with a redirect to "Working here"
