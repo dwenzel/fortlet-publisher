@@ -97,7 +97,7 @@ shortcut cannot be published when its selected page does not exist or belongs
 to another site, and a translated shortcut cannot be published when the
 selected page has no translation in its language.
 
-Redirect pages need a Fortlet server that supports them. A server without that
+Redirect pages need Fortlet 0.15.0 or later. A server without that
 support refuses the shortcut, and the publication is shown as failed.
 
 A page that still has subpages on the target cannot be removed alone. Remove it

@@ -5,7 +5,7 @@
 ### Breaking changes / upgrade
 
 - **Publishing mode of records:** each entry under `records` can choose `publish: withPages` (the item follows the pages that refer to it and is removed when none does) or `publish: own` (editors publish and remove it, as before). Without the option, an entry keeps the previous behaviour (`own`); `fortlet:mapping:check` names such entries in a note. Switching an entry to `withPages` removes its unused items from the targets at the next job or scheduled run.
-- **Shortcuts are published as redirect pages:** shortcut pages and the pages below them can now be published. A shortcut is sent with `redirect` (the selected page or the parent by its Fortlet id, or `firstChild` for the first and random subpage) and without type, data or slots. This needs a Fortlet server with redirect pages; a server without them refuses shortcuts. Shortcuts need no entry in the mapping file.
+- **Shortcuts are published as redirect pages:** shortcut pages and the pages below them can now be published. A shortcut is sent with `redirect` (the selected page or the parent by its Fortlet id, or `firstChild` for the first and random subpage) and without type, data or slots. This needs Fortlet 0.15.0 or later; an older server refuses shortcuts. Shortcuts need no entry in the mapping file.
 - **Database schema update needed:** the new table `tx_fortletpublisher_item_usage`, the field `items_recorded` on publication records, and the fields `source_table` and `source_uid` on job entries. Then run `vendor/bin/typo3 fortlet:usage:rebuild` once, so that the references of pages published before the update are recorded; until then, no unused item is removed.
 
 ### Publishing
