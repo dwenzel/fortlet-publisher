@@ -75,6 +75,7 @@ final class PageActionControllerTest extends FunctionalTestCase
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/ancestors.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/shared.csv');
         $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/time-windows.csv');
+        $this->importCSVDataSet(__DIR__ . '/../Fixtures/mapping/shortcuts.csv');
         $this->client = new FakeTargetClient();
     }
 
@@ -251,7 +252,7 @@ final class PageActionControllerTest extends FunctionalTestCase
 
         self::assertSame(200, $status);
         self::assertFalse($json['success']);
-        self::assertStringContainsString('Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published.', $json['message']);
+        self::assertStringContainsString('Links, mount points, backend sections, spacers, folders and recycler pages are not published.', $json['message']);
         self::assertSame([], $this->client->requests);
         self::assertFalse($this->recorded(4, 'preview'));
     }
@@ -588,5 +589,35 @@ final class PageActionControllerTest extends FunctionalTestCase
         self::assertNotNull($grace);
         self::assertTrue($grace->hasFailure());
         self::assertFalse($grace->isPublished());
+    }
+
+    #[Test]
+    public function shortcutIsSentAsARedirectPage(): void
+    {
+        [$status, $json] = $this->request(self::EDITOR, ['page' => 330, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertSame(200, $status);
+        self::assertTrue($json['success']);
+        self::assertSame('publishPage', $this->client->requests[0][0]);
+        self::assertSame($this->id(330), $this->client->requests[0][2]);
+        $document = $this->client->requests[0][3];
+        self::assertIsArray($document);
+        self::assertSame(['page' => $this->id(3)], $document['redirect']);
+        self::assertArrayNotHasKey('type', $document);
+        self::assertTrue($this->recorded(330, 'preview'));
+    }
+
+    #[Test]
+    public function targetWithoutRedirectPagesRefusesTheShortcutAndTheFailureIsRecorded(): void
+    {
+        $this->client->willAnswer(Outcome::rejected(400, 'Invalid page', [new Violation('/redirect', 'unknown property')]));
+
+        [, $json] = $this->request(self::EDITOR, ['page' => 330, 'target' => 'preview', 'action' => 'publish']);
+
+        self::assertFalse($json['success']);
+        self::assertStringContainsString('Preview rejected the page: Invalid page', $json['message']);
+        $record = $this->get(PublicationRepository::class)->find(new RecordReference('pages', 330), 'preview');
+        self::assertNotNull($record);
+        self::assertTrue($record->hasFailure());
     }
 }

@@ -56,7 +56,8 @@ final readonly class ConfiguredPageMapper implements PageMapper
             $defaultUid = Tca::int($page['l10n_parent'] ?? null);
             $site = $this->siteFinder->getSiteByPageId($defaultUid > 0 ? $defaultUid : $pageUid);
             $mapping = $this->mapping($site);
-            if ($mapping !== null) {
+            // a shortcut is sent as a redirect page and needs no mapping for its page type
+            if ($mapping !== null && !$this->isShortcut($page, $defaultUid)) {
                 $this->typeMapping($mapping, $page, $site);
             }
         } catch (NotPublishable $e) {
@@ -96,9 +97,18 @@ final readonly class ConfiguredPageMapper implements PageMapper
             return [$structure, []];
         }
         $page = $this->page($pageUid);
+        $document = $structure->document;
+        // a shortcut is a redirect page: its navigation, no type, data or slots, and none of its content
+        if (isset($document['redirect'])) {
+            $navigation = $this->navigation($mapping, $page, $pageUid, $site, $target);
+            if ($navigation !== []) {
+                $document['navigation'] = $navigation;
+            }
+
+            return [new PageDocument($structure->source, $structure->siteIdentifier, $structure->fortletId, $document), []];
+        }
         $typeMapping = $this->typeMapping($mapping, $page, $site);
 
-        $document = $structure->document;
         $document['type'] = (string)$typeMapping->type;
         $data = $this->dataMapper->map('pages', $page, $typeMapping->data, $site, $target);
         if ($data !== []) {
@@ -200,6 +210,18 @@ final readonly class ConfiguredPageMapper implements PageMapper
             $problem = $e->firstProblem();
             throw NotPublishable::mappingInvalid($e->mappingFile, $problem->location, $problem->message);
         }
+    }
+
+    /**
+     * Whether the page, or for a translation its default page, is a shortcut.
+     *
+     * @param array<string, mixed> $page
+     */
+    private function isShortcut(array $page, int $defaultUid): bool
+    {
+        $source = $defaultUid > 0 ? $this->page($defaultUid) : $page;
+
+        return Tca::int($source['doktype'] ?? null) === PageChain::SHORTCUT;
     }
 
     /**

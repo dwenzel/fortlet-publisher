@@ -121,4 +121,19 @@ final class SubtreeSelectorTest extends FunctionalTestCase
         self::assertFalse($selector->hasSubpages(510));
         self::assertFalse($selector->hasSubpages(3));
     }
+
+    #[Test]
+    public function shortcutIsPublishedBeforeThePagesBelowIt(): void
+    {
+        $this->get(ConnectionPool::class)->getConnectionForTable('pages')->update('pages', ['doktype' => 4, 'shortcut_mode' => 1], ['uid' => 511]);
+
+        $subtree = $this->get(SubtreeSelector::class)->select(500, QueueAction::Publish, 'preview', $this->user(self::ADMIN));
+        $pages = $subtree->pages(0);
+
+        self::assertSame(1, $pages[511] ?? null, 'the shortcut is an entry');
+        self::assertSame(2, $pages[512] ?? null, 'and so is the page below it');
+        $order = array_keys($pages);
+        self::assertLessThan(array_search(512, $order, true), array_search(511, $order, true));
+        self::assertSame(['hiddenAncestor' => 2, 'hidden' => 1, 'pageType' => 1], $subtree->leftOut(0), 'the page below the shortcut is no longer left out');
+    }
 }

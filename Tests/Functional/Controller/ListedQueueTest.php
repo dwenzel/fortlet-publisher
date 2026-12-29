@@ -111,7 +111,7 @@ final class ListedQueueTest extends FunctionalTestCase
             [
                 ['label' => 'below a hidden page', 'count' => 2],
                 ['label' => 'hidden', 'count' => 1],
-                ['label' => 'below a shortcut, link or other page type that is not published', 'count' => 1],
+                ['label' => 'below a link or other page type that is not published', 'count' => 1],
             ],
             $depth['leftOut'],
         );

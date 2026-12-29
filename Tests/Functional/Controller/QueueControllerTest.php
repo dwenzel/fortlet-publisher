@@ -75,10 +75,10 @@ final class QueueControllerTest extends FunctionalTestCase
         self::assertSame('Publish "Services" with subpages to Preview', $json['labels']['title']);
         self::assertSame(
             [
-                ['label' => 'folders, shortcuts, links and other page types that are not published', 'count' => 2],
+                ['label' => 'folders, links and other page types that are not published', 'count' => 2],
                 ['label' => 'below a hidden page', 'count' => 2],
                 ['label' => 'hidden', 'count' => 1],
-                ['label' => 'below a shortcut, link or other page type that is not published', 'count' => 1],
+                ['label' => 'below a link or other page type that is not published', 'count' => 1],
             ],
             $all['leftOut'],
         );

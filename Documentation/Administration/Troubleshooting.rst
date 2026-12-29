@@ -23,8 +23,10 @@ A page cannot be published
 ==========================
 
 Hidden pages, pages after their end time and pages below such pages are not
-published, nor are links, shortcuts, mount points, folders and spacers. The
-message gives the reason. See :ref:`which-pages`.
+published, nor are links, mount points, folders and spacers. A shortcut is
+refused when its selected page does not exist, belongs to another site or has
+no translation in the shortcut's language. The message gives the reason. See
+:ref:`which-pages` and :ref:`shortcut-pages`.
 
 If the target reports that the parent is missing, publish the page above first,
 or publish the page above with its subpages. The dialog for publishing with

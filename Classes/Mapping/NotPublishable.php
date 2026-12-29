@@ -41,7 +41,22 @@ final class NotPublishable extends \RuntimeException
 
     public static function pageType(): self
     {
-        return new self('pageType', 'Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published');
+        return new self('pageType', 'Links, mount points, backend sections, spacers, folders and recycler pages are not published');
+    }
+
+    public static function shortcutTargetMissing(): self
+    {
+        return new self('shortcutTargetMissing', 'The page the shortcut leads to does not exist');
+    }
+
+    public static function shortcutToOtherSite(): self
+    {
+        return new self('shortcutToOtherSite', 'The shortcut leads to a page of another site');
+    }
+
+    public static function shortcutTargetNotTranslated(string $language): self
+    {
+        return new self('shortcutTargetNotTranslated', sprintf('The page the shortcut leads to has no translation in %s', $language), [$language]);
     }
 
     public static function hiddenAncestor(string $title): self

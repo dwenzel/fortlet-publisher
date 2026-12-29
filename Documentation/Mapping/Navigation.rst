@@ -91,8 +91,10 @@ Installations can :ref:`add sources <own-menu-source>`.
 
 Entries follow TYPO3's menus: pages that are hidden, kept out of menus, outside
 their publication period or restricted to user groups are left out, and so are
-folders and spacers. A shortcut is sent as its target page with the title of the
-shortcut, a link page as its address with its title.
+folders and spacers. In a menu list, a shortcut is sent as its target page with
+the title of the shortcut, a link page as its address with its title. A
+published shortcut itself is a redirect page (see :ref:`shortcut-pages`); tree
+menus of the target list it with its own address.
 
 The converter :confval:`siteSetting <converter-siteSetting>` gives a value on
 the root page and its translations only. Lists from site settings are therefore

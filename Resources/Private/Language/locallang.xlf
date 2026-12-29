@@ -7,7 +7,16 @@
 				<source>The page does not exist.</source>
 			</trans-unit>
 			<trans-unit id="notPublishable.pageType" resname="notPublishable.pageType">
-				<source>Links, shortcuts, mount points, backend sections, spacers, folders and recycler pages are not published.</source>
+				<source>Links, mount points, backend sections, spacers, folders and recycler pages are not published.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.shortcutTargetMissing" resname="notPublishable.shortcutTargetMissing">
+				<source>The page the shortcut leads to does not exist.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.shortcutToOtherSite" resname="notPublishable.shortcutToOtherSite">
+				<source>The shortcut leads to a page of another site.</source>
+			</trans-unit>
+			<trans-unit id="notPublishable.shortcutTargetNotTranslated" resname="notPublishable.shortcutTargetNotTranslated">
+				<source>The page the shortcut leads to has no translation in %s.</source>
 			</trans-unit>
 			<trans-unit id="notPublishable.hidden" resname="notPublishable.hidden">
 				<source>Hidden pages are not published.</source>
@@ -493,10 +502,10 @@
 				<source>below a hidden page</source>
 			</trans-unit>
 			<trans-unit id="queue.leftOut.pageType" resname="queue.leftOut.pageType">
-				<source>folders, shortcuts, links and other page types that are not published</source>
+				<source>folders, links and other page types that are not published</source>
 			</trans-unit>
 			<trans-unit id="queue.leftOut.ancestorType" resname="queue.leftOut.ancestorType">
-				<source>below a shortcut, link or other page type that is not published</source>
+				<source>below a link or other page type that is not published</source>
 			</trans-unit>
 			<trans-unit id="queue.leftOut.ended" resname="queue.leftOut.ended">
 				<source>after their end time</source>
