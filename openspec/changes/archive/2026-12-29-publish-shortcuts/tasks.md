@@ -25,4 +25,4 @@
 
 - [x] 5.1 Documentation: which pages are published (shortcuts as redirect pages, link pages and mount points not), the modes, the random subpage as first child, content on shortcut pages, the Fortlet version needed; README and upgrade notes
 - [x] 5.2 Run all tests, PHPStan and the coding standard; `openspec validate --all --strict`
-- [ ] 5.3 In a test installation with a server that has redirect pages: publish a shortcut section with a page below it, check the redirect and the page's address, move the first subpage and see the redirect follow without publishing the shortcut again
+- [x] 5.3 In a test installation with a server that has redirect pages: publish a shortcut section with a page below it, check the redirect and the page's address, move the first subpage and see the redirect follow without publishing the shortcut again

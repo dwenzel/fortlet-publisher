@@ -7,7 +7,7 @@ Defines how a TYPO3 page becomes the page document sent to a Fortlet target: whi
 ## Requirements
 
 ### Requirement: Publishable pages
-Only the live version of a page SHALL be published, in the default language or, as `translations` defines, a language of the target. A page SHALL be publishable only if it is not a link, shortcut, mount point, backend section, spacer, folder or recycler page, is not hidden and not deleted, and belongs to a site with an id namespace. For any other page the mapping SHALL report that the page is not publishable, with a reason an editor can understand, and nothing SHALL be sent.
+Only the live version of a page SHALL be published, in the default language or a language of the target. A page SHALL be publishable only if it is not a link, mount point, backend section, spacer, folder or recycler page, is not hidden or deleted, and belongs to a site with an id namespace; a shortcut is sent as a redirect page (`shortcut-pages`). For any other page the mapping SHALL report why it is not publishable, and nothing SHALL be sent.
 
 #### Scenario: Standard page
 - **WHEN** a visible standard page of a site with an id namespace is mapped
@@ -18,7 +18,11 @@ Only the live version of a page SHALL be published, in the default language or, 
 - **THEN** a page document is produced
 
 #### Scenario: Shortcut
-- **WHEN** a shortcut page is mapped
+- **WHEN** a visible shortcut page whose target can be determined is mapped
+- **THEN** a redirect page document is produced
+
+#### Scenario: Link page
+- **WHEN** a link page is mapped
 - **THEN** the mapping reports that the page type is not published
 
 #### Scenario: Folder
@@ -96,7 +100,7 @@ The built-in mapping SHALL send no content and no page type for pages of a site 
 - **THEN** the document of that mapping is sent, and the status is derived from it
 
 ### Requirement: Pages above a page
-A page SHALL be publishable only if no page between it and the site's root page is hidden, outside its start and end time, or of a type that is not published. Folders and spacers SHALL be skipped in this check, whether hidden or not. Otherwise the mapping SHALL report that the page is not publishable, naming the page above it that is in the way, and nothing SHALL be sent.
+A page SHALL be publishable only if no page between it and the site's root page is hidden, outside its start and end time, or of a type that is not published. Folders and spacers SHALL be skipped in this check, whether hidden or not; shortcuts SHALL count as pages of a published type. Otherwise the mapping SHALL report that the page is not publishable, naming the page above it that is in the way, and nothing SHALL be sent.
 
 #### Scenario: Page below a hidden folder
 - **GIVEN** the visible page "Event" below the hidden folder "Landing pages"
@@ -114,9 +118,19 @@ A page SHALL be publishable only if no page between it and the site's root page 
 - **THEN** the mapping reports that the page is below "Offer", which ended on 31 May, and nothing is sent
 
 #### Scenario: Page below a shortcut
-- **GIVEN** the page "Job offer" below the shortcut "Careers"
+- **GIVEN** the page "Job offer" below the visible shortcut "Careers"
 - **WHEN** "Job offer" is mapped
-- **THEN** the mapping reports that the page is below "Careers", whose page type is not published, and nothing is sent
+- **THEN** a page document is produced with the Fortlet id of "Careers" as parent and a path below the slug of "Careers"
+
+#### Scenario: Page below a hidden shortcut
+- **GIVEN** the page "Job offer" below the hidden shortcut "Careers"
+- **WHEN** "Job offer" is mapped
+- **THEN** the mapping reports that the page is below the hidden page "Careers", and nothing is sent
+
+#### Scenario: Page below a link page
+- **GIVEN** the page "Terms" below the link page "Partner"
+- **WHEN** "Terms" is mapped
+- **THEN** the mapping reports that the page is below "Partner", whose page type is not published, and nothing is sent
 
 ### Requirement: Pages outside their time window
 A page SHALL be publishable only within its start and end time. Before its start time or after its end time the mapping SHALL report that the page is not publishable, naming the start or end time, and nothing SHALL be sent.
