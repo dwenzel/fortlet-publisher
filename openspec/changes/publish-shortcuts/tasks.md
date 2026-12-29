@@ -2,7 +2,7 @@
 
 ## 1. Prerequisite
 
-- [ ] 1.1 Check the merged server change `redirect-pages` (fe-server PR #184) against design.md (`redirect.page`, `redirect.firstChild`, no `status`), note the first Fortlet release with it, and adjust the following tasks if the merged form differs
+- [x] 1.1 Check the merged server change `redirect-pages` (fe-server PR #184) against design.md (`redirect.page`, `redirect.firstChild`, no `status`), note the first Fortlet release with it, and adjust the following tasks if the merged form differs
 
 ## 2. Mapping
 
