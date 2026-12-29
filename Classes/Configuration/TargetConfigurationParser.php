@@ -209,6 +209,11 @@ final class TargetConfigurationParser
             );
         }
 
+        $pageLifetimes = $entry['pageLifetimes'] ?? true;
+        if (!is_bool($pageLifetimes)) {
+            return new TargetConfigurationError($siteIdentifier, $identifier, '"pageLifetimes" is true or false');
+        }
+
         $label = $entry['label'] ?? null;
         if (!is_string($label) || trim($label) === '') {
             $label = $identifier;
@@ -228,6 +233,7 @@ final class TargetConfigurationParser
             $fileBaseUrl === null ? null : rtrim($fileBaseUrl, '/'),
             $languages,
             $files,
+            $pageLifetimes,
         );
     }
 

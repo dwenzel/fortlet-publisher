@@ -1,0 +1,15 @@
+pages:
+  default:
+    type: page
+    cache: { maxAge: 3600 }
+  types:
+    '305':
+      type: event
+    '199':
+      type: spacer
+      cache: { maxAge: 600 }
+  single:
+    overview:
+      page: 1302
+      type: overview
+      cache: { maxAge: 0 }

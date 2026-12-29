@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dwenzel\FortletPublisher\Mapping\Configuration;
 
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageConverter;
+use Dwenzel\FortletPublisher\Mapping\PageLifetime;
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractImageSizeConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\AbstractOnlineMediaPropertyConverter;
 use Dwenzel\FortletPublisher\Mapping\Converter\ConverterRegistry;
@@ -277,7 +278,7 @@ final class MappingParser
         $mapping = $this->map($value, $location);
         $include = null;
         if ($page) {
-            $this->unknownKeys($mapping, ['type', 'data', 'slots'], $location);
+            $this->unknownKeys($mapping, ['type', 'data', 'slots', 'cache'], $location);
         } else {
             $this->unknownKeys($mapping, ['type', 'data', 'slots', 'include'], $location);
             if (array_key_exists('include', $mapping)) {
@@ -295,7 +296,25 @@ final class MappingParser
             $this->typeName($mapping['type'] ?? null, $location . '.type'),
             $this->properties($mapping['data'] ?? [], $location . '.data'),
             $this->slots($mapping['slots'] ?? [], $location . '.slots', $page ? 'page' : 'content'),
+            maxAge: $page && array_key_exists('cache', $mapping) ? $this->maxAge($mapping['cache'], $location . '.cache') : null,
         );
+    }
+
+    /**
+     * The lifetime of `cache: { maxAge: <seconds> }` on a page entry.
+     */
+    private function maxAge(mixed $value, string $location): ?int
+    {
+        $cache = $this->map($value, $location);
+        $this->unknownKeys($cache, ['maxAge'], $location);
+        $maxAge = $cache['maxAge'] ?? null;
+        if (!is_int($maxAge) || $maxAge < 0 || $maxAge > PageLifetime::MAX) {
+            $this->problem($location . '.maxAge', sprintf('a whole number of seconds from 0 to %d is expected', PageLifetime::MAX));
+
+            return null;
+        }
+
+        return $maxAge;
     }
 
     /**

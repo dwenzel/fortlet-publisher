@@ -100,6 +100,10 @@ final readonly class StructurePageMapper implements PageMapper
         if ($redirect !== null) {
             $document['redirect'] = $redirect;
         }
+        $maxAge = PageLifetime::fromTimeout((int)$page['cache_timeout']);
+        if ($maxAge !== null && PageLifetime::sentTo($target)) {
+            $document['cache'] = PageLifetime::property($maxAge);
+        }
 
         // last, so that a page refused for its start time is publishable in every other respect
         $starttime = (int)$page['starttime'];
@@ -118,7 +122,7 @@ final readonly class StructurePageMapper implements PageMapper
      * A page translation, placed below the translation of the nearest page above that has a
      * publishable one, else below the start page of its language (the root page's translation).
      *
-     * @param array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string, shortcut: int|string, shortcut_mode: int|string} $page
+     * @param array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string, shortcut: int|string, shortcut_mode: int|string, cache_timeout: int|string} $page
      */
     private function translation(int $pageUid, array $page, ?Target $target): PageDocument
     {
@@ -172,6 +176,11 @@ final readonly class StructurePageMapper implements PageMapper
         if ($redirect !== null) {
             $document['redirect'] = $redirect;
         }
+        // its own cache lifetime, else that of the default page
+        $maxAge = PageLifetime::fromTimeout((int)$page['cache_timeout']) ?? PageLifetime::fromTimeout((int)$this->page($defaultUid)['cache_timeout']);
+        if ($maxAge !== null && PageLifetime::sentTo($target)) {
+            $document['cache'] = PageLifetime::property($maxAge);
+        }
 
         $starttime = (int)$page['starttime'];
         $endtime = (int)$page['endtime'];
@@ -202,14 +211,14 @@ final readonly class StructurePageMapper implements PageMapper
     }
 
     /**
-     * @return array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string, shortcut: int|string, shortcut_mode: int|string}
+     * @return array{pid: int|string, sys_language_uid: int|string, l10n_parent: int|string, t3ver_wsid: int|string, t3ver_oid: int|string, doktype: int|string, hidden: int|string, title: string, slug: string, description: string, starttime: int|string, endtime: int|string, shortcut: int|string, shortcut_mode: int|string, cache_timeout: int|string}
      */
     private function page(int $uid): array
     {
         $queryBuilder = $this->connectionPool->getQueryBuilderForTable('pages');
         $queryBuilder->getRestrictions()->removeAll()->add(new DeletedRestriction());
         $row = $queryBuilder
-            ->select('pid', 'sys_language_uid', 'l10n_parent', 't3ver_wsid', 't3ver_oid', 'doktype', 'hidden', 'title', 'slug', 'description', 'starttime', 'endtime', 'shortcut', 'shortcut_mode')
+            ->select('pid', 'sys_language_uid', 'l10n_parent', 't3ver_wsid', 't3ver_oid', 'doktype', 'hidden', 'title', 'slug', 'description', 'starttime', 'endtime', 'shortcut', 'shortcut_mode', 'cache_timeout')
             ->from('pages')
             ->where($queryBuilder->expr()->eq('uid', $queryBuilder->createNamedParameter($uid, \Doctrine\DBAL\ParameterType::INTEGER)))
             ->executeQuery()
@@ -233,6 +242,7 @@ final readonly class StructurePageMapper implements PageMapper
             'endtime' => self::intOrString($row['endtime'] ?? 0),
             'shortcut' => self::intOrString($row['shortcut'] ?? 0),
             'shortcut_mode' => self::intOrString($row['shortcut_mode'] ?? 0),
+            'cache_timeout' => self::intOrString($row['cache_timeout'] ?? 0),
         ];
     }
 

@@ -880,7 +880,7 @@ final class MappingParserTest extends TestCase
             'pages.single.emptySetting.setting: a site setting holding a page id is required, such as search.pageId',
             'pages.single.textPage.page: a page id is required',
             'pages.single.zero.page: a page id is required',
-            'pages.single.unknown.include: unknown key; allowed: type, data, slots',
+            'pages.single.unknown.include: unknown key; allowed: type, data, slots, cache',
         ], self::problems(<<<'YAML'
             pages:
               single:
@@ -921,6 +921,49 @@ final class MappingParserTest extends TestCase
             content:
               types:
                 text: { type: text, data: { 7: header, '07': header } }
+            YAML));
+    }
+
+    #[Test]
+    public function pageEntriesCanSetALifetime(): void
+    {
+        $mapping = self::parse(<<<'YAML'
+            pages:
+              default: { type: default, cache: { maxAge: 86400 } }
+              types:
+                '3': { type: link }
+                '254': { type: folder, cache: { maxAge: 0 } }
+              single:
+                overview: { page: 14, type: overview, cache: { maxAge: 31536000 } }
+            YAML);
+
+        self::assertSame(86400, $mapping->defaultPage?->maxAge);
+        self::assertNull($mapping->forPageType(3)?->maxAge);
+        self::assertSame(0, $mapping->forPageType(254)?->maxAge);
+        self::assertSame(31536000, $mapping->singlePages['overview']->mapping->maxAge);
+    }
+
+    #[Test]
+    public function invalidLifetimesAreReported(): void
+    {
+        self::assertSame([
+            'pages.default.cache: a map of keys and values is expected',
+            'pages.default.cache.maxAge: a whole number of seconds from 0 to 31536000 is expected',
+            'pages.types.1.cache.maxAge: a whole number of seconds from 0 to 31536000 is expected',
+            'pages.types.2.cache.maxAge: a whole number of seconds from 0 to 31536000 is expected',
+            'pages.types.3.cache.sMaxAge: unknown key; allowed: maxAge',
+            'pages.types.3.cache.maxAge: a whole number of seconds from 0 to 31536000 is expected',
+            'content.types.text.cache: unknown key; allowed: type, data, slots, include',
+        ], self::problems(<<<'YAML'
+            pages:
+              default: { type: default, cache: 3600 }
+              types:
+                '1': { type: a, cache: { maxAge: 31536001 } }
+                '2': { type: b, cache: { maxAge: '60' } }
+                '3': { type: c, cache: { sMaxAge: 60 } }
+            content:
+              types:
+                text: { type: text, cache: { maxAge: 60 } }
             YAML));
     }
 }

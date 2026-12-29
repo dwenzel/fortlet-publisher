@@ -24,6 +24,8 @@ final readonly class Target
         /** @var list<int> ids of the site languages published to this target; the default language always */
         public array $languages = [0],
         public FileDelivery $files = FileDelivery::External,
+        /** whether pages are sent with their lifetime for browser caches (`cache`) */
+        public bool $pageLifetimes = true,
     ) {}
 
     public function uploadsFiles(): bool
@@ -63,6 +65,7 @@ final readonly class Target
             'fileBaseUrl' => $this->fileBaseUrl,
             'languages' => implode(',', $this->languages),
             'files' => $this->files->value,
+            'pageLifetimes' => $this->pageLifetimes ? 'true' : 'false',
         ];
     }
 }

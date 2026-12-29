@@ -9,7 +9,8 @@ namespace Dwenzel\FortletPublisher\Mapping\Configuration;
  *
  * A content type with an include field has no type of its own: it is
  * replaced by the content elements it refers to. A `records` entry can declare
- * its publishing mode ($publish; null when it does not).
+ * its publishing mode ($publish; null when it does not). A page entry can give its pages a
+ * lifetime for browser caches in seconds ($maxAge; null when it does not).
  */
 final readonly class TypeMapping
 {
@@ -24,6 +25,7 @@ final readonly class TypeMapping
         public array $slots = [],
         public ?string $include = null,
         public ?RecordPublishing $publish = null,
+        public ?int $maxAge = null,
     ) {}
 
     /**

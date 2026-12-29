@@ -10,6 +10,7 @@
 
 ### Publishing
 
+- **Lifetimes in browsers:** page entries of the mapping file can set `cache: { maxAge }` (seconds, 0 to 31536000), and a page's own cache lifetime (`cache_timeout`) is sent as well and wins; pages without either are sent without a lifetime, as before. Pages that already have a cache lifetime send it with their next publication. The target key `pageLifetimes: false` sends no lifetimes to a target (for targets older than Fortlet 0.13.0, or a preview). A lifetime cannot be recalled from browsers.
 - The publisher records, per target, which independent items each published page refers to (new command `fortlet:usage:rebuild` for pages published before).
 - Items of `withPages` entries are removed by the job that published or removed the last page referring to them, after its pages; they count as entries of the job. Scheduled runs remove those that jobs left, and say when the references of a target need to be rebuilt.
 - Records of `withPages` entries offer only "Update on <target>" in the edit form and the context menu, while their item is on the target and was edited since; publishing and removing them alone is refused.

@@ -110,6 +110,11 @@ final readonly class ConfiguredPageMapper implements PageMapper
         $typeMapping = $this->typeMapping($mapping, $page, $site);
 
         $document['type'] = (string)$typeMapping->type;
+        // the page's own lifetime is set by the structure; else that of its entry or of pages.default
+        $maxAge = $typeMapping->maxAge ?? $mapping->defaultPage?->maxAge;
+        if (!isset($document['cache']) && $maxAge !== null && PageLifetime::sentTo($target)) {
+            $document['cache'] = PageLifetime::property($maxAge);
+        }
         $data = $this->dataMapper->map('pages', $page, $typeMapping->data, $site, $target);
         if ($data !== []) {
             $document['data'] = $data;
