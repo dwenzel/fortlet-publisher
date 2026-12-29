@@ -1,0 +1,24 @@
+rootPageId: 1300
+base: 'https://lifetimes.example.org/'
+languages:
+  - languageId: 0
+    title: English
+    locale: en_US.UTF-8
+    base: /
+  - languageId: 1
+    title: German
+    locale: de_DE.UTF-8
+    base: /de/
+fortletIdNamespace: 0b7e5d2c-9a41-4f36-8c1e-2d5f7a9b3c48
+fortletMapping: 'EXT:fortlet_publisher/Tests/Functional/Fixtures/mapping/files/lifetimes.yaml'
+fortletLanguages: all
+fortletTargets:
+  - identifier: preview
+    label: Preview
+    baseUrl: 'https://preview.example.org'
+    apiKey: key-preview
+    pageLifetimes: false
+  - identifier: production
+    label: Production
+    baseUrl: 'https://fortlet.example.org'
+    apiKey: key-preview

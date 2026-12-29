@@ -421,4 +421,28 @@ final class TargetConfigurationParserTest extends UnitTestCase
         self::assertSame('preview', $result->errors[0]->targetIdentifier);
         self::assertStringContainsString('cannot be absolute', $result->errors[0]->message);
     }
+
+    #[Test]
+    public function pageLifetimesAreSentUnlessATargetTurnsThemOff(): void
+    {
+        $entry = self::entry('preview') + ['pageLifetimes' => false];
+
+        $result = $this->subject->parse('main', self::configuration([$entry, self::entry('production')]));
+
+        self::assertSame([], $result->errors);
+        self::assertFalse($result->targets[0]->pageLifetimes);
+        self::assertTrue($result->targets[1]->pageLifetimes);
+    }
+
+    #[Test]
+    public function pageLifetimesOtherThanTrueOrFalseMakeTheTargetUnusable(): void
+    {
+        $entry = self::entry('preview') + ['pageLifetimes' => 'sometimes'];
+
+        $result = $this->subject->parse('main', self::configuration([$entry, self::entry('production')]));
+
+        self::assertSame(['production'], array_map(static fn(Target $t): string => $t->identifier, $result->targets));
+        self::assertSame('preview', $result->errors[0]->targetIdentifier);
+        self::assertStringContainsString('"pageLifetimes"', $result->errors[0]->message);
+    }
 }

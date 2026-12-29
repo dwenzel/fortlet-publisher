@@ -138,6 +138,15 @@ Options of a target
     for example `[1]`. Not allowed with `fortletLanguages: all`. See
     :ref:`languages`.
 
+..  confval:: pageLifetimes
+    :name: target-pageLifetimes
+    :type: boolean
+    :default: `true`
+
+    With `false`, pages are sent to this target without a lifetime for browser
+    caches, so it shows every publication at once, for example a preview. See
+    :ref:`page-lifetimes`.
+
 ..  _api-key:
 
 Keep the API key out of files

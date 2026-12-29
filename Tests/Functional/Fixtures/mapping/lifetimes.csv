@@ -1,0 +1,11 @@
+"pages"
+,"uid","pid","title","slug","doktype","hidden","sys_language_uid","l10n_parent","is_siteroot","deleted","perms_everybody","cache_timeout","shortcut","shortcut_mode"
+,1300,0,"Lifetimes","/",1,0,0,0,1,0,1,0,0,0
+,1301,1300,"Event","/event",305,0,0,0,0,0,1,0,0,0
+,1302,1300,"Overview","/overview",1,0,0,0,0,0,1,0,0,0
+,1303,1300,"Own lifetime","/own",1,0,0,0,0,0,1,600,0,0
+,1304,1300,"Too long","/too-long",1,0,0,0,0,0,1,99999999,0,0
+,1305,1300,"Shortcut with lifetime","/shortcut-with",4,0,0,0,0,0,1,120,1301,0
+,1306,1300,"Shortcut","/shortcut",4,0,0,0,0,0,1,0,1301,0
+,1307,0,"Eigene Lebensdauer","/eigene",1,0,1,1303,0,0,1,0,0,0
+,1308,0,"Lebensdauer","/",1,0,1,1300,0,0,1,60,0,0

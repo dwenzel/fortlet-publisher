@@ -85,6 +85,60 @@ An entry for a page type, content type or table has these options:
 
     The named places for items, see below.
 
+..  confval:: cache
+    :name: mapping-cache
+    :type: map with `maxAge`
+
+    Entries of `pages` only: how long browsers may keep the pages, in seconds
+    from `0` to `31536000`, for example `cache: { maxAge: 3600 }`. See
+    :ref:`page-lifetimes`.
+
+..  _page-lifetimes:
+
+Lifetimes in browsers
+=====================
+
+Fortlet (0.13.0 and later) tells browsers how long they may keep a page. Without
+a lifetime it sends the default of its operator, which is "ask again on every
+visit" unless configured. A page gets a lifetime
+
+#.  from its own cache lifetime (:guilabel:`Cache Lifetime` in the page
+    properties), if set;
+#.  else from `cache` of its entry in `pages.single` or `pages.types`;
+#.  else from `cache` of `pages.default`.
+
+Otherwise it is sent without one. `maxAge: 0` makes browsers ask on every
+visit, also when the operator configured a longer default: use it for pages
+that must change at once, such as overviews and pages whose lists, selections
+or plugins change without the page being published. A shortcut has only its
+own cache lifetime.
+
+..  code-block:: yaml
+    :caption: mapping.yaml (excerpt)
+
+    pages:
+      default:
+        type: page
+        cache: { maxAge: 3600 }
+      single:
+        news:
+          setting: news.overviewPage
+          type: news-overview
+          cache: { maxAge: 0 }
+
+..  important::
+
+    A visitor who holds a page keeps that copy until its lifetime ends, also
+    after the page is published again; the server cannot recall it. The copy
+    includes everything rendered into the page, such as menus, header and
+    footer. Choose lifetimes by how soon a change must reach every visitor.
+
+A changed lifetime reaches the target with the next publication of the page.
+A change in the mapping file does not mark pages as edited: publish the pages
+concerned again, for example with their subpages from the root page. A target
+with :confval:`pageLifetimes: false <target-pageLifetimes>` receives no
+lifetimes, and a target older than Fortlet 0.13.0 needs it.
+
 ..  _single-pages:
 
 Single pages
@@ -114,7 +168,7 @@ one of two ways:
             main: { column: 0 }
 
 The entry applies to the page and its translations, before the entry of the
-page type and `default`. Its name, here `search`, is a name of this
+page type and `default`, also for `cache`. Its name, here `search`, is a name of this
 installation; it appears in messages.
 
 An entry whose setting is not set, or names no page of the site, applies to no

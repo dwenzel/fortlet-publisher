@@ -103,6 +103,18 @@ support refuses the shortcut, and the publication is shown as failed.
 A page that still has subpages on the target cannot be removed alone. Remove it
 :ref:`with its subpages <publish-subpages>`.
 
+..  _editor-lifetime:
+
+How long browsers keep a page
+-----------------------------
+
+:guilabel:`Cache Lifetime` in the page properties (tab :guilabel:`Behaviour`)
+is sent with the page: browsers keep the page that long without asking the
+server again. A visitor who holds the page sees the old copy until then, also
+after you publish a change. Leave the field at its default unless the page may
+be outdated that long; the installation may give pages a lifetime of its own,
+see :ref:`page-lifetimes`.
+
 ..  _left-out:
 
 Content that is left out
